@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, FileUp, ShieldCheck } from "lucide-react";
 import { routes, type ImportFormat, type ImportFormatDefinition, type ImportPreview, TEXT_LIMITS } from "@mbm/shared";
+import { can, useIsAdmin } from "../lib/rights";
 import { call, errorText } from "../lib/api";
 import { decodeCsv } from "../lib/decode";
 import { fieldProps, focusFirstError } from "../lib/fields";
@@ -104,10 +105,11 @@ export function ImportPage() {
     const navigate = useNavigate();
     const openTransactions = useOpenTransactions();
     const accountsData = useAccounts().data;
-    const accounts = accountsData ?? [];
+    const admin = useIsAdmin();
+    const accounts = useMemo(() => (accountsData ?? []).filter((a) => can(a, "edit")), [accountsData]);
     const groupsData = useGroups().data;
     // Same order as the account tree in the sidebar
-    const accountItems = useMemo(() => accountPickItems(accountsInTreeOrder(groupsData ?? [], accountsData ?? [])), [groupsData, accountsData]);
+    const accountItems = useMemo(() => accountPickItems(accountsInTreeOrder(groupsData ?? [], accounts)), [groupsData, accounts]);
     const { index } = useCategoryIndex();
     const formats = useImportFormats().data ?? [];
     const [accountId, setAccountId] = useState<number | undefined>(account);
@@ -301,7 +303,7 @@ export function ImportPage() {
                                 />
                             </label>
                             {dirty && <span className="imp-dirty">geändert</span>}
-                            <SaveFormat
+                            {admin && <SaveFormat
                                 base={base}
                                 def={def}
                                 dirty={dirty}
@@ -311,7 +313,7 @@ export function ImportPage() {
                                     setBaseKey(f.key);
                                     setDirty(false);
                                 }}
-                            />
+                            />}
                         </div>
                         <FormatWorkbench
                             key={formatRun}
@@ -363,6 +365,7 @@ export function ImportPage() {
                     <ImportReview
                         preview={preview}
                         index={index}
+                        mayCreateCategories={admin}
                         accountId={accountId}
                         fileName={file.name}
                         accountName={target?.name ?? ""}

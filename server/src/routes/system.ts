@@ -3,6 +3,7 @@ import { APP_API, CLIENT_LABELS, routes, type ClientKind } from "@mbm/shared";
 import { withKey, WrongSecretError } from "../crypto/keystore.js";
 import { newToken, newTotpSecret, totpUri, verifyTotp } from "../crypto/secrets.js";
 import { listBackups } from "../db/backup.js";
+import type { Db } from "../db/database.js";
 import { conflict, AppError } from "../errors.js";
 import { announce, handle, SESSION_COOKIE, tokenOf, type AppContext } from "../http/route.js";
 import { AttemptGate, MAX_ADDRESS_FAILURES, MAX_CODE_FAILURES, Throttle } from "../http/throttle.js";
@@ -11,6 +12,8 @@ import { serverVersion } from "../version.js";
 import * as userCases from "../usecases/users.js";
 import * as activityCases from "../usecases/activity.js";
 import { countOlder, listActivity, listRefs } from "../services/activitylog.js";
+import { listGrants, losesEdit, requireRecords, rightsOf, type UserRights } from "../services/access.js";
+import { requireAccount } from "../services/accounts.js";
 import { getInstanceSetting } from "../services/instancesettings.js";
 import { attachUserKey, forgetUserKey, rewrapForPassword, storeRewrappedKey, userKeyAtLogin, userKeyOfPasskey, userKeyOfSession } from "../services/userkey.js";
 import { deleteUserPasskeys, markPasskeyUsed, passkeyByCredential } from "../services/passkeys.js";
@@ -22,6 +25,7 @@ import { expectedFor, limitKey, rpIdOf } from "../http/network.js";
 import {
     createDevice,
     createUser,
+    createUserWithRights,
     deleteUser,
     deviceActive,
     findUserByName,
@@ -195,6 +199,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
     const meOf = (userId: number, name: string, deviceId: number, sessionLocked = false) => ({
         id: userId,
         name,
+        role: requireUser(vault.database, userId).role,
         deviceId,
         sessionLocked,
         sessionIdleMinutes: config.sessionIdleMinutes,
@@ -256,7 +261,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         network.requirePasswordAllowed(request);
         let userId = 0;
         const seed = { categories: body.defaultCategories, accountGroups: body.defaultAccountGroups };
-        const recoveryKey = await vault.setup(body.name, body.password, seed, (db) => (userId = createUser(db, body.name).id));
+        const recoveryKey = await vault.setup(body.name, body.password, seed, (db) => (userId = createUser(db, body.name, "admin").id));
         const db = vault.database;
         const user = requireUser(db, userId);
         logActivity(db, { userId: null, userName: null, deviceId: null }, "setup");
@@ -343,8 +348,12 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return backups();
     });
 
-    handle(app, ctx, routes.activity, ({ db, query }) => listActivity(db, query.limit, query.kind && query.ref ? { kind: query.kind, id: query.ref } : undefined));
-    handle(app, ctx, routes.activityRefs, ({ db, params }) => listRefs(db, params.id));
+    handle(app, ctx, routes.activity, ({ db, viewer, query }) => {
+        if (!query.kind || !query.ref) return listActivity(db, query.limit, viewer);
+        requireRecords(db, viewer, query.kind, [query.ref], "read");
+        return listActivity(db, query.limit, viewer, { kind: query.kind, id: query.ref });
+    });
+    handle(app, ctx, routes.activityRefs, ({ db, viewer, params }) => listRefs(db, params.id, viewer));
     handle(app, ctx, routes.activitySettings, ({ db }) => ({ retention: getInstanceSetting(db, "activityRetention") }));
     handle(app, ctx, routes.activityRetentionPreview, ({ db, query }) => ({ removed: countOlder(db, query.months ?? null, new Date()) }));
     handle(app, ctx, routes.setActivitySettings, async (req) => {
@@ -640,8 +649,9 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         if (findUserByName(db, body.name)) throw conflict(`Es gibt schon einen Benutzer „${body.name}“.`, "name_taken");
         await reauth.codeOrPasskey(req, body);
         const user = await vault.setUserPassword(body.password, {
-            user: (db) => createUser(db, body.name),
-            then: (db, u) => logActivity(db, actor, "user_created", u.name),
+            // With the rights in one go: an account that does not exist leaves no user behind
+            user: (db) => createUserWithRights(db, body.name, { role: body.role, levels: new Map(body.accounts.map((a) => [a.accountId, a.level])) }, actor.userId),
+            then: (db, u) => logActivity(db, actor, "user_created", u.name, body.role === "admin" ? "Verwalter" : "Mitglied"),
             // Without a slot in the key store the user could never sign in
             undo: (db, u) => db.prepare("DELETE FROM users WHERE id = ?").run(u.id),
         });
@@ -708,7 +718,39 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         return { ok: true as const };
     });
 
-    handle(app, ctx, routes.listDevices, ({ db, session }) => listDevices(db, session.deviceId));
+    handle(app, ctx, routes.listAccess, ({ db }) => listGrants(db));
+
+    /** A transfer needs its user to the end: what they would lose must not have one running. */
+    const refuseWhileTransferring = (db: Db, userId: number, next: UserRights) => {
+        if (ctx.transfers.activeOf(userId, losesEdit(db, userId, next))) throw conflict("Von einem Konto, das der Benutzer verlieren würde, läuft gerade seine Überweisung. Bitte warte, bis sie fertig ist.", "transfer_running");
+    };
+
+    handle(app, ctx, routes.setUserAccess, async (req) => {
+        const { params, body } = req;
+        requireUser(req.db, params.id);
+        await reauth.codeOrPasskey(req, body);
+        refuseWhileTransferring(req.db, params.id, { role: body.role, levels: new Map(body.accounts.map((a) => [a.accountId, a.level])) });
+        req.change((c) => userCases.setUserAccess(c, params.id, body.role, body.accounts));
+        return { ok: true as const };
+    });
+
+    handle(app, ctx, routes.setAccountAccess, async (req) => {
+        const { params, body } = req;
+        requireAccount(req.db, params.id);
+        await reauth.codeOrPasskey(req, body);
+        const wanted = new Map(body.users.map((u) => [u.userId, u.level]));
+        for (const user of listUsers(req.db).filter((u) => u.role === "member")) {
+            const levels = new Map(rightsOf(req.db, user.id).levels);
+            const level = wanted.get(user.id);
+            if (level) levels.set(params.id, level);
+            else levels.delete(params.id);
+            refuseWhileTransferring(req.db, user.id, { role: user.role, levels });
+        }
+        req.change((c) => userCases.setAccountAccess(c, params.id, body.users));
+        return { ok: true as const };
+    });
+
+    handle(app, ctx, routes.listDevices, ({ db, session, viewer }) => listDevices(db, session.deviceId, viewer));
 
     // ---------- Pairing an app ----------
 

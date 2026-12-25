@@ -22,6 +22,7 @@ import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict, notFound } from "../errors.js";
 import { notReturned } from "./bookingsql.js";
+import { accountFilter, SYSTEM, type Viewer } from "./access.js";
 import { accountClosed, accountsInScope, balanceAt, requireAccount, requireOffline } from "./accounts.js";
 import { readBookings, readBookingsById, requireBooking, type Booking, type BookingQuery } from "./bookingview.js";
 import { categoryFlows, descendantIds, getSlot } from "./categories.js";
@@ -137,7 +138,7 @@ const queryState = (b: ApiBooking): QueryState => {
     };
 };
 
-function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Transaction {
+function toTransaction(b: ApiBooking, viewer: Viewer, names: ReadonlyMap<number, string>): Transaction {
     const counter = b.counter;
     const ruleName = counter?.ruleId != null ? names.get(counter.ruleId) : undefined;
     return {
@@ -168,7 +169,8 @@ function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Trans
             accountId: counter.accountId,
             made: counter.made,
             origin: counter.origin,
-            rule: counter.ruleId !== null && ruleName !== undefined ? { id: counter.ruleId, name: ruleName } : null,
+            // The rules are the administrators', and their names may tell of other accounts
+            rule: viewer.all && counter.ruleId !== null && ruleName !== undefined ? { id: counter.ruleId, name: ruleName } : null,
             edited: counter.edited,
             paidReleased: counter.paidReleased,
         },
@@ -194,10 +196,13 @@ function toTransaction(b: ApiBooking, names: ReadonlyMap<number, string>): Trans
     };
 }
 
-/** Bookings as the API shows them; the names of the rules are read once. */
-export function toTransactions(db: Db, list: readonly ApiBooking[]): Transaction[] {
+/**
+ * Bookings as the API shows them; the names of the rules are read once. The other side of a pair may lie in an
+ * account the viewer does not see: they get its ids and nothing else.
+ */
+export function toTransactions(db: Db, viewer: Viewer, list: readonly ApiBooking[]): Transaction[] {
     const names = list.some((b) => b.counter?.ruleId != null) ? ruleNames(db) : new Map<number, string>();
-    return list.map((b) => toTransaction(b, names));
+    return list.map((b) => toTransaction(b, viewer, names));
 }
 
 /**
@@ -218,17 +223,17 @@ export function accountsAround(db: Db, ids: readonly number[]): number[] {
     return rows.map((r) => r.id);
 }
 
-/** One booking as the API shows it; with `userId` also whether it is new for that user. */
-export function getTransaction(db: Db, id: number, userId: number | null = null): Transaction {
-    const booking = readApiBookings(db, { where: "t.id = ?" }, userId, id)[0];
+/** One booking as the API shows it to `viewer`, with a user also whether it is new for them. */
+export function getTransaction(db: Db, id: number, viewer: Viewer): Transaction {
+    const booking = readApiBookings(db, { where: "t.id = ?" }, viewer.userId, id)[0];
     if (!booking) throw notFound("Umsatz");
-    return toTransactions(db, [booking])[0]!;
+    return toTransactions(db, viewer, [booking])[0]!;
 }
 
 /** Bookings as the API shows them, by id, in the order of `ids`; those that do not exist are left out. */
-export function getTransactions(db: Db, ids: readonly number[]): Transaction[] {
+export function getTransactions(db: Db, ids: readonly number[], viewer: Viewer): Transaction[] {
     if (!ids.length) return [];
-    const byId = new Map(toTransactions(db, readApiBookings(db, { where: "t.id IN (SELECT value FROM json_each(?))" }, null, JSON.stringify(ids))).map((t) => [t.id, t]));
+    const byId = new Map(toTransactions(db, viewer, readApiBookings(db, { where: `t.id IN (SELECT value FROM json_each(?)) AND ${accountFilter(viewer, "t.account_id")}` }, null, JSON.stringify(ids))).map((t) => [t.id, t]));
     return ids.flatMap((id) => byId.get(id) ?? []);
 }
 
@@ -350,9 +355,9 @@ export interface TxFilter {
     limit: number;
 }
 
-/** Bookings matching the filter; `unread` and `ist:neu` are those of `userId`. */
-export function listTransactions(db: Db, f: TxFilter, userId: number): TransactionList {
-    const accountIds = accountsInScope(db, f.scope);
+/** Bookings matching the filter; `unread` and `ist:neu` are those of the viewer. */
+export function listTransactions(db: Db, f: TxFilter, viewer: Viewer): TransactionList {
+    const accountIds = accountsInScope(db, viewer, f.scope);
     if (!accountIds.length) return { items: [], total: 0, count: 0, truncated: false };
     const where: string[] = [`t.account_id IN (${accountIds.map(() => "?").join(",")})`, f.deleted ? "t.deleted_at IS NOT NULL" : "t.deleted_at IS NULL"];
     const args: unknown[] = [...accountIds];
@@ -386,15 +391,15 @@ export function listTransactions(db: Db, f: TxFilter, userId: number): Transacti
     if (!parsed?.query) {
         // Nothing to search: the database counts and adds up, and only what is shown is read
         const { count, total } = db.prepare(`SELECT COUNT(*) AS count, COALESCE(SUM(t.amount), 0) AS total FROM transactions_full t WHERE ${found.where}`).get(...args) as { count: number; total: number };
-        const items = count ? toTransactions(db, readApiBookings(db, { ...found, limit: f.limit }, userId, ...args)) : [];
+        const items = count ? toTransactions(db, viewer, readApiBookings(db, { ...found, limit: f.limit }, viewer.userId, ...args)) : [];
         return { items, total, count, truncated: count > f.limit };
     }
     const query = parsed.query;
     const target = queryTargets(db);
-    const rows = readApiBookings(db, found, userId, ...args).filter((b) => matchTxQuery(query, target(b, queryState(b))));
+    const rows = readApiBookings(db, found, viewer.userId, ...args).filter((b) => matchTxQuery(query, target(b, queryState(b))));
     const total = rows.reduce((s, r) => s + r.amount, 0);
     return {
-        items: toTransactions(db, rows.slice(0, f.limit)),
+        items: toTransactions(db, viewer, rows.slice(0, f.limit)),
         total,
         count: rows.length,
         truncated: rows.length > f.limit,
@@ -458,7 +463,7 @@ export function createManual(db: Db, accountId: number, input: ManualInput, user
     );
     // Rules never run on a booking by hand by themselves
     if (input.categoryId != null) setCategory(db, id, input.categoryId, "manual");
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 export function requireLive(b: Pick<Booking, "deletedAt">): void {
@@ -507,7 +512,7 @@ export function updateTransaction(db: Db, id: number, input: Partial<ManualInput
         setCountingValues(db, id, amount, bookingDate);
         followCounter(db, b, input);
     }
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 function updateManual(db: Db, b: Booking, input: Partial<ManualInput>): void {
@@ -582,9 +587,9 @@ export function deleteBooking(db: Db, id: number): void {
 export function deleteTransaction(db: Db, id: number): Transaction {
     const b = requireBooking(db, id);
     requireLive(b);
-    const gone = madeInMbm(b.source) ? getTransaction(db, id) : null;
+    const gone = madeInMbm(b.source) ? getTransaction(db, id, SYSTEM) : null;
     removeBooking(db, b);
-    return gone ?? getTransaction(db, id);
+    return gone ?? getTransaction(db, id, SYSTEM);
 }
 
 /**
@@ -597,7 +602,7 @@ export function purgeTransaction(db: Db, id: number): Transaction {
     const b = requireBooking(db, id);
     if (!b.deletedAt) throw conflict("Lösche den Umsatz zuerst.", "not_deleted");
     if (b.source !== "import") throw conflict("Nur gelöschte Umsätze aus einem Import lassen sich endgültig löschen. Bank-Umsätze brächte der nächste Abruf wieder.", "not_purgeable");
-    const gone = getTransaction(db, id);
+    const gone = getTransaction(db, id, SYSTEM);
     deleteBookings(db, [id]);
     return gone;
 }
@@ -606,7 +611,7 @@ export function purgeTransaction(db: Db, id: number): Transaction {
 export function restoreTransaction(db: Db, id: number): Transaction {
     if (!requireBooking(db, id).deletedAt) throw conflict("Dieser Umsatz ist nicht gelöscht.", "not_deleted");
     db.prepare("UPDATE transactions SET deleted_at = NULL WHERE id = ?").run(id);
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 /** Shows an own text for a field; null shows the bank's value and keeps rules from filling it. */
@@ -620,7 +625,7 @@ export function setTransactionEdit(db: Db, id: number, field: TxEditField, value
          ON CONFLICT (transaction_id, field) DO UPDATE SET value = excluded.value, source = 'manual'`,
     ).run(id, field, clean === bank ? null : clean);
     markCounterEdited(db, id);
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 /** Takes back the decision for a field: it shows the bank's value and counts as not set again. */
@@ -628,7 +633,7 @@ export function clearTransactionEdit(db: Db, id: number, field: TxEditField): Tr
     requireBooking(db, id);
     db.prepare("DELETE FROM transaction_edits WHERE transaction_id = ? AND field = ?").run(id, field);
     markCounterEdited(db, id);
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 export function assignCategory(db: Db, ids: number[], categoryId: number | null): number {

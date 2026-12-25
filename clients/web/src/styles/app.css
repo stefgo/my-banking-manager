@@ -1915,12 +1915,22 @@ body { margin: 0; }
 .settings-group button:hover { background: var(--hover); color: var(--fg); }
 .settings-group button[aria-current="page"] { background: var(--hover); color: var(--fg); box-shadow: inset 2px 0 0 var(--iris); }
 /* Versions of server and connector, below every settings tab */
+.access-list { display: grid; }
+.access-row { display: grid; grid-template-columns: auto minmax(0, 1fr) 150px; gap: 10px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line-soft); }
+.access-row:not(:has(.ti-s)) { grid-template-columns: minmax(0, 1fr) 150px; }
+.access-row.is-group .access-name { font-weight: 500; }
+.access-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.access-select { width: 100%; }
+
 .row-list { display: grid; }
 .row-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 2px; border-top: 1px solid var(--line-soft); }
 .row-item:first-child { border-top: 0; }
 .row-item b { font-weight: 500; }
 .row-item small { display: block; color: var(--faint); font-size: var(--fs-2); }
 .row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+/* Many actions go below the text instead of squeezing it */
+.row-item:has(> .row-actions > :nth-child(5)) { display: flex; flex-wrap: wrap; }
+.row-item:has(> .row-actions > :nth-child(5)) > :first-child { flex: 1 1 340px; min-width: 0; }
 .row-actions.leading { justify-content: flex-start; }
 /* Deleted bookings in the settings: account in the head, amount beside the restore button.
    Fixed columns keep amount and buttons in line across all accounts. */

@@ -1,4 +1,5 @@
 import { ACTIVITY_RETENTION_MONTHS, activityLabel, retentionLabel, routes, type ActivityRetention } from "@mbm/shared";
+import { useIsAdmin } from "../../lib/rights";
 import { call } from "../../lib/api";
 import { dateTime, plural } from "../../lib/format";
 import { invalidate, useAction, useActivity, useActivitySettings } from "../../lib/queries";
@@ -54,12 +55,13 @@ function Retention() {
 /** The activity log: who did what when, and for bookings and imports what changed, with a link to them. */
 export function ActivityTab() {
     const activity = useActivity();
+    const admin = useIsAdmin();
     const entries = activity.data ?? [];
     return (
         <section className="panel" aria-label="Aktivitätsprotokoll">
             <div className="panel-head">
                 <h3>Einträge</h3>
-                <Retention />
+                {admin && <Retention />}
             </div>
             <Loaded of={[activity]} what="Einträge" rows={6} plain />
             <div className="row-list">

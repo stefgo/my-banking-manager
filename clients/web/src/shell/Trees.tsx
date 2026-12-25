@@ -28,6 +28,7 @@ import {
 import { addToScope } from "../lib/ruleScope";
 import { isCategoryView, type TxSearch } from "../lib/search";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
+import { can, useIsAdmin } from "../lib/rights";
 import { ui, useUi } from "../lib/ui";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { BalanceAmt, NewBadge } from "../components/common";
@@ -198,7 +199,8 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
 }) {
     const g = node.group;
     const key = `group:${g.id}` as AccountScope;
-    const editing = useUi((s) => s.editing.acc);
+    const admin = useIsAdmin();
+    const editing = useUi((s) => s.editing.acc) && admin;
     const renaming = useUi((s) => s.renaming === key);
     const collapsedGroups = useLocalSetting("collapsedGroups");
     const collapsed = collapsedGroups.includes(g.id);
@@ -228,6 +230,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
             <WithContextMenu items={items}>
                 <div
                     {...treeRowProps({ key, tree: "acc", level: depth + 1, expanded: !collapsed, selected: current, pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
+                    data-locked={admin ? undefined : ""}
                     className={`tr tr-g ${editing ? "edit" : ""} ${current ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                     style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                     draggable={editing && !renaming}
@@ -282,6 +285,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
     search: TxSearch;
 }) {
     const key = `account:${a.id}` as AccountScope;
+    const admin = useIsAdmin();
     const editing = useUi((s) => s.editing.acc);
     const renaming = useUi((s) => s.renaming === key);
     const [styleOpen, setStyleOpen] = useState(false);
@@ -304,13 +308,14 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
         <WithContextMenu items={items}>
             <div
                 {...treeRowProps({ key, tree: "acc", level: depth + 1, selected: isChosen(key, picked), pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
+                data-locked={can(a, "manage") ? undefined : ""}
                 className={`tr tr-a ${isClosed(a) ? "closed" : ""} ${editing ? "edit" : ""} ${isChosen(key, picked) ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                 style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
-                draggable={editing && !renaming}
+                draggable={admin && editing && !renaming}
                 onDragStart={(e) => e.dataTransfer.setData("mbm/acc", JSON.stringify({ kind: "account", id: a.id, parentId, index } satisfies DragNode))}
-                {...(editing ? drop.handlers : {})}
+                {...(admin && editing ? drop.handlers : {})}
             >
-                {editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
+                {admin && editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
                 <span className="tr-main">
                     {/* With groups around, the symbol lines up with theirs behind the toggle */}
                     {groups.length > 0 && <span className="tw ph" aria-hidden="true" />}
@@ -382,7 +387,8 @@ function CategoryLevel({ idx, parentId, depth, search }: { idx: CategoryIndex; p
  * bookings belong to that category like a subcategory's.
  */
 function UncategorizedRow({ idx, depth, position, search }: { idx: CategoryIndex; depth: number; position: number; search: TxSearch }) {
-    const editing = useUi((s) => s.editing.cat);
+    const admin = useIsAdmin();
+    const editing = useUi((s) => s.editing.cat) && admin;
     const select = useSelect();
     const moves = useCategoryMove();
     const parentId = idx.none.parentId;
@@ -401,6 +407,7 @@ function UncategorizedRow({ idx, depth, position, search }: { idx: CategoryIndex
     return (
         <div
             {...treeRowProps({ key: "none", tree: "cat", level: depth + 1, selected: picked === "none", pick: () => select.category("none") })}
+            data-locked={admin ? undefined : ""}
             className={`tr tr-c ${editing ? "edit" : ""} ${picked === "none" ? "current" : inSelected ? "inscope" : ""} ${drop.cls}`}
             style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
             draggable={editing}
@@ -427,7 +434,8 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
     const kids = idx.children.get(c.id) ?? [];
     // "Ohne Kategorie" below it also makes it unfold
     const hasRows = kids.length > 0 || idx.none.parentId === c.id;
-    const editing = useUi((s) => s.editing.cat);
+    const admin = useIsAdmin();
+    const editing = useUi((s) => s.editing.cat) && admin;
     const renaming = useUi((s) => s.renaming === key);
     const expanded = useLocalSetting("expandedCategories");
     const open = expanded.includes(c.id);
@@ -453,7 +461,8 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
     const subtree = categorySubtree(idx, c.id);
     const parentPath = c.parentId !== null ? categoryPath(idx, c.parentId) : "";
     const kindName = top ? "Kategorie" : `Unterkategorie von ${parentPath}`;
-    const items: MenuEntry[] = [
+    // The categories are the administrators'
+    const items: MenuEntry[] = !admin ? [] : [
         { label: "Umbenennen", icon: Pencil, run: () => { ui.setEditing("cat", true); ui.setRenaming(key); } },
         { label: "Symbol und Farbe …", icon: Palette, run: () => setStyleOpen(true) },
         { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "category", id: c.id }) },
@@ -497,6 +506,7 @@ function CategoryRow({ c, idx, depth, position, count, search }: { c: Category; 
             <WithContextMenu items={items}>
                 <div
                     {...treeRowProps({ key, tree: "cat", level: depth + 1, expanded: hasRows ? open : undefined, selected: picked === String(c.id), pick: () => select.category(String(c.id)) })}
+                    data-locked={admin ? undefined : ""}
                     className={`tr tr-c ${editing ? "edit" : ""} ${picked === String(c.id) ? "current" : inSelected ? "inscope" : ""} ${drop.cls}`}
                     style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                     draggable={editing && !renaming}

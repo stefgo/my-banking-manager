@@ -8,7 +8,7 @@ import { useAction } from "../lib/queries";
 import { Ic } from "../components/icons";
 
 /** The booking as it came in, shown when a text differs from it or was decided by hand. */
-export function TxOriginal({ tx }: { tx: Transaction }) {
+export function TxOriginal({ tx, canEdit }: { tx: Transaction; canEdit: boolean }) {
     const [open, setOpen] = useState(false);
     const action = useAction();
     const differs = shownParty(tx) !== partyName(tx) || shownPurpose(tx) !== tx.remittance;
@@ -16,7 +16,7 @@ export function TxOriginal({ tx }: { tx: Transaction }) {
     if (!differs && !decided) return null;
     const showBank = (field: TxEditField) => void action.run(() => call(routes.setTransactionEdit, { params: { id: tx.id, field }, body: { value: null } }), { topics: ["transactions"] });
     const automatic = (field: TxEditField) => void action.run(() => call(routes.clearTransactionEdit, { params: { id: tx.id, field } }), { topics: ["transactions"] });
-    const tools = (field: TxEditField, changed: boolean) => (
+    const tools = (field: TxEditField, changed: boolean) => canEdit && (
         <>
             {changed && <button type="button" className="link" onClick={() => showBank(field)}>Verwenden</button>}
             {tx.edits[field]?.source === "manual" && <button type="button" className="link" onClick={() => automatic(field)}>Wieder automatisch</button>}

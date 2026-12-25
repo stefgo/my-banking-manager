@@ -28,17 +28,19 @@ export function InfoToggle({ info, open, onToggle }: { info: AnyInfo; open: bool
 
 /**
  * The label/value pairs, the dates and the note of an account, a group or a category; `balance` is
- * the current balance of the account or group, which dates with `balance` show.
+ * the current balance of the account or group, which dates with `balance` show. Without `onEdit` only to read.
  */
-export function InfoPanel({ info, balance = null, onEdit }: { info: AnyInfo; balance?: number | null; onEdit: () => void }) {
+export function InfoPanel({ info, balance = null, onEdit }: { info: AnyInfo; balance?: number | null; onEdit?: () => void }) {
     if (!hasInfo(info)) {
         return (
             <div className="info-panel info-empty">
                 <p className="muted small">Noch keine Infos, etwa Kundennummer, Ansprechpartner{info.dates ? ", Termine" : ""} oder eine Notiz.</p>
-                <button className="btn btn-sm" onClick={onEdit}>
-                    <Ic icon={NotebookPen} size={14} />
-                    Infos hinzufügen
-                </button>
+                {onEdit && (
+                    <button className="btn btn-sm" onClick={onEdit}>
+                        <Ic icon={NotebookPen} size={14} />
+                        Infos hinzufügen
+                    </button>
+                )}
             </div>
         );
     }
@@ -79,12 +81,14 @@ export function InfoPanel({ info, balance = null, onEdit }: { info: AnyInfo; bal
                     </div>
                 )}
             </div>
-            <div>
-                <button className="btn btn-sm" onClick={onEdit}>
-                    <Ic icon={NotebookPen} size={14} />
-                    Bearbeiten
-                </button>
-            </div>
+            {onEdit && (
+                <div>
+                    <button className="btn btn-sm" onClick={onEdit}>
+                        <Ic icon={NotebookPen} size={14} />
+                        Bearbeiten
+                    </button>
+                </div>
+            )}
         </div>
     );
 }

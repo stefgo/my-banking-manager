@@ -2,6 +2,9 @@
 // new password, removing a user) run inside the vault's callbacks and stay in routes/system.ts.
 
 import { hashToken } from "../crypto/secrets.js";
+import type { AccessLevel, Role } from "@mbm/shared";
+import { noPermission, rightsOf, setRights } from "../services/access.js";
+import { requireAccount } from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import { deleteUserPasskeys } from "../services/passkeys.js";
 import { attachUserKey } from "../services/userkey.js";
@@ -38,9 +41,41 @@ export function createDevice(c: Change, userId: number, name: string, userKey: B
 }
 
 export function revokeDevice(c: Change, deviceId: number): void {
-    const name = (c.db.prepare("SELECT name FROM devices WHERE id = ?").get(deviceId) as { name: string } | undefined)?.name ?? null;
+    const row = c.db.prepare("SELECT name, user_id FROM devices WHERE id = ?").get(deviceId) as { name: string; user_id: number } | undefined;
+    if (row && !c.viewer.all && row.user_id !== c.actor.userId) throw noPermission("Geräte anderer meldet nur ein Verwalter ab.");
+    const name = row?.name ?? null;
     revoke(c.db, deviceId);
     c.log("device_revoked", name);
     c.signOutDevice(deviceId);
     c.touch("devices");
+}
+
+const ROLE_NAMES: Record<Role, string> = { admin: "Verwalter", member: "Mitglied" };
+const LEVEL_NAMES: Record<AccessLevel, string> = { read: "Ansehen", edit: "Bearbeiten", manage: "Verwalten" };
+
+/** Role and levels of a user as the administrator set them. The caller makes sure no transfer of theirs runs on what goes. */
+export function setUserAccess(c: Change, userId: number, role: Role, accounts: readonly { accountId: number; level: AccessLevel }[]): void {
+    const user = requireUser(c.db, userId);
+    if (!setRights(c.db, userId, { role, levels: new Map(accounts.map((a) => [a.accountId, a.level])) }, c.actor.userId)) return;
+    c.log("access_changed", user.name, role === "admin" ? ROLE_NAMES.admin : `${ROLE_NAMES.member}, ${accounts.length} ${accounts.length === 1 ? "Konto" : "Konten"}`);
+    c.accessChanged(userId);
+    c.touch("users");
+}
+
+/** Who may do what with an account; administrators have every right already and are passed over. */
+export function setAccountAccess(c: Change, accountId: number, users: readonly { userId: number; level: AccessLevel }[]): void {
+    const account = requireAccount(c.db, accountId);
+    const wanted = new Map(users.map((u) => [u.userId, u.level]));
+    for (const id of wanted.keys()) requireUser(c.db, id);
+    for (const { id, name } of c.db.prepare("SELECT id, name FROM users WHERE role = 'member' ORDER BY id").all() as { id: number; name: string }[]) {
+        const { role, levels } = rightsOf(c.db, id);
+        const next = new Map(levels);
+        const level = wanted.get(id);
+        if (level) next.set(accountId, level);
+        else next.delete(accountId);
+        if (!setRights(c.db, id, { role, levels: next }, c.actor.userId)) continue;
+        c.log("access_changed", name, `${account.name}: ${level ? LEVEL_NAMES[level] : "kein Zugriff"}`);
+        c.accessChanged(id);
+    }
+    c.touch("users");
 }

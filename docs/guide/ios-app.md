@@ -26,6 +26,9 @@ ID.
 
 ## Was die App kann
 
+Als [Mitglied](einstellungen.md#rollen-und-rechte) siehst du auch in der App nur deine Konten. Bei der Stufe „Ansehen“ zeigt
+sie die Kategorie eines Umsatzes nur an. Rechte vergibst du im Web-Client.
+
 | Bereich | Inhalt |
 |---|---|
 | **Übersicht** | Die Karten deiner [Übersicht](uebersicht.md) mit ihren Einstellungen aus dem Web-Client: mehrere Konten und Gruppen in einer Karte, der Filter der Kontogruppen und auf der Saldokarte die Prognose mit Legende. Auf dem iPhone stehen die Karten untereinander, auf dem iPad unter dem Saldo in zwei Spalten, bei sehr großer Schrift auch dort untereinander. Ein Tipp auf eine Karte öffnet [ihre Umsätze](#von-der-karte-zu-den-umsätzen). |

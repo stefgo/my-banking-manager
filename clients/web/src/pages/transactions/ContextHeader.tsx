@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BarChart3, ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Folder, Plus, RefreshCw, Route, Scale, Send, Sigma, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isOffline, isScopeList, routes, singleAccount, singleGroup, type AccountScope, type Transaction, type TxDateBounds, type TxRange } from "@mbm/shared";
+import { can, useIsAdmin } from "../../lib/rights";
 import { call } from "../../lib/api";
 import { canFetch, isActive, startSync, useConnections, useSyncRuns } from "../../lib/bank";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useTransferAccounts } from "../../lib/queries";
@@ -62,6 +63,7 @@ export function ContextHeader({
     const accounts = accountsQuery.data ?? [];
     const { index } = useCategoryIndex();
     const rules = useRules().data ?? [];
+    const admin = useIsAdmin();
     const action = useAction();
     const navigate = useNavigate();
     const [head, setHead] = useTxHead(viewKeyOf(search));
@@ -112,7 +114,11 @@ export function ContextHeader({
                 </HeadPeek>
                 <ContextHead
                     icon={
-                        c ? (
+                        c && !admin ? (
+                            <span className={`ctx-ic tone k-${color}`}>
+                                <Sym name={c.icon} size={22} />
+                            </span>
+                        ) : c ? (
                             <StylePicker
                                 trigger={
                                     <Tip label="Symbol und Farbe ändern">
@@ -151,13 +157,15 @@ export function ContextHeader({
                                     Umsätze mit <Kbd>X</Kbd> auswählen und mit <Kbd>C</Kbd> zuordnen.
                                 </span>
                             ) : (
-                                <button className="btn btn-sm" onClick={() => void navigate({ to: "/settings", search: { tab: "rules" } })}>
-                                    <Ic icon={Wand2} size={14} />
-                                    Regeln<span className="muted">{ruleN}</span>
-                                </button>
+                                admin && (
+                                    <button className="btn btn-sm" onClick={() => void navigate({ to: "/settings", search: { tab: "rules" } })}>
+                                        <Ic icon={Wand2} size={14} />
+                                        Regeln<span className="muted">{ruleN}</span>
+                                    </button>
+                                )
                             )}
                             {/* How it counts in income and expenses; on the phone in the "…" menu */}
-                            {c && !compact && (
+                            {c && admin && !compact && (
                                 <MenuButton items={flowMenuItems(c, index, action)} className="btn btn-sm">
                                     <Ic icon={Sigma} size={14} />
                                     {flowButtonText(c.effectiveFlow)}
@@ -165,7 +173,7 @@ export function ContextHeader({
                                 </MenuButton>
                             )}
                             {compact ? (
-                                <MenuButton items={withSep(viewEntries(true, c?.info), c ? [flowMenuEntry(c, index, action)] : [])} label="Weitere Ansichten" className="btn btn-sm btn-more" />
+                                <MenuButton items={withSep(viewEntries(true, c?.info), c && admin ? [flowMenuEntry(c, index, action)] : [])} label="Weitere Ansichten" className="btn btn-sm btn-more" />
                             ) : (
                                 <>
                                     <ChartToggle on={chart} onToggle={setChart} />
@@ -176,7 +184,7 @@ export function ContextHeader({
                     }
                     chart={chart && <ChartRow head={head} onHead={setHead} scope={search.scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
                 >
-                    {c && infoOpen && <InfoPanel info={c.info} onEdit={() => ui.open({ kind: "info", target: "category", id: c.id })} />}
+                    {c && infoOpen && <InfoPanel info={c.info} onEdit={admin ? () => ui.open({ kind: "info", target: "category", id: c.id }) : undefined} />}
                 </ContextHead>
             </section>
         );
@@ -194,6 +202,8 @@ export function ContextHeader({
     const pendingSum = openIds.reduce((s, a) => s + a.pendingSum, 0);
     const closedNote = ids.length === 0 || openIds.length > 0 ? null : account ? `Aufgelöst am ${dateText(account.closedOn!)}` : "Alle Konten aufgelöst";
     const node = account ?? group;
+    // Name, symbol and infos: of an account with the level "manage", of a group for administrators
+    const ownNode = account ? can(account, "manage") : admin;
     const offline = !!account && isOffline(account);
     const connection = account?.connectionId != null ? connections?.find((c) => c.id === account.connectionId) : undefined;
     const bankName = connection?.bankName;
@@ -224,7 +234,11 @@ export function ContextHeader({
             </HeadPeek>
             <ContextHead
                 icon={
-                    node ? (
+                    node && !ownNode ? (
+                        <span className={`ctx-ic tone k-${node.color}`}>
+                            <Sym name={node.icon} size={22} />
+                        </span>
+                    ) : node ? (
                         <StylePicker
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
@@ -284,9 +298,13 @@ export function ContextHeader({
                                 <span key="kind" className="part">Offline-Konto</span>,
                                 !!account.openingBalance && !isClosed(account) && (
                                     <span key="opening" className="part">
-                                        <button className="link" title="Anfangssaldo ändern" onClick={() => ui.open({ kind: "openingBalance", accountId: account.id })}>
-                                            Anfangssaldo&nbsp;<Amt cents={account.openingBalance} />
-                                        </button>
+                                        {ownNode ? (
+                                            <button className="link" title="Anfangssaldo ändern" onClick={() => ui.open({ kind: "openingBalance", accountId: account.id })}>
+                                                Anfangssaldo&nbsp;<Amt cents={account.openingBalance} />
+                                            </button>
+                                        ) : (
+                                            <>Anfangssaldo&nbsp;<Amt cents={account.openingBalance} /></>
+                                        )}
                                     </span>
                                 ),
                             ]
@@ -331,7 +349,7 @@ export function ContextHeader({
                 }
                 actions={
                     <>
-                        {account && offline && !isClosed(account) && (
+                        {account && offline && !isClosed(account) && can(account, "edit") && (
                             <button className="btn btn-sm btn-primary" onClick={() => openBooking(account.id)}>
                                 <Ic icon={Plus} size={14} />
                                 Buchung erfassen
@@ -383,7 +401,7 @@ export function ContextHeader({
                 }
                 chart={chart && ids.length > 0 && <ChartRow head={head} onHead={setHead} scope={scope} range={range} span={span} listed={listed} onPick={onPickPeriod} />}
             >
-                {node && infoOpen && <InfoPanel info={node.info} balance={currentBalance({ kind: account ? "account" : "group", id: node.id }, groups, accounts)} onEdit={() => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id })} />}
+                {node && infoOpen && <InfoPanel info={node.info} balance={currentBalance({ kind: account ? "account" : "group", id: node.id }, groups, accounts)} onEdit={ownNode ? () => ui.open({ kind: "info", target: account ? "account" : "group", id: node.id }) : undefined} />}
             </ContextHead>
         </section>
     );

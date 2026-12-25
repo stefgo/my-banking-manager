@@ -50,6 +50,7 @@ import { webConnections } from "./0052-web-connections.js";
 import { activityRefs } from "./0054-activity-refs.js";
 import { settingsIos } from "./0057-settings-ios.js";
 import { severalFints } from "./0058-several-fints.js";
+import { permissions } from "./0059-permissions.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2463,5 +2464,29 @@ describe("0058-several-fints", () => {
         db.exec("DELETE FROM bank_connections WHERE id = 1");
         expect(db.prepare("SELECT connection_id AS id FROM fints_connections").all()).toEqual([{ id: 2 }]);
         expect(db.pragma("foreign_key_check")).toEqual([]);
+    });
+});
+
+describe("0059-permissions", () => {
+    it("makes whoever is there an administrator, new users members, and ties levels to user and account", () => {
+        const db = before(permissions);
+        db.exec(`
+            INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}');
+            INSERT INTO accounts (id, name, kind, icon, color, position, opening_balance, created_at) VALUES (1, 'Giro', 'giro', 'wallet', 'blue', 0, 0, '${T0}');
+        `);
+        applyMigration(db, permissions);
+        db.exec(`INSERT INTO users (id, name, created_at) VALUES (3, 'Cora', '${T0}')`);
+        expect(db.prepare("SELECT id, role FROM users ORDER BY id").all()).toEqual([{ id: 1, role: "admin" }, { id: 2, role: "admin" }, { id: 3, role: "member" }]);
+        const grant = (user: number, level: string) => db.exec(`INSERT INTO account_access (user_id, account_id, level, granted_by, granted_at) VALUES (${user}, 1, '${level}', 1, '${T0}')`);
+        expect(() => grant(3, "all")).toThrow(/CHECK/);
+        grant(3, "read");
+        grant(2, "edit");
+        expect(() => db.exec("UPDATE users SET role = 'owner' WHERE id = 3")).toThrow(/CHECK/);
+        db.exec("DELETE FROM users WHERE id = 1");
+        expect(db.prepare("SELECT granted_by AS by FROM account_access").all()).toEqual([{ by: null }, { by: null }]);
+        db.exec("DELETE FROM users WHERE id = 3");
+        db.exec("DELETE FROM accounts WHERE id = 1");
+        expect(db.prepare("SELECT * FROM account_access").all()).toEqual([]);
+        db.close();
     });
 });

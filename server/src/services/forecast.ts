@@ -17,6 +17,7 @@ import {
     toIsoDate,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { accountFilter, type Viewer } from "./access.js";
 import { accountsInScope, balanceAt } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
 import { readBookings } from "./bookingview.js";
@@ -74,12 +75,12 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
         });
 }
 
-/** Transfers sent with MBM that no fetch has found as a booking yet. */
-function sentTransfers(db: Db, own: ReadonlyMap<string, number>, today: string): ForecastKnown[] {
+/** Transfers sent with MBM, from accounts the viewer sees, that no fetch has found as a booking yet. */
+function sentTransfers(db: Db, viewer: Viewer, own: ReadonlyMap<string, number>, today: string): ForecastKnown[] {
     const rows = db
         .prepare(
             `SELECT tr.account_id, tr.payee_name, tr.payee_iban, tr.amount, tr.finished_at, a.iban FROM transfers tr JOIN accounts a ON a.id = tr.account_id
-             WHERE tr.status = 'executed' AND tr.execution = 'now' AND tr.action = 'create' AND tr.transaction_id IS NULL AND tr.finished_at IS NOT NULL ORDER BY tr.id`,
+             WHERE tr.status = 'executed' AND tr.execution = 'now' AND tr.action = 'create' AND tr.transaction_id IS NULL AND tr.finished_at IS NOT NULL AND ${accountFilter(viewer, "tr.account_id")} ORDER BY tr.id`,
         )
         .all() as { account_id: number; payee_name: string; payee_iban: string; amount: number; finished_at: string; iban: string | null }[];
     const out: ForecastKnown[] = [];
@@ -95,8 +96,8 @@ function sentTransfers(db: Db, own: ReadonlyMap<string, number>, today: string):
     return out;
 }
 
-export function forecastInput(db: Db, scope: AccountScope, today = todayIso()): ForecastInput {
-    const inScope = accountsInScope(db, scope);
+export function forecastInput(db: Db, viewer: Viewer, scope: AccountScope, today = todayIso()): ForecastInput {
+    const inScope = accountsInScope(db, viewer, scope);
     // Where the balance series ends: the forecast goes on from there
     const start = lastDay(db, inScope, today);
     const accounts = inScope.length ? loadAccounts(db, inScope, today, start) : [];
@@ -107,13 +108,13 @@ export function forecastInput(db: Db, scope: AccountScope, today = todayIso()): 
         ...(start > today && { start }),
         accounts,
         bookings: loadBookings(db, accounts.map((a) => a.id), own, addDaysIso(today, -FORECAST_HISTORY_DAYS)),
-        known: [...sentTransfers(db, own, today), ...knownRuns(db, addDaysIso(today, -LOOK_BACK_DAYS), addDaysIso(today, FORECAST_DAYS))],
+        known: [...sentTransfers(db, viewer, own, today), ...knownRuns(db, viewer, addDaysIso(today, -LOOK_BACK_DAYS), addDaysIso(today, FORECAST_DAYS))],
     };
 }
 
 /** The expected balance of the open accounts in scope for the next 30 days. */
-export function forecast(db: Db, scope: AccountScope, today = todayIso()): ForecastResponse {
-    const input = forecastInput(db, scope, today);
+export function forecast(db: Db, viewer: Viewer, scope: AccountScope, today = todayIso()): ForecastResponse {
+    const input = forecastInput(db, viewer, scope, today);
     const f = work(input);
     const oldest = input.accounts.map((a) => a.asOf).sort()[0];
     const { rest } = f;

@@ -2,6 +2,7 @@
 // and what the matcher learnt.
 
 import type { FundingSource } from "@mbm/shared";
+import { requireRecords } from "../services/access.js";
 import * as accounts from "../services/accounts.js";
 import type { Change } from "../services/change.js";
 import * as funding from "../services/funding.js";
@@ -15,6 +16,7 @@ const touched = (c: Change) => c.touch("accounts", "transactions", "funding");
 
 /** Confirms decisions of the matcher; whoever confirms, they are confirmed for everyone. */
 export function confirm(c: Change, ids: number[]): { confirmed: number } {
+    requireRecords(c.db, c.viewer, "funding", ids, "edit");
     const confirmed = fundingstore.confirmDecisions(c.db, ids, c.actor.userId, (id) => badRequest(`Die Zuordnung ${id} ist nicht zu bestätigen.`, "not_confirmable"));
     if (confirmed) {
         // The bookings stay as they are: the entry names them all
@@ -30,6 +32,7 @@ export function confirm(c: Change, ids: number[]): { confirmed: number } {
 
 export function setSource(c: Change, paymentId: number, source: FundingSource, counterId: number | undefined): void {
     const ids = [paymentId, ...(counterId !== undefined ? [counterId] : [])];
+    requireRecords(c.db, c.viewer, "transaction", ids, "edit");
     c.watch(ids);
     funding.setFundingSource(c.db, paymentId, source, c.actor.userId, counterId);
     c.log("funding_source", ...bookingLabelOf(c.db, paymentId), { bookings: ids });
@@ -37,6 +40,7 @@ export function setSource(c: Change, paymentId: number, source: FundingSource, c
 }
 
 export function setSources(c: Change, ids: number[], source: FundingSource) {
+    requireRecords(c.db, c.viewer, "transaction", ids, "edit");
     c.watch(ids);
     const result = funding.setFundingSources(c.db, ids, source, c.actor.userId);
     if (result.set) {
@@ -48,6 +52,7 @@ export function setSources(c: Change, ids: number[], source: FundingSource) {
 
 export function setRepayment(c: Change, id: number, otherId: number | null): void {
     const ids = [id, ...(otherId !== null ? [otherId] : [])];
+    requireRecords(c.db, c.viewer, "transaction", ids, "edit");
     c.watch(ids);
     funding.setFundingRepayment(c.db, id, otherId, c.actor.userId);
     c.log("funding_repayment", ...bookingLabelOf(c.db, id), { bookings: ids });
@@ -56,6 +61,7 @@ export function setRepayment(c: Change, id: number, otherId: number | null): voi
 
 export function setRefund(c: Change, refundId: number, paymentId: number | null): void {
     const ids = [refundId, ...(paymentId !== null ? [paymentId] : [])];
+    requireRecords(c.db, c.viewer, "transaction", ids, "edit");
     c.watch(ids);
     funding.setFundingRefund(c.db, refundId, paymentId, c.actor.userId);
     c.log("funding_refund", ...bookingLabelOf(c.db, refundId), { bookings: ids });

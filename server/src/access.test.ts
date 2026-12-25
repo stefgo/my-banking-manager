@@ -29,7 +29,7 @@ const freshCode = (secret: string) => {
 };
 
 async function addBen(api: Awaited<ReturnType<typeof setUpSignedIn>>["api"], secret: string) {
-    const res = await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
+    const res = await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
     expect(res.status).toBe(200);
     const ben = await signInCreatedUser(t, "Ben", BEN_PASSWORD);
     return { id: res.body.id, ...ben };
@@ -261,7 +261,7 @@ describe("a second factor being set up", () => {
     /** Ben without a second factor; whoever knows his password began to set one up. */
     async function begun() {
         const { api, secret, recoveryKey } = await setUpSignedIn(t);
-        const { body } = await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
+        const { body } = await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
         const setup = (await post("/api/auth/login", { name: "Ben", password: BEN_PASSWORD })).json() as Setup;
         expect(setup.setupToken).toBeTruthy();
         return { api, secret, recoveryKey, id: body.id, setup };

@@ -37,7 +37,8 @@ Bank, und deine Daten verlassen deinen Server nicht.
 - **Aufträge** — Dauer- und Terminaufträge ansehen, mit den nächsten Terminen und einer Vorschau
   im Saldoverlauf.
 - **Übersicht aus Karten** — jeder Benutzer stellt sie selbst zusammen.
-- **Mehrere Benutzer** — jeder mit eigener Anmeldung bei MBM und bei der Bank.
+- **Mehrere Benutzer** — jeder mit eigener Anmeldung bei MBM und bei der Bank, mit Rechten je
+  Konto: ansehen, bearbeiten oder verwalten.
 - **Sicher von Anfang an** — vollständig verschlüsselte Datenbank, Passwort und Authenticator-App,
   gesperrt nach jedem Neustart und bei Inaktivität, keine Telemetrie, keine Daten an Dritte.
 

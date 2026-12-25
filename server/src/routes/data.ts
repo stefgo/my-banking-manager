@@ -66,7 +66,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     // ---------- Groups and accounts ----------
 
-    handle(app, ctx, routes.listGroups, ({ db }) => accounts.listGroups(db));
+    handle(app, ctx, routes.listGroups, ({ db, viewer }) => accounts.listGroups(db, viewer));
 
     handle(app, ctx, routes.createGroup, ({ change, body }) => change((c) => accountCases.createGroup(c, body)));
 
@@ -82,7 +82,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
-    handle(app, ctx, routes.listAccounts, ({ db }) => accounts.listAccounts(db));
+    handle(app, ctx, routes.listAccounts, ({ db, viewer }) => accounts.listAccounts(db, viewer));
 
     handle(app, ctx, routes.reconciliation, ({ db, params }) => {
         accounts.getAccount(db, params.id);
@@ -115,14 +115,14 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     // ---------- Transactions ----------
 
-    handle(app, ctx, routes.listTransactions, ({ db, session, query }) => tx.listTransactions(db, query, session.userId));
+    handle(app, ctx, routes.listTransactions, ({ db, viewer, query }) => tx.listTransactions(db, query, viewer));
 
-    handle(app, ctx, routes.getTransaction, ({ db, session, params }) => tx.getTransaction(db, params.id, session.userId));
+    handle(app, ctx, routes.getTransaction, ({ db, viewer, params }) => tx.getTransaction(db, params.id, viewer));
 
-    handle(app, ctx, routes.unreadCounts, ({ db, session }) => unread.unreadCounts(db, session.userId));
+    handle(app, ctx, routes.unreadCounts, ({ db, viewer }) => unread.unreadCounts(db, viewer));
 
     // Only this user's other devices hear of it: the asking one updates itself
-    handle(app, ctx, routes.markRead, ({ change, session, body }) => change((c) => bookingCases.markRead(c, session.userId, body)));
+    handle(app, ctx, routes.markRead, ({ change, viewer, body }) => change((c) => bookingCases.markRead(c, viewer, body)));
 
     handle(app, ctx, routes.createTransaction, ({ change, params, body }) => change((c) => bookingCases.createTransaction(c, params.id, body)));
 
@@ -150,7 +150,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.createCounterBooking, ({ change, params, body }) => change((c) => bookingCases.createCounterBooking(c, params.id, body.accountId, body.categoryId ?? null)));
 
-    handle(app, ctx, routes.counterCandidates, ({ db, session, params, query }) => counters.counterCandidates(db, params.id, session.userId, query.days));
+    handle(app, ctx, routes.counterCandidates, ({ db, viewer, params, query }) => counters.counterCandidates(db, params.id, viewer, query.days));
 
     handle(app, ctx, routes.linkCounterBooking, ({ change, params, body }) => change((c) => bookingCases.linkCounterBooking(c, params.id, body.transactionId)));
 
@@ -170,26 +170,26 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.applyCounterLinks, ({ change, body }) => change((c) => bookingCases.applyCounterLinks(c, body)));
 
-    handle(app, ctx, routes.payees, ({ db, query }) => payees.payees(db, query.accountId));
-    handle(app, ctx, routes.mandates, ({ db }) => payees.mandates(db));
+    handle(app, ctx, routes.payees, ({ db, viewer, query }) => payees.payees(db, viewer, query.accountId));
+    handle(app, ctx, routes.mandates, ({ db, viewer }) => payees.mandates(db, viewer));
 
-    handle(app, ctx, routes.series, ({ db, query }) => ({
-        points: figures.balanceSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
+    handle(app, ctx, routes.series, ({ db, viewer, query }) => ({
+        points: figures.balanceSeries(db, viewer, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }),
     }));
 
-    handle(app, ctx, routes.forecast, ({ db, query }) => forecast(db, query.scope));
+    handle(app, ctx, routes.forecast, ({ db, viewer, query }) => forecast(db, viewer, query.scope));
 
-    handle(app, ctx, routes.flows, ({ db, query }) => ({
-        points: figures.flowSeries(db, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }, { category: query.category, dir: query.dir }),
+    handle(app, ctx, routes.flows, ({ db, viewer, query }) => ({
+        points: figures.flowSeries(db, viewer, query.scope, query.days, query.range, todayIso(), { from: query.from, to: query.to }, { category: query.category, dir: query.dir }),
     }));
 
-    handle(app, ctx, routes.cashflow, ({ db, query }) => figures.cashflow(db, query.scope, query.from, query.to));
+    handle(app, ctx, routes.cashflow, ({ db, viewer, query }) => figures.cashflow(db, viewer, query.scope, query.from, query.to));
 
-    handle(app, ctx, routes.categorySums, ({ db, query }) => ({ sums: figures.categorySums(db, query.scope, query.from, query.to) }));
+    handle(app, ctx, routes.categorySums, ({ db, viewer, query }) => ({ sums: figures.categorySums(db, viewer, query.scope, query.from, query.to) }));
 
     // ---------- Categories and rules ----------
 
-    handle(app, ctx, routes.listCategories, ({ db }) => categories.listCategories(db));
+    handle(app, ctx, routes.listCategories, ({ db, viewer }) => categories.listCategories(db, viewer));
 
     handle(app, ctx, routes.createCategory, ({ change, body }) => change((c) => categoryCases.createCategory(c, body)));
 
@@ -238,7 +238,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.importCommit, ({ change, params, body }) => change((c) => importCases.commitImport(c, params.id, body)));
 
-    handle(app, ctx, routes.listImports, ({ db }) => imports.listImports(db));
+    handle(app, ctx, routes.listImports, ({ db, viewer }) => imports.listImports(db, viewer));
 
     handle(app, ctx, routes.listImportFormats, ({ db }) => importFormats.listImportFormats(db));
 

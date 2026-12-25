@@ -2,13 +2,14 @@
 // the header of the transaction list. And the further actions of a booking, for its details and any
 // other place that offers them.
 
-import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Ungroup, Wand2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Ungroup, Users, Wand2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import { invalidate, type useAction } from "./queries";
 import { plural } from "./format";
 import { openImport } from "./importNav";
 import { createGroupAndRename } from "./treeCreate";
+import { can, isAdmin } from "./rights";
 import { ui } from "./ui";
 import { markAccountsRead } from "./unread";
 
@@ -50,6 +51,11 @@ export function orderEntries(order: TreeOrder | undefined): MenuEntry[] {
  * the menu is; by default in the sidebar tree. `funding`: the matcher of the origin of payments
  * decided about bookings of the account.
  */
+const NOTHING: MenuEntry[] = [];
+
+/** Without separators at the ends and next to each other, which entries left out for lack of rights leave behind. */
+export const tidyMenu = (items: MenuEntry[]): MenuEntry[] => items.filter((e, i) => !e.separator || (i > 0 && !items[i - 1]!.separator && items.slice(i).some((x) => !x.separator)));
+
 export function accountMenu(a: Account, action: Action, openStyle: () => void, order?: TreeOrder, unread = 0, rename?: () => void, funding = false): MenuEntry[] {
     const key = `account:${a.id}`;
     const offline = isOffline(a);
@@ -57,38 +63,45 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
     const close: MenuEntry = closed
         ? { label: "Konto wieder öffnen", icon: ArchiveRestore, run: () => confirmReopenAccount(a, action) }
         : { label: "Konto auflösen …", icon: Archive, run: () => ui.open({ kind: "closeAccount", accountId: a.id }) };
-    return [
+    const edit = can(a, "edit");
+    const manage = can(a, "manage");
+    const only = (allowed: boolean, ...entries: MenuEntry[]): MenuEntry[] => (allowed ? entries : NOTHING);
+    return tidyMenu([
         { label: "Alle als gelesen markieren", icon: CheckCheck, disabled: unread === 0, run: () => void markAccountsRead(`account:${a.id}`, [a.id]) },
         { separator: true },
-        { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
-        { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
-        { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "account", id: a.id }) },
+        ...only(
+            manage,
+            { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
+            { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
+            { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "account", id: a.id }) },
+        ),
+        ...only(isAdmin(), { label: "Zugriff …", icon: Users, run: () => ui.open({ kind: "accountAccess", accountId: a.id }) }),
         ...(funding ? [{ label: "Herkunft von Zahlungen …", icon: Route, run: () => ui.open({ kind: "funding", accountId: a.id }) }] : []),
-        ...orderEntries(order),
+        // The tree is shared by everybody
+        ...orderEntries(isAdmin() ? order : undefined),
         ...(offline
             ? [
                   ...(order ? [{ separator: true }] : []),
-                  { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) },
-                  ...(closed ? [] : [{ label: "Saldo abgleichen", icon: Scale, run: () => ui.open({ kind: "reconcile", accountId: a.id }) }]),
-                  { label: "Anfangssaldo ändern …", icon: Coins, run: () => ui.open({ kind: "openingBalance", accountId: a.id }) },
-                  { label: "Importieren …", icon: FileUp, run: () => openImport(a.id) },
+                  ...only(edit, { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }),
+                  ...only(manage && !closed, { label: "Saldo abgleichen", icon: Scale, run: () => ui.open({ kind: "reconcile", accountId: a.id }) }),
+                  ...only(manage, { label: "Anfangssaldo ändern …", icon: Coins, run: () => ui.open({ kind: "openingBalance", accountId: a.id }) }),
+                  ...only(edit, { label: "Importieren …", icon: FileUp, run: () => openImport(a.id) }),
                   { separator: true },
-                  close,
-                  {
+                  ...only(manage, close, {
                       label: "Konto löschen",
                       icon: Trash2,
                       danger: true,
                       run: () => confirmDeleteAccount(a),
-                  },
+                  }),
               ]
             : [
                   ...(order ? [{ separator: true }] : []),
-                  { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) },
+                  ...only(edit, { label: "Buchung erfassen", icon: Plus, run: () => ui.open({ kind: "booking", accountId: a.id }) }),
                   ...(closed ? [] : [{ label: "Abgleich mit dem Saldo der Bank …", icon: Scale, run: () => ui.open({ kind: "bankBalance", accountId: a.id }) }]),
                   { separator: true },
-                  close,
+                  ...only(manage, close),
               ]),
-    ];
+    ]);
 }
 
 /** Asks before a closed account counts and is fetched again. */
@@ -119,6 +132,7 @@ export function confirmDeleteAccount(a: Account) {
 
 export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder, rename?: () => void): MenuEntry[] {
     const key = `group:${g.id}`;
+    if (!isAdmin()) return NOTHING;
     return [
         { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
@@ -150,7 +164,7 @@ export interface TxActions {
     unread: boolean;
     toggleUnread: () => void;
     copy: () => void;
-    remove: () => void;
+    remove?: () => void;
 }
 
 /** "Weitere …" of a booking: the rule first, deleting last, apart and red. */
@@ -163,8 +177,7 @@ export function txMoreEntries(a: TxActions): MenuEntry[] {
         ...(a.source ? [{ label: "Herkunft festlegen …", icon: Route, run: a.source }] : []),
         { label: a.unread ? "Als gelesen markieren" : "Als neu markieren", icon: a.unread ? CheckCheck : CircleDot, run: a.toggleUnread },
         { label: "Kopieren", icon: Copy, run: a.copy },
-        { separator: true },
-        { label: "Löschen", icon: Trash2, danger: true, run: a.remove },
+        ...(a.remove ? [{ separator: true }, { label: "Löschen", icon: Trash2, danger: true, run: a.remove }] : []),
     ];
 }
 

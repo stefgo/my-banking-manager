@@ -447,7 +447,7 @@ describe("the API", () => {
     it("keeps a decision new until any user confirms it, with who and when, for everyone", async () => {
         fetched([tx("2026-09-01", -8000, "Gartenwelt", { bankReference: "K1" }), repayment("2026-10-01", -8000, "R1")]);
         const anna = api;
-        const created = await anna<{ id: number }>("POST", "/api/users", { name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, annaSecret) });
+        const created = await anna<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, annaSecret) });
         expect(created.status).toBe(200);
         const ben = (await signInCreatedUser(t, "Ben", "bens-langes-passwort")).api;
         const d = active()[0]!.id;

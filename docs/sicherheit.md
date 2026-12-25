@@ -64,6 +64,21 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
     nicht die Verschlüsselung auf der Platte. Ein Passkey schwächt den Schutz nicht: Ohne das Gerät
     lässt sich sein Schlüssel nicht berechnen.
 
+## Rollen und Rechte
+
+Verwalter sehen und dürfen alles, Mitglieder nur, was ein Verwalter ihnen
+[je Konto erlaubt](guide/einstellungen.md#rollen-und-rechte). Der Server prüft das bei jeder Anfrage; Oberfläche und App blenden
+nur aus, was er ohnehin ablehnt. Ein Konto ohne Zugriff behandelt er wie eines, das es nicht gibt.
+
+!!! warning "Rechte sind keine Verschlüsselung"
+    - **Ein Passwort genügt für alles.** Wer an das Datenverzeichnis oder eine Sicherung kommt und das Passwort irgendeines
+      Benutzers kennt, auch eines Mitglieds, kann die ganze Datenbank lesen. Gib deshalb nur Verwaltern Zugang zum Server und
+      zu den Sicherungen.
+    - **Vor einem Verwalter gibt es nichts Privates.** Er sieht alle Konten. Deine Bank-PIN sieht er nicht: Sie ist mit
+      einem Schlüssel aus deinem Passwort verschlüsselt.
+    - **Der Wiederherstellungsschlüssel öffnet jeden Benutzer**, auch einen Verwalter. Er gehört nicht in die Hand eines
+      Mitglieds.
+
 ## Anmelden
 
 - Jeder Benutzer hat ein **Passwort** und eine **Authenticator-App** (TOTP).
@@ -81,7 +96,7 @@ Wichtigste in Kürze; alle Einzelheiten stehen unter [Technische Details](operat
   welchen Namen. Nach zehn falschen Codes zum richtigen Passwort wartet das Konto, gleich von welcher
   Adresse sie kamen. Hinter einem Reverse Proxy braucht MBM dafür
   [`trustProxy`](konfiguration.md#hinter-dem-reverse-proxy), sonst teilen sich alle die Adresse des Proxys.
-- **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, das
+- **Folgenreiche Schritte** bestätigst du jedes Mal selbst: Benutzer anlegen oder entfernen, Rollen und Rechte ändern, das
   Passwort eines anderen zurücksetzen und eine App koppeln mit einem Code aus der
   Authenticator-App; den Authenticator eines anderen zurücksetzen, ein Offline-Konto löschen und einen
   Bankzugang entfernen mit deinem Passwort. Statt Code oder Passwort geht jeweils auch dein Passkey.
@@ -124,11 +139,11 @@ Kommst du nicht mehr hinein, wählst du auf dem Anmeldebildschirm **Zugang wiede
 | **Beides** | Name, Wiederherstellungsschlüssel, neues Passwort | Neue Authenticator-App einrichten | Anmeldename und PIN neu eingeben |
 
 Dein bisheriger Authenticator gilt, bis du den neuen bestätigt hast. Ist MBM offen, kann dir auch
-ein anderer Benutzer helfen und dein Passwort oder deinen Authenticator zurücksetzen. Ist
+ein [Verwalter](guide/einstellungen.md#rollen-und-rechte) helfen und dein Passwort oder deinen Authenticator zurücksetzen. Ist
 `passwordNetworks` gesetzt, geht das Wiederherstellen nur aus diesen Netzen.
 
 Hast du noch einen [Passkey](guide/einstellungen.md#passkeys), kommst du damit ohne Passwort und
-Telefon hinein. Setzt ein anderer Benutzer dein Passwort oder deinen Authenticator zurück, oder setzt
+Telefon hinein. Setzt ein Verwalter dein Passwort oder deinen Authenticator zurück, oder setzt
 du mit dem Wiederherstellungsschlüssel ein neues Passwort, entfernt MBM alle deine Passkeys: Wer das
 alte Passwort hatte, könnte einen angelegt haben. Auch wenn du nach **Telefon** eine neue Authenticator-App
 einrichtest, entfernt MBM sie: Einer könnte auf dem verlorenen Telefon sein. Du legst sie danach neu an.
@@ -139,7 +154,7 @@ einrichtest, entfernt MBM sie: Einer könnte auf dem verlorenen Telefon sein. Du
     ausgedruckt oder in einem Passwortmanager.
 
 **Ohne Passwort und ohne Wiederherstellungsschlüssel sind die Daten verloren.** Verlierst du
-Telefon und Schlüssel, kann dir nur noch ein anderer Benutzer helfen. Bist du der einzige Benutzer,
+Telefon und Schlüssel, kann dir nur noch ein anderer Verwalter helfen. Gibt es keinen,
 kommst du nach dem Ende deiner Sitzung nicht mehr hinein.
 
 ## Im Netz

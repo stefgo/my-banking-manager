@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { Check, CheckCheck, GraduationCap, RotateCcw, Settings2, Undo2 } from "lucide-react";
 import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
+import { can } from "../lib/rights";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useMe, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
@@ -45,18 +46,20 @@ export function FundingDialog({ accountId }: { accountId: number }) {
                     ) : overview.isError ? (
                         <LoadFailed what="Zahlungen" of={[overview]} />
                     ) : (
-                        <Cases data={overview.data} />
+                        <Cases data={overview.data} canEdit={can(account, "edit")} />
                     ))}
                 {view === "settings" && <SettingsView accountId={accountId} onDone={() => setView("cases")} />}
-                {view === "model" && <ModelView accountId={accountId} />}
+                {view === "model" && <ModelView accountId={accountId} canReset={can(account, "manage")} />}
                 <ModalFooter
                     aside={
                         view === "cases" ? (
                             <>
-                                <button type="button" className="btn btn-ghost" onClick={() => setView("settings")}>
-                                    <Ic icon={Settings2} size={15} />
-                                    Einstellungen
-                                </button>
+                                {can(account, "manage") && (
+                                    <button type="button" className="btn btn-ghost" onClick={() => setView("settings")}>
+                                        <Ic icon={Settings2} size={15} />
+                                        Einstellungen
+                                    </button>
+                                )}
                                 <button type="button" className="btn btn-ghost" onClick={() => setView("model")}>
                                     <Ic icon={GraduationCap} size={15} />
                                     Was MBM gelernt hat
@@ -86,7 +89,7 @@ const tabOf = (c: FundingCaseView): Tab => (c.fresh ? "confirm" : c.open || c.st
 
 const confirmText = (n: number) => `${plural(n, "Zuordnung", "Zuordnungen")} bestätigt`;
 
-function Cases({ data }: { data: FundingOverview }) {
+function Cases({ data, canEdit }: { data: FundingOverview; canEdit: boolean }) {
     const action = useAction();
     const counts: Record<Tab, number> = { confirm: 0, open: data.unpaired.length, assigned: 0, start: 0 };
     for (const c of data.cases) counts[tabOf(c)]++;
@@ -119,15 +122,17 @@ function Cases({ data }: { data: FundingOverview }) {
             {tab === "confirm" && (
                 <div className="fd-confirm">
                     <p className="muted small">Der Zuordner hat diese Zahlungen ohne dich zugeordnet. Prüfe sie und bestätige, was stimmt; was nicht stimmt, korrigierst du in den Details des Umsatzes. Wer bestätigt, ist egal: bestätigt ist es für alle.</p>
-                    <Button className="btn-sm" icon={CheckCheck} busy={action.pending} onClick={confirmAll}>
-                        Alle bestätigen
-                    </Button>
+                    {canEdit && (
+                        <Button className="btn-sm" icon={CheckCheck} busy={action.pending} onClick={confirmAll}>
+                            Alle bestätigen
+                        </Button>
+                    )}
                 </div>
             )}
             <div className="fd-list">
-                {tab === "open" && data.unpaired.map((u) => <Unpaired key={`r${u.repaymentId}`} repayment={byId.get(u.repaymentId)} best={u.best} byId={byId} />)}
+                {tab === "open" && data.unpaired.map((u) => <Unpaired key={`r${u.repaymentId}`} repayment={byId.get(u.repaymentId)} best={u.best} byId={byId} canEdit={canEdit} />)}
                 {cases.map((c) => (
-                    <CaseRow key={c.decisionId} c={c} byId={byId} />
+                    <CaseRow key={c.decisionId} c={c} byId={byId} canEdit={canEdit} />
                 ))}
                 {!cases.length && !(tab === "open" && data.unpaired.length) && (
                     <p className="muted fd-empty">{tab === "open" ? "Nichts offen." : tab === "assigned" ? "Noch keine Zuordnung über das Startwissen hinaus." : "Kein Fall beim Startwissen."}</p>
@@ -161,7 +166,7 @@ function TxLink({ t, children }: { t: Transaction | undefined; children?: React.
     );
 }
 
-function CaseRow({ c, byId }: { c: FundingCaseView; byId: ReadonlyMap<number, Transaction> }) {
+function CaseRow({ c, byId, canEdit }: { c: FundingCaseView; byId: ReadonlyMap<number, Transaction>; canEdit: boolean }) {
     const [why, setWhy] = useState(false);
     const action = useAction();
     const me = useMe(true).data?.name;
@@ -220,12 +225,12 @@ function CaseRow({ c, byId }: { c: FundingCaseView; byId: ReadonlyMap<number, Tr
                         Warum?
                     </button>
                 )}
-                {fresh && (
+                {canEdit && fresh && (
                     <Button className="btn-sm" icon={Check} busy={action.pending} onClick={confirm}>
                         Bestätigen
                     </Button>
                 )}
-                {c.open && c.paymentId !== null && c.source && (
+                {canEdit && c.open && c.paymentId !== null && c.source && (
                     <Button className="btn-sm" icon={Check} busy={action.pending} onClick={() => take(source)}>
                         Vorschlag übernehmen
                     </Button>
@@ -291,7 +296,7 @@ function Points({ title, points }: { title: string; points: FundingCaseView["poi
 }
 
 /** A repayment without a purchase: the best candidate, if any, to take over, or none. */
-function Unpaired({ repayment, best, byId }: { repayment: Transaction | undefined; best: FundingOverview["unpaired"][number]["best"]; byId: ReadonlyMap<number, Transaction> }) {
+function Unpaired({ repayment, best, byId, canEdit }: { repayment: Transaction | undefined; best: FundingOverview["unpaired"][number]["best"]; byId: ReadonlyMap<number, Transaction>; canEdit: boolean }) {
     const action = useAction();
     if (!repayment) return null;
     const purchase = best ? byId.get(best.paymentId) : undefined;
@@ -319,7 +324,7 @@ function Unpaired({ repayment, best, byId }: { repayment: Transaction | undefine
                     </small>
                 </span>
             </div>
-            <div className="fd-tools">
+            {canEdit && <div className="fd-tools">
                 {best && (
                     <Button className="btn-sm" icon={Check} busy={action.pending} onClick={() => pair(best.paymentId)}>
                         Vorschlag übernehmen
@@ -331,7 +336,7 @@ function Unpaired({ repayment, best, byId }: { repayment: Transaction | undefine
                 <button type="button" className="btn btn-sm btn-ghost" disabled={action.pending} onClick={() => pair(null)}>
                     Kein Kauf
                 </button>
-            </div>
+            </div>}
         </div>
     );
 }
@@ -478,7 +483,7 @@ function NeverCredit({ accountId, value, onChange }: { accountId: number; value:
     );
 }
 
-function ModelView({ accountId }: { accountId: number }) {
+function ModelView({ accountId, canReset }: { accountId: number; canReset: boolean }) {
     const model = useFundingModel(accountId, true);
     const action = useAction();
     const [all, setAll] = useState(false);
@@ -536,11 +541,13 @@ function ModelView({ accountId }: { accountId: number }) {
                     </tbody>
                 </table>
             )}
-            <div className="row">
-                <Button className="btn-ghost btn-danger" icon={RotateCcw} busy={action.pending} disabled={m.examples === 0} onClick={reset}>
-                    Gelerntes zurücksetzen
-                </Button>
-            </div>
+            {canReset && (
+                <div className="row">
+                    <Button className="btn-ghost btn-danger" icon={RotateCcw} busy={action.pending} disabled={m.examples === 0} onClick={reset}>
+                        Gelerntes zurücksetzen
+                    </Button>
+                </div>
+            )}
         </>
     );
 }

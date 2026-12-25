@@ -365,6 +365,16 @@ const SHOTS: Shot[] = [
     },
     { name: "einstellungen-profil", route: "/settings?tab=profile", themes: ["dark"] },
     { name: "einstellungen-benutzer", route: "/settings?tab=users", themes: ["dark"] },
+    {
+        name: "einstellungen-rechte",
+        route: "/settings?tab=users",
+        themes: ["dark"],
+        viewport: { width: 1200, height: 960 },
+        prepare: async (page) => {
+            await page.getByRole("button", { name: "Rechte …" }).click();
+            await page.getByRole("dialog").getByText("Urlaubskasse").waitFor();
+        },
+    },
     { name: "einstellungen-system", route: "/settings?tab=system", themes: ["dark"] },
     { name: "einstellungen-importe", route: "/settings?tab=imports", themes: ["dark"] },
     { name: "einstellungen-verknuepfungen", route: "/settings?tab=links", themes: ["dark"] },
@@ -473,6 +483,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listOrders: (r) => fx.ordersInScope(String(r.query.scope)),
     upcomingOrders: (r) => fx.upcoming(r.query as Parameters<typeof fx.upcoming>[0]),
     listUsers: () => fx.users,
+    listAccess: () => fx.access,
     listDevices: () => fx.devices,
     listPasskeys: () => fx.passkeys,
     connection: () => fx.connection,

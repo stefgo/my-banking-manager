@@ -7,6 +7,7 @@ import { GO_KEYS, type GoLetter } from "../lib/keys";
 import { inspectorMode } from "../lib/media";
 import { useTxHome } from "../lib/useTxHome";
 import { lockServer } from "./session";
+import { can } from "../lib/rights";
 import { toggleSidebar } from "./sidebarToggle";
 
 /** True while the user types into a field; single-key shortcuts stay quiet then. */
@@ -27,6 +28,7 @@ export function openBooking(accountId?: number): void {
         ui.open({ kind: "addAccount" });
         return;
     }
+    if (!accounts.some((a) => can(a, "edit"))) return ui.toast("Du darfst in keinem deiner Konten Buchungen erfassen.", "info");
     ui.open({ kind: "booking", accountId });
 }
 

@@ -18,6 +18,7 @@ export function account(over: Partial<Account> & Pick<Account, "id" | "name">): 
         groupId: null,
         position: over.id,
         hidden: false,
+        access: "manage",
         closedOn: null,
         iban: null,
         cardNumber: null,
@@ -139,7 +140,7 @@ export function transfer(over: Partial<Transfer> & Pick<Transfer, "id" | "accoun
 export function startData(): Handlers {
     return {
         status: { state: "ready", passkeys: false, passwordAllowed: true, version: "0.0.0-test", webBuild: null, webTheme: "dark" },
-        me: { id: 1, name: "Testperson", deviceId: 1, sessionLocked: false, sessionIdleMinutes: 0 },
+        me: { id: 1, name: "Testperson", role: "admin", deviceId: 1, sessionLocked: false, sessionIdleMinutes: 0 },
         profile: { settings: DEFAULT_SETTINGS, cards: [] },
         listAccounts: [],
         listGroups: [],

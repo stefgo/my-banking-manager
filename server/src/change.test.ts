@@ -39,7 +39,7 @@ describe("a change", () => {
         });
         expect(value).toBe(42);
         expect(logged("rules_applied").n).toBe(1);
-        expect(changes).toEqual({ topics: ["activity", "rules"], own: ["unread"], profile: true, signedOut: [7] });
+        expect(changes).toEqual({ topics: ["activity", "rules"], own: ["unread"], profile: true, signedOut: [7], access: [] });
     });
 
     it("assesses the origin of payments once per account and touches what that changes", () => {

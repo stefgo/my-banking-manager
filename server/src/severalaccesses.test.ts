@@ -80,7 +80,7 @@ describe("several accesses to one bank", () => {
         const first = await create(api);
         const own = await access(api, "firma", second);
         expect((await create(api)).id).toBe(own);
-        await api("POST", "/api/users", { name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, secret) });
+        await api("POST", "/api/users", { role: "admin", name: "Ben", password: "bens-langes-passwort", code: confirmCode(t, secret) });
         const ben = await signInCreatedUser(t, "Ben", "bens-langes-passwort");
         expect((await create(ben.api)).id).toBe(first.id);
     });

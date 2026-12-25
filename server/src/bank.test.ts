@@ -219,7 +219,7 @@ describe("taking over accounts", () => {
         });
         expect((await api("POST", `/api/bank-connections/${id}/login/accounts`)).body).toMatchObject({ status: "approval", operationId: opId });
 
-        const added = await api<{ id: number }>("POST", "/api/users", { name: "Bernd", password: "bernds-langes-passwort", code: confirmCode(t, secret) });
+        const added = await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Bernd", password: "bernds-langes-passwort", code: confirmCode(t, secret) });
         const bernd = await signInCreatedUser(t, "Bernd", "bernds-langes-passwort");
         expect(added.status).toBe(200);
         expect((await bernd.api("POST", `/api/bank-operations/${opId}/tan`, { tan: "123456" })).status).toBe(404);
@@ -362,7 +362,7 @@ describe("user key", () => {
         // A second user sets Anna's password: Anna's bank login needs the PIN again
         const db = t.vault.database;
         const anna = (db.prepare("SELECT id FROM users WHERE name = 'Anna'").get() as { id: number }).id;
-        const added = await api<{ id: number }>("POST", "/api/users", { name: "Bernd", password: "bernds-langes-passwort", code: confirmCode(t, secret) });
+        const added = await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Bernd", password: "bernds-langes-passwort", code: confirmCode(t, secret) });
         expect(added.status).toBe(200);
         const bernd = await signInCreatedUser(t, "Bernd", "bernds-langes-passwort");
         expect((await bernd.api("POST", `/api/users/${anna}/password`, { password: "annas-neues-passwort-1", code: confirmCode(t, bernd.secret, added.body.id) })).status).toBe(200);

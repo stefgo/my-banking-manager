@@ -46,7 +46,7 @@ export function SettingsSheet() {
                     )}
                     <nav className="more-list" aria-label="Einstellungen">
                         {item(Settings, "Alle Einstellungen", () => go("/settings"))}
-                        {item(Wand2, "Regeln", () => go("/settings", { tab: "rules" }))}
+                        {me?.role === "admin" && item(Wand2, "Regeln", () => go("/settings", { tab: "rules" }))}
                     </nav>
                     <div className="more-settings">
                         <div className="switch-row">

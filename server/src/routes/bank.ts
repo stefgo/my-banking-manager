@@ -7,9 +7,10 @@ import { routes, type BankConnectionKind, type ConnectorAccount, type ConnectorO
 import { ConnectorCallError } from "../connectors/client.js";
 import type { Db } from "../db/database.js";
 import { connectorHttpError } from "../http/connectorErrors.js";
-import { AppError } from "../errors.js";
+import { AppError, notFound } from "../errors.js";
 import { originAllowed } from "../http/origin.js";
 import { handle, type AppContext } from "../http/route.js";
+import { can, viewerOf, type Viewer } from "../services/access.js";
 import * as bank from "../services/bankaccess.js";
 import type { OfferedList, PendingOperation } from "../services/banksessions.js";
 import * as orders from "../services/orders.js";
@@ -44,7 +45,21 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return { status: "done" as const, data: finish(db, bank.takeOutcome(db, loginId, userKey, out)) };
     };
 
-    const toOffered = (db: Db, connectionId: number, loginId: number, { accounts, fetchedAt }: OfferedList) => ({
+    /** The name of an access, unless the viewer does not see it. */
+    const nameFor = (db: Db, viewer: Viewer, name: string | null): string | null =>
+        name === null || viewer.all || bank.listConnections(db, viewer).some((c) => c.name === name) ? name : "anderer Bankzugang";
+
+    // An access a member added again and that was there already: they may set their login although they do not
+    // see it otherwise. In memory only; who comes back later adds it again.
+    const added = new Set<string>();
+    const noteAdded = (viewer: Viewer, id: number) => void added.add(`${viewer.userId}:${id}`);
+    /** Setting a login shows the access: only one the member sees or just added. */
+    const requireVisible = (db: Db, viewer: Viewer, id: number): void => {
+        if (viewer.all || added.has(`${viewer.userId}:${id}`) || bank.listConnections(db, viewer).some((c) => c.id === id)) return;
+        throw notFound("Bankzugang");
+    };
+
+    const toOffered = (db: Db, viewer: Viewer, connectionId: number, loginId: number, { accounts, fetchedAt }: OfferedList) => ({
         fetchedAt,
         accounts: accounts.map((a) => {
             const accountId = bank.accountIdOf(db, connectionId, a.externalId);
@@ -61,7 +76,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
                 accountId,
                 linked: accountId !== null && bank.isLinked(db, loginId, accountId),
                 ignored: bank.isIgnored(db, connectionId, a.externalId),
-                heldBy: accountId === null ? bank.heldBy(db, connectionId, a) : null,
+                heldBy: accountId === null ? nameFor(db, viewer, bank.heldBy(db, connectionId, a)) : null,
+                noAccess: accountId !== null && !can(viewer, accountId, "read"),
             };
         }),
     });
@@ -123,9 +139,9 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return ctx.connectors.status();
     });
 
-    handle(app, ctx, routes.listConnections, ({ db, session }) => bank.listConnections(db, session.userId));
+    handle(app, ctx, routes.listConnections, ({ db, viewer }) => bank.listConnections(db, viewer));
 
-    handle(app, ctx, routes.createConnection, async ({ db, session, body, change }) => {
+    handle(app, ctx, routes.createConnection, async ({ db, session, viewer, body, change }) => {
         let checked: { bankName: string; pinTan: boolean };
         try {
             checked = await ctx.connectors.get("fints").call("checkBank", { body: { bank: { blz: body.blz, url: body.fintsUrl } } });
@@ -135,12 +151,13 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
         if (!checked.pinTan) throw new AppError("unprocessable", "not_supported", "Diese Bank bietet über FinTS kein PIN/TAN-Verfahren an.");
         const id = change((c) => bankCases.createConnection(c, { ...body, bankName: checked.bankName }, ctx.bankDirectory.byBlz(body.blz), session.userId));
-        return bank.getConnection(db, id, session.userId);
+        noteAdded(viewer, id);
+        return bank.getConnection(db, id, viewer);
     });
 
-    handle(app, ctx, routes.renameConnection, ({ db, session, params, body, change }) => {
+    handle(app, ctx, routes.renameConnection, ({ db, viewer, params, body, change }) => {
         change((c) => bankCases.renameConnection(c, params.id, body.name));
-        return bank.getConnection(db, params.id, session.userId);
+        return bank.getConnection(db, params.id, viewer);
     });
 
     handle(app, ctx, routes.deleteConnection, async (req) => {
@@ -165,7 +182,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     // ---------- The own login ----------
 
-    handle(app, ctx, routes.setLogin, async ({ db, session, params, body, userKey, change }) => {
+    handle(app, ctx, routes.setLogin, async ({ db, session, viewer, params, body, userKey, change }) => {
+        requireVisible(db, viewer, params.id);
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         requireFints(conn);
@@ -231,10 +249,10 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
     });
 
-    handle(app, ctx, routes.lastOfferedAccounts, ({ db, session, params }) => {
+    handle(app, ctx, routes.lastOfferedAccounts, ({ db, session, viewer, params }) => {
         const row = bank.findLogin(db, bank.requireConnection(db, params.id).id, session.userId);
         const list = row && sessions.offered(row.id);
-        return list ? toOffered(db, params.id, row.id, list) : null;
+        return list ? toOffered(db, viewer, params.id, row.id, list) : null;
     });
 
     handle(app, ctx, routes.offeredAccounts, async ({ db, session, params, body, userKey, change }) => {
@@ -244,7 +262,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         const finish = (d: Db, data: unknown) => {
             const list = { accounts: (data as { accounts: ConnectorAccount[] }).accounts, fetchedAt: new Date().toISOString() };
             sessions.setOffered(row.id, session.userId, list);
-            return toOffered(d, conn.id, row.id, list);
+            // The rights of now: the approval may have taken a while
+            return toOffered(d, viewerOf(d, session.userId), conn.id, row.id, list);
         };
         try {
             const client = ctx.connectors.get(bank.connectorOf(conn));
@@ -288,7 +307,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
     });
 
-    handle(app, ctx, routes.createPsd2Connection, ({ db, session, body, change }) => {
+    handle(app, ctx, routes.createPsd2Connection, ({ db, viewer, body, change }) => {
         // Only with the connector at hand: otherwise the access could never fetch
         try {
             psd2();
@@ -296,10 +315,12 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             fromConnector(change, null, e, "psd2");
         }
         const id = change((c) => bankCases.createPsd2Connection(c, body));
-        return bank.getConnection(db, id, session.userId);
+        noteAdded(viewer, id);
+        return bank.getConnection(db, id, viewer);
     });
 
-    handle(app, ctx, routes.setPsd2Login, async ({ db, session, params, body, userKey, change }) => {
+    handle(app, ctx, routes.setPsd2Login, async ({ db, session, viewer, params, body, userKey, change }) => {
+        requireVisible(db, viewer, params.id);
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         requirePsd2(conn);
@@ -344,7 +365,7 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return { url };
     });
 
-    handle(app, ctx, routes.completeConsent, async ({ db, session, body, userKey, change }) => {
+    handle(app, ctx, routes.completeConsent, async ({ db, session, viewer, body, userKey, change }) => {
         // Once only, and only by the user who started it
         const pendingConsent = sessions.takeConsent(body.state, session.userId);
         if (!pendingConsent) throw new AppError("not_found", "consent_unknown", "Diese Freigabe ist unbekannt oder abgelaufen. Bitte noch einmal freigeben.");
@@ -361,12 +382,12 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         }
         const answer = out;
         change((c) => bankCases.consentGiven(c, row.id, key, conn.name, answer));
-        return { ...bank.getConnection(db, conn.id, session.userId), newAccounts: bank.newAccountCount(db, row.id, out.accounts) };
+        return { ...bank.getConnection(db, conn.id, viewer), newAccounts: bank.newAccountCount(db, viewer, row.id, out.accounts) };
     });
 
     // ---------- Web access: online banking, read only ----------
 
-    handle(app, ctx, routes.createWebConnection, ({ db, session, body, change }) => {
+    handle(app, ctx, routes.createWebConnection, ({ db, viewer, body, change }) => {
         // Only with the connector at hand: otherwise the access could never fetch
         try {
             ctx.connectors.get(bank.WEB_CONNECTORS[body.site]);
@@ -374,10 +395,12 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
             fromConnector(change, null, e, "web");
         }
         const id = change((c) => bankCases.createWebConnection(c, body));
-        return bank.getConnection(db, id, session.userId);
+        noteAdded(viewer, id);
+        return bank.getConnection(db, id, viewer);
     });
 
-    handle(app, ctx, routes.setWebLogin, ({ db, session, params, body, userKey, change }) => {
+    handle(app, ctx, routes.setWebLogin, ({ db, session, viewer, params, body, userKey, change }) => {
+        requireVisible(db, viewer, params.id);
         const key = userKey();
         const conn = bank.requireConnection(db, params.id);
         bank.webSite(conn);
@@ -406,8 +429,8 @@ export function registerBankRoutes(app: FastifyInstance, ctx: AppContext): void 
         return ctx.sync.start(db, { id: session.userId, name: session.userName }, userKey(), { ...body, ordersOnly: true, psu: psuOf(request) });
     });
 
-    handle(app, ctx, routes.listOrders, ({ db, session, query }) => orders.listOrders(db, session.userId, query.scope));
-    handle(app, ctx, routes.upcomingOrders, ({ db, query }) => ({ items: orders.upcomingOrders(db, query.scope, query.days, query.count) }));
+    handle(app, ctx, routes.listOrders, ({ db, viewer, query }) => orders.listOrders(db, viewer, query.scope));
+    handle(app, ctx, routes.upcomingOrders, ({ db, viewer, query }) => ({ items: orders.upcomingOrders(db, viewer, query.scope, query.days, query.count) }));
 
     handle(app, ctx, routes.listSync, ({ session }) => ctx.sync.list(session.userId));
     handle(app, ctx, routes.syncTan, ({ session, params, body }) => ctx.sync.tan(params.id, session.userId, body.tan));

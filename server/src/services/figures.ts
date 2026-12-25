@@ -2,6 +2,7 @@
 
 import { addDaysIso, todayIso, type AccountScope, type TxRange } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import type { Viewer } from "./access.js";
 import { accountsInScope, balanceAt, balancesOf } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
@@ -61,8 +62,8 @@ function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | unde
  * Daily end-of-day balance over the last `days` days, or over `range` when given. A closed account
  * counts until the day before it was closed; with closed accounts alone the series ends there.
  */
-export function balanceSeries(db: Db, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): { date: string; balance: number }[] {
-    const ids = accountsInScope(db, scope);
+export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): { date: string; balance: number }[] {
+    const ids = accountsInScope(db, viewer, scope);
     const bounds = seriesBounds(db, ids, days, range, today, span);
     if (!bounds) return [];
     const accounts = balancesOf(db, ids);
@@ -147,8 +148,8 @@ export interface FlowFilter {
 /** The last day of a period of the figures: one that ends today runs on to the newest booking, as the list does. */
 const statsEnd = (db: Db, ids: number[], to: string, today: string): string => (to === today ? lastDay(db, ids, today) : to);
 
-export function cashflow(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { income: number; expenses: number; count: number } {
-    const ids = accountsInScope(db, scope);
+export function cashflow(db: Db, viewer: Viewer, scope: AccountScope, from: string, to: string, today = todayIso()): { income: number; expenses: number; count: number } {
+    const ids = accountsInScope(db, viewer, scope);
     if (!ids.length) return { income: 0, expenses: 0, count: 0 };
     const q = flowQuery(db, ids, "count(DISTINCT t.id) AS count");
     return db.prepare(q.sql).get(...ids, from, statsEnd(db, ids, to, today), ...q.args) as { income: number; expenses: number; count: number };
@@ -157,6 +158,7 @@ export function cashflow(db: Db, scope: AccountScope, from: string, to: string, 
 /** Income and expenses per day over the days of the balance series, as the cashflow counts them or narrowed by `filter`; every day has a point. */
 export function flowSeries(
     db: Db,
+    viewer: Viewer,
     scope: AccountScope,
     days: number,
     range?: TxRange,
@@ -164,7 +166,7 @@ export function flowSeries(
     span?: SeriesSpan,
     filter?: FlowFilter,
 ): { date: string; income: number; expenses: number }[] {
-    const ids = accountsInScope(db, scope);
+    const ids = accountsInScope(db, viewer, scope);
     const bounds = seriesBounds(db, ids, days, range, today, span);
     if (!bounds) return [];
     const byDay = new Map<string, { income: number; expenses: number }>();
@@ -178,8 +180,8 @@ export function flowSeries(
     return points;
 }
 
-export function categorySums(db: Db, scope: AccountScope, from: string, to: string, today = todayIso()): { categoryId: number | null; amount: number; count: number }[] {
-    const ids = accountsInScope(db, scope);
+export function categorySums(db: Db, viewer: Viewer, scope: AccountScope, from: string, to: string, today = todayIso()): { categoryId: number | null; amount: number; count: number }[] {
+    const ids = accountsInScope(db, viewer, scope);
     if (!ids.length) return [];
     const end = statsEnd(db, ids, to, today);
     return db

@@ -44,7 +44,7 @@ Anmeldungen bleiben gültig: Zum Entsperren genügt das Passwort, ohne TOTP. Sol
 Datenbank. Fehlt das Passwort, setzt er für einen Benutzer ein neues; dessen Sitzungen enden und
 der Benutzerschlüssel geht verloren. Fehlt das Telefon, richtet der Benutzer mit Passwort und
 Schlüssel ein neues TOTP ein; der Benutzerschlüssel bleibt. Fehlt beides, geschieht beides. Ein
-altes TOTP gilt, bis das neue bestätigt ist. Ist der Server offen, kann auch ein anderer Benutzer
+altes TOTP gilt, bis das neue bestätigt ist. Ist der Server offen, kann auch ein Verwalter
 unter *Einstellungen → Benutzer* helfen.
 
 ## Sperren bei Inaktivität
@@ -135,6 +135,7 @@ dauerhaften Zugang zu verschaffen. Der angemeldete Benutzer bestätigt jedes Mal
 |---|---|
 | App koppeln | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Benutzer hinzufügen | Code aus der eigenen Authenticator-App oder eigener Passkey |
+| Rolle oder Rechte eines Benutzers ändern | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Passwort eines anderen Benutzers zurücksetzen | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Benutzer entfernen | Code aus der eigenen Authenticator-App oder eigener Passkey |
 | Authenticator eines anderen Benutzers zurücksetzen | eigenes Passwort oder eigener Passkey |
@@ -145,7 +146,8 @@ dauerhaften Zugang zu verschaffen. Der angemeldete Benutzer bestätigt jedes Mal
 | Passkey hinzufügen | Passwort und Code |
 
 Eine Übernahme eines anderen Benutzers (Authenticator zurücksetzen und Passwort setzen) braucht
-damit beide Faktoren. Die Routen für andere Benutzer lehnen das eigene Konto ab (409 `self`), weil
+damit beide Faktoren. Schritte, die andere Benutzer, die Aufbewahrung des Protokolls oder den
+Wiederherstellungsschlüssel betreffen, stehen nur Verwaltern offen. Die Routen für andere Benutzer lehnen das eigene Konto ab (409 `self`), weil
 das Zurücksetzen des Passworts die Bank-Anmeldungen verwirft. Der eigene Authenticator wird
 ersetzt, ohne dass die Sitzung endet: Der neue gilt ab seiner Bestätigung, andere Sitzungen enden
 dann. Ein Code gilt nur einmal; direkt nach der Anmeldung wartet man also bis zum nächsten Code.
@@ -167,7 +169,7 @@ das, nennt Browser, Schlüsselbund, Smartphone oder Sicherheitsschlüssel als Or
 bittet, den unbrauchbaren dort zu löschen, wo er gespeichert wurde. Wählt jemand diesen beim Anmelden,
 verweist der Client auf die Liste unter **Einstellungen → Profil → Passkeys**. Passkeys gehören zu einem Hostnamen
 (`rpId`, Standard: der Hostname der Anfrage, sonst `passkeyRpId`) und brauchen HTTPS oder
-`localhost`. Setzt ein anderer Benutzer Passwort oder Authenticator zurück oder setzt der
+`localhost`. Setzt ein Verwalter Passwort oder Authenticator zurück oder setzt der
 Wiederherstellungsschlüssel ein neues Passwort, entfernt der Server die Passkeys des Benutzers
 samt ihren Einträgen in `keystore.json`. Dasselbe geschieht, wenn der Benutzer mit Passwort und
 Wiederherstellungsschlüssel einen neuen Authenticator bestätigt: Ein Passkey könnte auf dem verlorenen Telefon
@@ -191,7 +193,7 @@ Quelle für CrowdSec oder ähnliche Werkzeuge. Hinter einem Reverse Proxy stimmt
 
 Ab M4 hinterlegt jeder Benutzer seine eigene Anmeldung bei der Bank (Anmeldename und PIN). Sie ist
 mit einem Schlüssel verschlüsselt, den nur seine Anmeldung an MBM öffnet. Der Server kann sie also
-nur nutzen, während dieser Benutzer selbst etwas auslöst. Setzt ein anderer Benutzer sein Passwort
+nur nutzen, während dieser Benutzer selbst etwas auslöst. Setzt ein Verwalter sein Passwort
 neu, muss er Anmeldename und PIN bei der Bank neu eingeben.
 
 ## Backup
@@ -467,7 +469,7 @@ Vor dem Veröffentlichen prüft der Build jedes Image auf bekannte Schwachstelle
   Passwort). Bei „PIN nicht speichern“ liegt die PIN nirgends; der Client fragt sie bei jedem
   Abruf. Während ein Vorgang auf eine Freigabe wartet, hält der Konnektor die PIN im
   Arbeitsspeicher, höchstens 5 Minuten.
-- **Passwort zurückgesetzt** (durch einen anderen Benutzer oder mit dem Wiederherstellungsschlüssel):
+- **Passwort zurückgesetzt** (durch einen Verwalter oder mit dem Wiederherstellungsschlüssel):
   Der Benutzerschlüssel ist verloren, die Bank-Anmeldungen dieses Benutzers verlangen Anmeldename
   und PIN neu. Konten und Umsätze bleiben.
 - **Abgelehnte PIN:** Lehnt die Bank eine gespeicherte PIN ab, sendet MBM sie nicht noch einmal, weder beim Abruf

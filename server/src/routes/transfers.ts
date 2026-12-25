@@ -3,6 +3,7 @@
 import type { FastifyInstance } from "fastify";
 import { routes } from "@mbm/shared";
 import { handle, type AppContext } from "../http/route.js";
+import { requireAccess } from "../services/access.js";
 import { listPayees } from "../services/payees.js";
 import { markPasswordEntered } from "../services/users.js";
 import * as transferCases from "../usecases/transfers.js";
@@ -11,9 +12,10 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
     // Looked up per request, not once: tests replace the manager with shorter time limits
     const transfers = () => ctx.transfers;
 
-    handle(app, ctx, routes.transferAccounts, ({ db, session }) => transfers().accounts(db, session.userId));
+    handle(app, ctx, routes.transferAccounts, ({ db, viewer }) => transfers().accounts(db, viewer));
 
-    handle(app, ctx, routes.createTransfer, async ({ db, session, body, userKey }) => {
+    handle(app, ctx, routes.createTransfer, async ({ db, session, viewer, body, userKey }) => {
+        requireAccess(viewer, body.accountId, "edit");
         return transfers().start(db, session, userKey(), body);
     });
 
@@ -25,7 +27,7 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
         return transfers().deleteOrder(db, session, userKey(), params.kind, params.id, body);
     });
 
-    handle(app, ctx, routes.listTransfers, ({ db, session, query }) => transfers().list(db, session.userId, query));
+    handle(app, ctx, routes.listTransfers, ({ db, viewer, query }) => transfers().list(db, viewer, query));
     handle(app, ctx, routes.getTransfer, ({ db, session, params }) => transfers().view(db, params.id, session.userId));
     handle(app, ctx, routes.deleteTransfer, ({ params, change }) => {
         change((c) => transferCases.removeTransfer(c, transfers(), params.id));
@@ -35,7 +37,7 @@ export function registerTransferRoutes(app: FastifyInstance, ctx: AppContext): v
     handle(app, ctx, routes.transferTan, ({ session, params, body }) => transfers().tan(params.id, session.userId, body.tan));
     handle(app, ctx, routes.cancelTransfer, ({ session, params }) => transfers().cancel(params.id, session.userId));
 
-    handle(app, ctx, routes.listPayees, ({ db }) => listPayees(db));
+    handle(app, ctx, routes.listPayees, ({ db, viewer }) => listPayees(db, viewer));
     handle(app, ctx, routes.deletePayee, ({ params, change }) => {
         change((c) => transferCases.deletePayee(c, params.id));
         return { ok: true as const };

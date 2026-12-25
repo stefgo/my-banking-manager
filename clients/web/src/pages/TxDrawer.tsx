@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Dialog as RDialog } from "radix-ui";
 import { Ban, Copy, MoreHorizontal, Pencil, RotateCcw, Tag, Trash2, Undo2, Unlink, Wand2, X } from "lucide-react";
 import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
+import { can, HIDDEN_ACCOUNT, useIsAdmin } from "../lib/rights";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
@@ -55,7 +56,10 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const rules = useRules().data ?? [];
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
-    const partner = useTxById(tx?.counter?.transactionId ?? null);
+    const admin = useIsAdmin();
+    // The other side of a pair may lie in an account the user does not see
+    const counterAccount = accounts.find((a) => a.id === tx?.counter?.accountId);
+    const partner = useTxById(counterAccount ? (tx?.counter?.transactionId ?? null) : null);
     const returnLink = tx?.returnOfId ?? tx?.returnedById ?? null;
     const returnPartner = useTxById(returnLink);
     // The payment a debit's counter booking paid, or that counter booking
@@ -84,11 +88,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const close = () => ui.openTx(null);
     if (!tx) return null;
     const account = accounts.find((a) => a.id === tx.accountId);
+    const canEdit = can(account, "edit");
+    const canEditCounter = canEdit && can(counterAccount, "edit");
     const counter = tx.counter;
     const settlement = settlementOf(tx);
     const bankName = connections.find((c) => c.id === account?.connectionId)?.bankName || "Die Bank";
     // Accounts a counter booking can go to: offline accounts, and bank accounts that allow it
     const targets = counterTargets(tx, accounts);
+    const droppedIn = accounts.find((a) => a.id === tx.counterDropped?.accountId);
     const c = tx.categoryId !== null ? index.byId.get(tx.categoryId) : undefined;
     // Rules and offers read the bank's name; everything shown here is the adjusted one
     const bankParty = partyName(tx);
@@ -129,7 +136,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         const r = await action.run(() => call(routes.assignCategory, { body: { ids: [tx.id], categoryId } }), { topics: ["transactions", "categories"] });
         setBlockedFor(null);
         setOffer(null);
-        if (!r || categoryId === null || !bankParty) return;
+        if (!r || categoryId === null || !bankParty || !admin) return;
         // Only the first rule that hits counts: a new one at the end would never win behind it
         const first = firstRuleFor(rules, tx, accounts, groups);
         if (!first) setOffer(categoryId);
@@ -171,7 +178,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     </div>
                     <div className="d-hero">
                         <div className="d-head">
-                            <Picker
+                            {!canEdit ? (
+                                <span className={`av av-l ${c ? `k-${categoryColor(index, c.id)}` : "none"}`} style={c ? ({ "--c": `var(--p-${categoryColor(index, c.id)})` } as React.CSSProperties) : undefined}>
+                                    {c ? <Sym name={c.icon} size={26} /> : "?"}
+                                </span>
+                            ) : <Picker
                                 items={catItems}
                                 value={tx.categoryId === null ? "none" : String(tx.categoryId)}
                                 onPick={(v) => void assign(v)}
@@ -187,7 +198,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         </button>
                                     </Tip>
                                 }
-                            />
+                            />}
                             <div>
                                 <RDialog.Title asChild>
                                     <h2>
@@ -205,7 +216,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                         {row(
                             "Kategorie",
                             <>
-                                <Picker
+                                {!canEdit ? <span>{c ? categoryPath(index, c.id) : "Ohne Kategorie"}</span> : <Picker
                                     items={catItems}
                                     value={tx.categoryId === null ? "none" : String(tx.categoryId)}
                                     onPick={(v) => void assign(v)}
@@ -224,7 +235,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                             </span>
                                         </PickerButton>
                                     }
-                                />
+                                />}
                                 {by && <span className="faint small">{by}</span>}
                                 {tx.funding?.role === "entry" && <span className="faint small">zählt nicht in Auswertungen</span>}
                             </>,
@@ -251,7 +262,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <span className="amt">{fmtSigned(tx.original.amount)}</span> am {dateText(tx.original.bookingDate)}
                                 </>,
                             )}
-                        {tx.funding && <TxFundingRow tx={tx} f={tx.funding} />}
+                        {tx.funding && <TxFundingRow tx={tx} f={tx.funding} canEdit={canEdit} />}
                         {counter &&
                             settlement &&
                             row(
@@ -261,28 +272,29 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                         {settlement === "settled" ? (isAutoSettled(tx) ? "im Saldo" : "im Saldo, von Hand") : partner ? shownParty(partner) || shownPurpose(partner) || "Umsatz" : "Umsatz"}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
-                                    <button className="link ml-2.5" onClick={removeSettlement}>
-                                        <Ic icon={Trash2} size={13} />
-                                        entfernen
-                                    </button>
+                                    {canEdit && (
+                                        <button className="link ml-2.5" onClick={removeSettlement}>
+                                            <Ic icon={Trash2} size={13} />
+                                            entfernen
+                                        </button>
+                                    )}
                                 </>,
                             )}
                         {counter &&
                             !settlement &&
                             row(
                                 "Gegenbuchung",
-                                <>
+                                !counterAccount ? <span className="muted">in {HIDDEN_ACCOUNT}</span> : <>
                                     <button className="link" onClick={() => showTx({ id: counter.transactionId, accountId: counter.accountId })}>
-                                        {counter.accountId === tx.accountId ? "im selben Konto" : (accounts.find((a) => a.id === counter.accountId)?.name ?? "anderes Konto")}
+                                        {counter.accountId === tx.accountId ? "im selben Konto" : counterAccount.name}
                                         {partner && <> · <span className="amt">{fmtSigned(partner.amount)}</span></>}
                                     </button>
-                                    <button
-                                        className="link ml-2.5"
-                                        onClick={() => ui.open({ kind: "unlinkCounter", txId: tx.id })}
-                                    >
-                                        <Ic icon={Unlink} size={13} />
-                                        lösen
-                                    </button>
+                                    {canEditCounter && (
+                                        <button className="link ml-2.5" onClick={() => ui.open({ kind: "unlinkCounter", txId: tx.id })}>
+                                            <Ic icon={Unlink} size={13} />
+                                            lösen
+                                        </button>
+                                    )}
                                     {counter.rule ? (
                                         <span className="muted small block">
                                             {counter.made === null ? "verknüpft" : "angelegt"} durch Regel{" "}
@@ -313,10 +325,12 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                               ? <>Abbuchung vom {dateText(paidOther.valueDate ?? paidOther.bookingDate)} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{paidOther.amount < -tx.amount && <>, Rest aus dem Guthaben <span className="amt">{fmt(-tx.amount - paidOther.amount)}</span></>}</>
                                               : <>Zahlung vom {dateText(paidOther.bookingDate)} an {shownParty(paidOther) || "Unbekannt"} · <span className="amt">{fmtSigned(paidOther.amount)}</span>{tx.amount < -paidOther.amount && <>, davon diese Gegenbuchung, der Rest kam aus dem Guthaben</>}</>}
                                     </button>
-                                    <button className="link ml-2.5" disabled={action.pending} onClick={releasePaid}>
-                                        <Ic icon={Unlink} size={13} />
-                                        lösen
-                                    </button>
+                                    {canEdit && (
+                                        <button className="link ml-2.5" disabled={action.pending} onClick={releasePaid}>
+                                            <Ic icon={Unlink} size={13} />
+                                            lösen
+                                        </button>
+                                    )}
                                     <span className="muted small block">
                                         {tx.paidById !== null ? "gefunden durch die Suche der Regel, die die Abbuchung gegenbucht, oder von dir gewählt" : "gefunden durch die Suche der Regel oder von dir gewählt; die Gegenbuchung steht auf dem Tag der Zahlung"}
                                     </span>
@@ -324,7 +338,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             )}
                         {!counter &&
                             tx.counterDropped &&
-                            row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in „${accounts.find((a) => a.id === tx.counterDropped!.accountId)?.name ?? "Konto"}“ ` : ""}entfernt wegen Rücklastschrift</span>)}
+                            row("Gegenbuchung", <span className="muted">{tx.counterDropped.accountId !== null ? `in ${droppedIn ? `„${droppedIn.name}“` : HIDDEN_ACCOUNT} ` : ""}entfernt wegen Rücklastschrift</span>)}
                     </dl>
                     <section className="d-quiet">
                         <h3>{tx.source === "bank" ? "Angaben der Bank" : tx.source === "import" ? "Angaben der Datei" : "Weitere Angaben"}</h3>
@@ -355,7 +369,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             {row("Quelle", originText(tx))}
                         </dl>
                     </section>
-                    <TxOriginal key={tx.id} tx={tx} />
+                    <TxOriginal key={tx.id} tx={tx} canEdit={canEdit} />
                     <TxHistory key={`history-${tx.id}`} id={tx.id} />
                     {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}
                     {tx.marks.declined && (
@@ -378,7 +392,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 <Ic icon={Undo2} size={15} /> Rücklastschrift: Die Gegenbuchung in <b>„{accounts.find((a) => a.id === partner.accountId)?.name ?? "Konto"}“</b> ist noch da
                                 {counter.edited ? ", weil du sie geändert hast." : "."} Das Geld ist dort nie angekommen.
                             </span>
-                            <div className="row">
+                            {canEditCounter && <div className="row">
                                 <button
                                     className="btn btn-sm btn-primary"
                                     onClick={() =>
@@ -390,7 +404,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                 >
                                     Gegenbuchung entfernen
                                 </button>
-                            </div>
+                            </div>}
                         </div>
                     )}
                     {blocked && (
@@ -438,24 +452,28 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     <div className="d-actions">
                         {tx.deletedAt ? (
                             <>
-                                <Button icon={RotateCcw} iconSize={16} busy={action.pending} onClick={() => void restoreTx(tx, action)}>
-                                    Wiederherstellen
-                                </Button>
-                                <MenuButton className="btn" items={deletedTxEntries({ copy, ...(canPurge(tx) ? { purge: () => confirmPurge(tx, action) } : {}) })}>
+                                {canEdit && (
+                                    <Button icon={RotateCcw} iconSize={16} busy={action.pending} onClick={() => void restoreTx(tx, action)}>
+                                        Wiederherstellen
+                                    </Button>
+                                )}
+                                <MenuButton className="btn" items={deletedTxEntries({ copy, ...(canPurge(tx) && can(account, "manage") ? { purge: () => confirmPurge(tx, action) } : {}) })}>
                                     <Ic icon={MoreHorizontal} size={16} />
                                     Weitere
                                 </MenuButton>
                             </>
                         ) : (
                             <>
-                                <button className="btn" onClick={() => ui.open({ kind: "booking", txId: tx.id })}>
-                                    <Ic icon={Pencil} size={16} />
-                                    Bearbeiten
-                                </button>
+                                {canEdit && (
+                                    <button className="btn" onClick={() => ui.open({ kind: "booking", txId: tx.id })}>
+                                        <Ic icon={Pencil} size={16} />
+                                        Bearbeiten
+                                    </button>
+                                )}
                                 <MenuButton
                                     className="btn"
                                     items={txMoreEntries({
-                                        ...(bankParty ? { rule: makeRule } : {}),
+                                        ...(bankParty && admin ? { rule: makeRule } : {}),
                                         ...(canTransfer && tx.counterpartyIban
                                             ? {
                                                   transfer: () => {
@@ -464,13 +482,14 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                                   },
                                               }
                                             : {}),
-                                        ...(targets.length > 0 ? { counter: () => ui.open({ kind: "counterBooking", txId: tx.id }) } : {}),
-                                        ...(isLinkable(tx) ? { link: () => ui.open({ kind: "linkCounter", txId: tx.id }) } : {}),
+                                        ...(canEdit && targets.length > 0 ? { counter: () => ui.open({ kind: "counterBooking", txId: tx.id }) } : {}),
+                                        ...(canEdit && isLinkable(tx) ? { link: () => ui.open({ kind: "linkCounter", txId: tx.id }) } : {}),
                                         ...(!tx.funding && canSetSource(tx, account) ? { source: () => ui.open({ kind: "fundingSource", txIds: [tx.id] }) } : {}),
                                         unread: tx.unread,
                                         toggleUnread: () => void markTxs([tx], !tx.unread),
                                         copy,
-                                        remove: () =>
+                                        // The other side of a pair changes with it
+                                        ...(!canEdit || (tx.counter && !canEditCounter) ? {} : { remove: () =>
                                             ui.confirm({
                                                 title: `${madeInMbm(tx.source) ? "Buchung" : "Umsatz"} „${name}“ löschen?`,
                                                 text: deleteText(tx),
@@ -484,7 +503,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                                     if (ok) close();
                                                     return ok;
                                                 },
-                                            }),
+                                            }) }),
                                     })}
                                 >
                                     <Ic icon={MoreHorizontal} size={16} />

@@ -1,5 +1,5 @@
 import type { WebSocket } from "ws";
-import { ClientEvent, type ServerEvent, type Topic } from "@mbm/shared";
+import { ClientEvent, Topic, type ServerEvent } from "@mbm/shared";
 import type { Notifier } from "../notify.js";
 
 interface Client {
@@ -112,6 +112,16 @@ export class EventHub implements Notifier {
     /** The profile of `userId` changed on `fromDevice`; its other clients reload it. */
     profileChanged(userId: number, fromDevice: number): void {
         for (const c of this.clients) if (c.userId === userId && c.deviceId !== fromDevice) this.send(c, { type: "profile" });
+    }
+
+    /** Role or levels of `userId` changed: all their clients ask anew who they are and reload everything they show. */
+    accessChanged(userId: number): void {
+        for (const c of this.clients) {
+            if (c.userId !== userId) continue;
+            this.send(c, { type: "access" });
+            // Apps that do not know the event above reload what they show all the same
+            this.send(c, { type: "changed", topics: [...Topic.options] });
+        }
     }
 
     /** An event for every client of one user (fetch progress). */

@@ -318,7 +318,7 @@ Sitzung zu (nur `me`, Abmelden und Sitzung sperren). `login` hat den Zugriff `no
   [Apps und Server passen zusammen](#apps-und-server-passen-zusammen)).
 
 Eine neue Route ist damit: Schema und Eintrag in `api.ts`, Handler im Server, Aufruf im Client,
-`npm run contracts`. Nutzt die App sie, kommt die Stufe der App-Schnittstelle dazu (unten).
+`npm run contracts`. Dazu gehört immer das [Recht](#rechte), das sie braucht. Nutzt die App sie, kommt die Stufe der App-Schnittstelle dazu (unten).
 
 
 ## Apps für iOS
@@ -494,6 +494,32 @@ Reine Zeitstempel bleiben bei `nowIso()`.
 `server/src/architecture.test.ts` prüft diese Regeln, dazu: keine Import-Zyklen zur Laufzeit, Dienste
 ohne Importe aus `http/`, Aufrufe von `events.changed` nur in `routes/system.ts` (der Test zählt
 sie). Für Ausnahmen von früher führt der Test Listen, die nur kürzer werden dürfen.
+
+## Rechte
+
+Eine Rolle je Benutzer (`users.role`) und eine Stufe je Mitglied und Konto (`account_access`); Rollen, Stufen und ihr
+Vergleich stehen in `shared/src/access.ts`. Ohne Angabe ist nichts erlaubt:
+
+- **Je Route das Feld `right`** in `shared/src/api.ts`. Fehlt es, scheitert der Typecheck. `handle()` prüft es vor dem
+  Handler:
+
+    | `right` | Bedeutung |
+    |---|---|
+    | `"own"` | betrifft nur, was dem Benutzer selbst gehört (Profil, eigene Bank-Anmeldung) |
+    | `"any"` | jeder Angemeldete; die Antwort enthält keine Kontodaten |
+    | `"admin"` | nur Verwalter |
+    | `{ account, of }` | diese Stufe auf dem Konto des Datensatzes im Pfad |
+    | `"scoped"` | Listen, Summen, Sammelaktionen: Der Handler filtert selbst |
+    | `null` | nur Routen ohne Anmeldung |
+
+- **`Viewer`** (`server/src/services/access.ts`) ist ein Pflichtparameter der Dienste, die für jemanden lesen.
+  `accountFilter` macht daraus eine SQL-Bedingung, `requireRecords` prüft die IDs einer Sammelaktion. Was MBM selbst tut (Regeln,
+  Zuordner, Abruf), liest mit `SYSTEM`: Das Ergebnis darf nicht davon abhängen, wer es ausgelöst hat.
+- **Antworten:** Ein Konto ohne Zugriff ergibt 404 wie eine unbekannte ID, eine zu niedrige Stufe 403 `no_permission`.
+- **Clients** blenden aus, was nicht erlaubt ist, statt es auszugrauen: im Web `can(account, "edit")` und `useIsAdmin()` aus
+  `clients/web/src/lib/rights.ts`.
+- **Tests:** `server/src/permissions.test.ts` hält als Snapshot fest, welche Routen nicht über ein Konto geprüft werden, und
+  sucht in den Antworten an ein Mitglied nach Texten und Beträgen eines verborgenen Kontos.
 
 ## Datenbank
 

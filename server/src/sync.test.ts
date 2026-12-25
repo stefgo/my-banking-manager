@@ -588,7 +588,7 @@ describe("fetching", () => {
     });
 
     it("marks fetched bookings as new for every user; a booked one stays read where its pending one was read", async () => {
-        const ben = (await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body.id;
+        const ben = (await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: "noch-ein-passwort", code: confirmCode(t, secret) })).body.id;
         const { ids } = await setUpAccess();
         await api("POST", "/api/sync", { accountId: ids.giro });
         await waitFor((r) => r[0]?.status === "done");

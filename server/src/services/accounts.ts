@@ -1,6 +1,7 @@
-import { reconcileTotals, scopeParts, todayIso, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
+import { reconcileTotals, scopeParts, todayIso, type AccessLevel, type Account, type AccountGroup, type AccountInfo, type AccountScope } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
+import { accountFilter, levelOn, type Viewer } from "./access.js";
 import { badRequest, conflict, AppError, notFound } from "../errors.js";
 import { accountInfoValues, readAccountInfo, type AccountInfoColumns } from "./info.js";
 import { accountSections, unprovenByAccount } from "./reconcile.js";
@@ -27,7 +28,19 @@ const toGroup = (r: GroupRow): AccountGroup => ({
     info: readAccountInfo(r),
 });
 
-export const listGroups = (db: Db): AccountGroup[] => (db.prepare("SELECT * FROM account_groups ORDER BY position, id").all() as GroupRow[]).map(toGroup);
+/** The groups the viewer sees: for a member those that hold one of their accounts, and the groups above them. */
+export function listGroups(db: Db, viewer: Viewer): AccountGroup[] {
+    const groups = (db.prepare("SELECT * FROM account_groups ORDER BY position, id").all() as GroupRow[]).map(toGroup);
+    if (viewer.all) return groups;
+    const pathOf = accountGroupPaths(db);
+    const visible = new Set([...viewer.levels.keys()].flatMap(pathOf));
+    return groups.filter((g) => visible.has(g.id));
+}
+
+/** Refuses a group the viewer does not see like one that does not exist. */
+export function requireVisibleGroup(db: Db, viewer: Viewer, id: number): void {
+    if (!listGroups(db, viewer).some((g) => g.id === id)) throw notFound("Kontogruppe");
+}
 
 export function requireGroup(db: Db, id: number): GroupRow {
     const row = db.prepare("SELECT * FROM account_groups WHERE id = ?").get(id) as GroupRow | undefined;
@@ -234,7 +247,7 @@ type AccountSelectRow = AccountRow & {
     later_sum: number;
 };
 
-const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
+const toAccount = (r: AccountSelectRow, access: AccessLevel, unproven = 0): Account => ({
     id: r.id,
     kind: r.kind,
     connectionId: r.connection_id,
@@ -259,21 +272,24 @@ const toAccount = (r: AccountSelectRow, unproven = 0): Account => ({
     acceptsCounters: acceptsCounters(r),
     // A closed account is not fetched any more: nothing to prove
     unproven: r.closed_on === null ? unproven : 0,
+    access,
     // The matcher works here: open, with a bank balance, switched on, and it decided something or the balance has a gap
     fundingActive: r.closed_on === null && r.bank === 1 && r.funding_enabled === 1 && (r.has_decisions === 1 || unproven > 0),
     fetchedAt: r.fetched_at,
     bankBalance: r.bp_day === null || r.bp_fetched_at === null ? null : { day: r.bp_day, fetchedAt: r.bp_fetched_at, laterCount: r.later_count, laterSum: r.later_sum },
 });
 
-export function listAccounts(db: Db): Account[] {
+/** The accounts the viewer sees, each with their level. */
+export function listAccounts(db: Db, viewer: Viewer): Account[] {
     const unproven = unprovenByAccount(db);
-    return (db.prepare(`${ACCOUNT_SELECT} ORDER BY a.position, a.id`).all() as AccountSelectRow[]).map((r) => toAccount(r, unproven.get(r.id)));
+    return (db.prepare(`${ACCOUNT_SELECT} WHERE ${accountFilter(viewer, "a.id")} ORDER BY a.position, a.id`).all() as AccountSelectRow[]).map((r) => toAccount(r, levelOn(viewer, r.id)!, unproven.get(r.id)));
 }
 
+/** One account, for MBM itself and as the answer to whoever changed it, which takes `manage`. */
 export function getAccount(db: Db, id: number): Account {
     const row = db.prepare(`${ACCOUNT_SELECT} WHERE a.id = ?`).get(id) as AccountSelectRow | undefined;
     if (!row) throw notFound("Konto");
-    return toAccount(row, reconcileTotals(accountSections(db, id)).unproven);
+    return toAccount(row, "manage", reconcileTotals(accountSections(db, id)).unproven);
 }
 
 export function createOfflineAccount(
@@ -351,9 +367,12 @@ export function deleteAccount(db: Db, id: number): AccountRow {
     return row;
 }
 
-/** Account ids a scope ("all", "group:<id>", "account:<id>" or several of them) stands for; what is gone drops out. */
-export function accountsInScope(db: Db, scope: AccountScope): number[] {
-    const all = db.prepare("SELECT id, group_id FROM accounts").all() as { id: number; group_id: number | null }[];
+/**
+ * Account ids a scope ("all", "group:<id>", "account:<id>" or several of them) stands for; what is gone and what
+ * the viewer does not see drops out. Every list and figure takes its accounts from here.
+ */
+export function accountsInScope(db: Db, viewer: Viewer, scope: AccountScope): number[] {
+    const all = db.prepare(`SELECT id, group_id FROM accounts WHERE ${accountFilter(viewer, "id")}`).all() as { id: number; group_id: number | null }[];
     if (scope === "all") return all.map((r) => r.id);
     const accounts = new Set<number>();
     const groups = new Set<number>();

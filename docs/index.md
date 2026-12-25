@@ -32,7 +32,8 @@ nichts von fremden Servern.
 - **Aufträge:** Dauer- und Terminaufträge ansehen, anlegen, ändern und löschen, mit den nächsten
   Terminen und einer Vorschau im Saldoverlauf.
 - **Übersicht** aus Karten, die jeder Benutzer selbst zusammenstellt.
-- **Mehrere Benutzer**, jeder mit eigener Anmeldung bei MBM und bei der Bank.
+- **Mehrere Benutzer**, jeder mit eigener Anmeldung bei MBM und bei der Bank. Ein Verwalter legt je Konto
+  fest, wer es sieht, bearbeitet oder verwaltet.
 - **Sicher von Anfang an:** vollständig verschlüsselte Datenbank, Anmeldung mit Passwort und
   Authenticator-App, gesperrt nach jedem Neustart und bei Inaktivität.
 
@@ -53,7 +54,7 @@ nichts von fremden Servern.
 <figure>
   <img src="assets/screenshots/ueberweisen-light.png#only-light" alt="Die Seite Überweisen mit dem Verlauf der letzten Überweisungen">
   <img src="assets/screenshots/ueberweisen-dark.png#only-dark" alt="Die Seite Überweisen mit dem Verlauf der letzten Überweisungen">
-  <figcaption>Überweisen: der Verlauf aller Überweisungen, auch die der anderen Benutzer. Eine neue Überweisung prüft den Namen des Empfängers bei der Bank und wird in deiner Banking-App freigegeben.</figcaption>
+  <figcaption>Überweisen: der Verlauf aller Überweisungen von deinen Konten, auch die der anderen Benutzer. Eine neue Überweisung prüft den Namen des Empfängers bei der Bank und wird in deiner Banking-App freigegeben.</figcaption>
 </figure>
 
 <figure>

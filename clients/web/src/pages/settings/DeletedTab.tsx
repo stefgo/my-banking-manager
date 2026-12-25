@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { RotateCcw, Trash2 } from "lucide-react";
 import { TX_LIMIT_MAX, type Account, type Transaction } from "@mbm/shared";
+import { can } from "../../lib/rights";
 import { useAccounts, useAction, useGroups, useTransactions } from "../../lib/queries";
 import { dateText, dateTime, plural, shownParty, shownPurpose, truncatedText } from "../../lib/format";
 import { canPurge, confirmPurge, restoreTx } from "../../lib/purge";
@@ -69,15 +70,13 @@ function DeletedPanel({ account, items }: { account: Account | undefined; items:
                         </button>
                         <span className="row-actions del-actions">
                             <Amt cents={tx.amount} signed />
-                            <button
-                                className="btn btn-sm btn-ghost"
-                                disabled={action.pending}
-                                onClick={() => void restoreTx(tx, action)}
-                            >
-                                <Ic icon={RotateCcw} size={14} />
-                                Wiederherstellen
-                            </button>
-                            {canPurge(tx) ? (
+                            {can(account, "edit") && (
+                                <button className="btn btn-sm btn-ghost" disabled={action.pending} onClick={() => void restoreTx(tx, action)}>
+                                    <Ic icon={RotateCcw} size={14} />
+                                    Wiederherstellen
+                                </button>
+                            )}
+                            {canPurge(tx) && can(account, "manage") ? (
                                 <Tip label="Endgültig löschen">
                                     <button
                                         className="btn btn-sm btn-ghost btn-danger del-purge"

@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { Check, Pencil, Plus } from "lucide-react";
+import { useIsAdmin } from "../lib/rights";
 import { useAccounts, useAction, useCategoryIndex, useGroups } from "../lib/queries";
 import { accountTree } from "../lib/tree";
 import type { TxSearch } from "../lib/search";
@@ -27,6 +28,7 @@ function EditToggle({ on, label, onToggle }: { on: boolean; label: string; onTog
 
 export function AccountsSection({ search, title = "Konten" }: { search: TxSearch; title?: string }) {
     const editing = useUi((s) => s.editing.acc);
+    const admin = useIsAdmin();
     const action = useAction();
     const groupsQuery = useGroups();
     const accountsQuery = useAccounts();
@@ -51,10 +53,12 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
                         <Ic icon={Plus} size={14} />
                         Neues Konto
                     </button>
-                    <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createGroupAndRename(action, null)}>
-                        <Ic icon={Plus} size={14} />
-                        Neue Gruppe
-                    </button>
+                    {admin && (
+                        <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createGroupAndRename(action, null)}>
+                            <Ic icon={Plus} size={14} />
+                            Neue Gruppe
+                        </button>
+                    )}
                 </>
             )}
         </div>
@@ -63,6 +67,7 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
 
 export function CategoriesSection({ search, title = "Kategorien" }: { search: TxSearch; title?: string }) {
     const editing = useUi((s) => s.editing.cat);
+    const admin = useIsAdmin();
     const action = useAction();
     const categories = useCategoryIndex();
     const { index } = categories;
@@ -72,14 +77,14 @@ export function CategoriesSection({ search, title = "Kategorien" }: { search: Tx
         <div className="sb-sec">
             <div className="sb-head">
                 <span className="sb-title">{title}</span>
-                <EditToggle on={editing} label="Kategorien bearbeiten" onToggle={() => ui.setEditing("cat", !editing)} />
+                {admin && <EditToggle on={editing} label="Kategorien bearbeiten" onToggle={() => ui.setEditing("cat", !editing)} />}
             </div>
             <div className="tree" {...keys}>
                 <Loaded of={[categories]} what="Kategorien" compact skeleton={<SkeletonLines rows={6} />}>
                     <CategoryTreeRows index={index} search={search} onChange={() => force((n) => n + 1)} />
                 </Loaded>
             </div>
-            {editing && (
+            {admin && editing && (
                 <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createCategoryAndRename(action, null)}>
                     <Ic icon={Plus} size={14} />
                     Neue Kategorie

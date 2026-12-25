@@ -8,6 +8,8 @@ export const CLIENT_ERROR_CODES = [
     "session_locked",
     "locked",
     "not_set_up",
+    // The role or the level on the account does not allow it
+    "no_permission",
     "setup_expired",
     // Wrong secrets, shown at their field
     "wrong_password",

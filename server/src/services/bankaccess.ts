@@ -4,6 +4,7 @@
 import { isEuro, type BankConnection, type BankConnectionKind, type BankLogin, type ConnectorAccount, type ConnectorAccountCapabilities, type ConnectorAccountRef, type ConnectorLogin, type ConnectorOutcome, type FintsBank, type Psd2Bank, type Psd2Credentials, type Psd2Login, type WebLogin, type WebSite } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
+import { accountFilter, can, type Viewer } from "./access.js";
 import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
@@ -122,20 +123,21 @@ export function requireConnection(db: Db, id: number): Connection {
     return toConnection(row);
 }
 
-export function getConnection(db: Db, id: number, userId: number): BankConnection {
+export function getConnection(db: Db, id: number, viewer: Viewer): BankConnection {
+    const { userId } = viewer;
     const c = requireConnection(db, id);
     const logins = db.prepare(`SELECT ${LOGIN_COLUMNS}, u.name AS user_name FROM bank_logins l JOIN users u ON u.id = l.user_id WHERE l.connection_id = ? ORDER BY u.name`).all(id) as (LoginRow & {
         user_name: string;
     })[];
     const mine = logins.find((l) => l.user_id === userId);
-    const accountCount = (db.prepare("SELECT count(*) AS n FROM accounts WHERE connection_id = ?").get(id) as { n: number }).n;
+    const accountCount = (db.prepare(`SELECT count(*) AS n FROM accounts WHERE connection_id = ? AND ${accountFilter(viewer, "id")}`).get(id) as { n: number }).n;
     const common = {
         id: c.id,
         name: c.name,
         bankName: c.bankName,
         icon: c.icon,
         color: c.color,
-        otherLogins: logins.filter((l) => l.user_id !== userId).map((l) => ({ userName: l.user_name, status: l.status })),
+        otherLogins: !viewer.all ? [] : logins.filter((l) => l.user_id !== userId).map((l) => ({ userName: l.user_name, status: l.status })),
         accountCount,
     };
     if (c.kind === "psd2") return { ...common, kind: "psd2", psd2: c.psd2, myLogin: mine ? (toLogin(db, "psd2", mine) as Extract<BankLogin, { kind: "psd2" }>) : null };
@@ -143,8 +145,18 @@ export function getConnection(db: Db, id: number, userId: number): BankConnectio
     return { ...common, kind: "fints", fints: c.fints, myLogin: mine ? (toLogin(db, "fints", mine) as Extract<BankLogin, { kind: "fints" }>) : null };
 }
 
-export const listConnections = (db: Db, userId: number): BankConnection[] =>
-    (db.prepare("SELECT id FROM bank_connections ORDER BY name, id").all() as { id: number }[]).map((r) => getConnection(db, r.id, userId));
+/**
+ * The bank accesses the viewer sees: a member those with an own login or one of their accounts, and those nobody
+ * uses yet (just added, the login comes next).
+ */
+export function listConnections(db: Db, viewer: Viewer): BankConnection[] {
+    const seen = viewer.all
+        ? "1"
+        : `(EXISTS (SELECT 1 FROM bank_logins l WHERE l.connection_id = c.id AND l.user_id = ${Number(viewer.userId)})
+            OR EXISTS (SELECT 1 FROM accounts a WHERE a.connection_id = c.id AND ${accountFilter(viewer, "a.id")})
+            OR NOT (EXISTS (SELECT 1 FROM bank_logins l WHERE l.connection_id = c.id) OR EXISTS (SELECT 1 FROM accounts a WHERE a.connection_id = c.id)))`;
+    return (db.prepare(`SELECT c.id FROM bank_connections c WHERE ${seen} ORDER BY c.name, c.id`).all() as { id: number }[]).map((r) => getConnection(db, r.id, viewer));
+}
 
 /**
  * Creates the connection, or returns the existing one for the same bank code and address (of several
@@ -359,14 +371,14 @@ function consentId(db: Db, loginId: number, until: string | undefined): number |
     return (db.prepare("SELECT id FROM bank_consents WHERE login_id = ? AND valid_until = ?").get(loginId, until) as { id: number }).id;
 }
 
-/** Accounts of the list the login does not reach yet and that are neither hidden, closed, held by another access nor beyond MBM. */
-export function newAccountCount(db: Db, loginId: number, accounts: ConnectorAccount[]): number {
+/** Accounts of the list the login does not reach yet and that are neither hidden, closed, held by another access, kept from the viewer nor beyond MBM. */
+export function newAccountCount(db: Db, viewer: Viewer, loginId: number, accounts: ConnectorAccount[]): number {
     const row = loginById(db, loginId);
     return accounts.filter((a) => {
         if (!isSupported(a) || isIgnored(db, row.connection_id, a.externalId)) return false;
         const accountId = accountIdOf(db, row.connection_id, a.externalId);
         if (accountId === null) return heldBy(db, row.connection_id, a) === null;
-        return !isLinked(db, loginId, accountId) && isOpen(db, accountId);
+        return !isLinked(db, loginId, accountId) && isOpen(db, accountId) && can(viewer, accountId, "read");
     }).length;
 }
 

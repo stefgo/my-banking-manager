@@ -32,6 +32,8 @@ export const ServerEvent = z.discriminatedUnion("type", [
     z.object({ type: z.literal("changed"), topics: z.array(Topic) }),
     /** The profile of the signed-in user changed on another device. */
     z.object({ type: z.literal("profile") }),
+    /** Role or levels of the signed-in user changed: who they are and all data load anew. */
+    z.object({ type: z.literal("access") }),
     /** The server was locked; every client shows the unlock screen. */
     z.object({ type: z.literal("locked") }),
     /** This session was signed out (device removed, user deleted). */

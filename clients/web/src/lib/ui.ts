@@ -38,6 +38,8 @@ export type Dialog =
     | { kind: "detachAccount"; accountId: number }
     | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }
+    /** Who may do what with an account. */
+    | { kind: "accountAccess"; accountId: number }
     | { kind: "sync" }
     | { kind: "openingBalance"; accountId: number }
     | { kind: "help" }

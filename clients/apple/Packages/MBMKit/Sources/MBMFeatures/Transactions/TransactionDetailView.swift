@@ -39,24 +39,12 @@ struct TransactionDetailView: View {
                     .padding(.vertical, 4)
                 }
                 Section {
-                    Button {
-                        pickCategory = true
-                    } label: {
-                        // A plain row: LabeledContent with a Label inside a button grows the row far beyond its content
-                        HStack(spacing: 8) {
-                            Text("Kategorie")
-                            Spacer(minLength: 8)
-                            if let category = session.data.category(tx.categoryId) {
-                                Image(systemName: Symbols.name(category.icon))
-                                    .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
-                                Text(category.name)
-                                    .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
-                            } else {
-                                Text("Ohne Kategorie").foregroundStyle(Palette.muted)
-                            }
-                        }
+                    if session.data.account(tx.accountId)?.mayEdit == true {
+                        Button { pickCategory = true } label: { categoryRow(tx) }
+                            .tint(.primary)
+                    } else {
+                        categoryRow(tx)
                     }
-                    .tint(.primary)
                     if !tx.shownPurpose.isEmpty {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("Verwendungszweck").font(.subheadline).foregroundStyle(Palette.muted)
@@ -109,6 +97,22 @@ struct TransactionDetailView: View {
         }
         .task(id: session.data.revision) { await load() }
         .errorAlert($error)
+    }
+
+    /** A plain row: LabeledContent with a Label inside a button grows the row far beyond its content. */
+    private func categoryRow(_ tx: Transaction) -> some View {
+        HStack(spacing: 8) {
+            Text("Kategorie")
+            Spacer(minLength: 8)
+            if let category = session.data.category(tx.categoryId) {
+                Image(systemName: Symbols.name(category.icon))
+                    .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
+                Text(category.name)
+                    .foregroundStyle(Palette.color(session.data.colorKey(ofCategory: category.id)))
+            } else {
+                Text("Ohne Kategorie").foregroundStyle(Palette.muted)
+            }
+        }
     }
 
     private func references(_ tx: Transaction) -> [(String, String)] {

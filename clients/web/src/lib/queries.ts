@@ -91,8 +91,11 @@ export const useGroups = () => useQuery({ queryKey: ["groups"], queryFn: () => c
 export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn: () => call(routes.listCategories) });
 /** `fresh`: fetch again on mount, for current hit counts (bookings do not refetch the rules). */
 export const useRules = (opts: { fresh?: boolean } = {}) =>
-    useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true });
+    // The rules are the administrators'; a member works without them
+    useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true, enabled: useMe(true).data?.role === "admin" });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });
+/** The levels of the members on the accounts; administrators only. */
+export const useAccess = () => useQuery({ queryKey: ["users", "access"], queryFn: () => call(routes.listAccess) });
 export const useDevices = () => useQuery({ queryKey: ["devices"], queryFn: () => call(routes.listDevices) });
 export const usePasskeys = (enabled = true) => useQuery({ queryKey: ["passkeys"], queryFn: () => call(routes.listPasskeys), enabled });
 /** How the server sees this connection (address, internal or not); asked fresh each time. */

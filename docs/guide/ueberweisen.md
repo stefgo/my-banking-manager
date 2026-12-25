@@ -6,11 +6,12 @@ untereinander. Ein Klick auf ein Konto öffnet eine neue Überweisung von diesem
 „Überweisen“ an einem Umsatz öffnen sie ebenfalls; dann ist das erste Konto vorgewählt. Im Formular
 wählst du jederzeit ein anderes. Läuft noch eine
 deiner Überweisungen, holt **Laufende Überweisung** unter den Konten sie zurück. Überweisen kann jeder
-Benutzer von den Konten, für die seine eigene Bank-Anmeldung das erlaubt.
+Benutzer von den Konten, für die seine eigene Bank-Anmeldung das erlaubt. Mitglieder brauchen für das Konto außerdem die
+Stufe [„Bearbeiten“](einstellungen.md#rollen-und-rechte).
 
 ![Die Seite Überweisen mit den Konten und dem Verlauf](../assets/screenshots/ueberweisen-dark.png)
 
-*Der Verlauf zeigt die Überweisungen aller Benutzer mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
+*Der Verlauf zeigt die Überweisungen aller Benutzer von den Konten, die du siehst, mit Status, Konto und wer sie gestartet hat. Auch angelegte, geänderte und gelöschte Aufträge stehen hier, mit ihrer Art.*
 
 Der Verlauf ist wie die Umsätze nach Monaten gegliedert, am Rand steht der Tag, an dem die Überweisung gestartet
 wurde. Jeder Eintrag zeigt seinen Zustand als Punkt mit Text, etwa „Ausgeführt“, „Wartet auf die Freigabe“ oder
@@ -79,5 +80,6 @@ ihrer Liste führt. Verlauf und Aktivitätsprotokoll nennen die Berichtigung.
 ## Empfänger
 
 Ausgeführte Empfänger merkt sich MBM. Dazu schlägt es Gegenseiten mit IBAN aus deinen Umsätzen
-vor, etwa die Stadtwerke. In den Details eines Umsatzes startet „Überweisen an …“ eine
+vor, etwa die Stadtwerke. Die gespeicherten Empfänger gelten für alle; löschen kann sie nur ein Verwalter, und Mitglieder
+sehen nur die, die in ihren Konten vorkommen. In den Details eines Umsatzes startet „Überweisen an …“ eine
 Überweisung an dieselbe Gegenseite.

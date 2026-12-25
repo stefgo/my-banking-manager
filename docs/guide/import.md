@@ -2,7 +2,7 @@
 
 In **jedes Konto** lassen sich Umsätze aus einer CSV-Datei übernehmen: ältere Umsätze aus dem
 Online-Banking, den Export eines anderen Finanzprogramms oder ein Kassenbuch für ein
-Offline-Konto.
+Offline-Konto. [Mitglieder](einstellungen.md#rollen-und-rechte) brauchen für das Konto die Stufe „Bearbeiten“.
 
 ## So geht es
 
@@ -68,7 +68,8 @@ stehen im Schritt „Prüfen“ unter **Nicht übernehmbar**.
 Ein Format beschreibt, wie MBM eine Datei liest und welcher Wert in welches Feld kommt. Mitgeliefert
 sind die **Standardformate** „MoneyMoney (CSV)“ und „Sparkasse CSV-CAMT“. Sie lassen sich nicht
 ändern, du kannst sie aber als neues Format speichern. Passen mehrere Formate zur Kopfzeile einer
-Datei, haben deine eigenen Vorrang.
+Datei, haben deine eigenen Vorrang. Formate anlegen, ändern und löschen können nur
+[Verwalter](einstellungen.md#rollen-und-rechte), benutzen kann sie jeder.
 
 Formate bearbeitest du an zwei Stellen mit demselben Editor:
 
@@ -175,7 +176,7 @@ geschieht nur über den Abruf von der Bank.
 ## Kategorien
 
 Hat die Datei eine Kategorie-Spalte (etwa `Wohnen\Miete`), übernimmt MBM sie. Fehlende Kategorien
-legt es an, wenn du über der Liste **Fehlende Kategorien anlegen** wählst. Neue Zeilen ohne Kategorie
+legt es an, wenn du als Verwalter über der Liste **Fehlende Kategorien anlegen** wählst. Neue Zeilen ohne Kategorie
 laufen durch die [Regeln](kategorien-regeln.md#regeln).
 
 Hat ein vorhandener Umsatz noch **keine Kategorie**, zeigt die Prüfung „Ergänzen“, und MBM trägt die

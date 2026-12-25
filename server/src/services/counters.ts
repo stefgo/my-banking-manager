@@ -4,6 +4,7 @@ import type { RuleCreateSkip, Transaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, conflict } from "../errors.js";
+import { accountFilter, SYSTEM, type Viewer } from "./access.js";
 import { accountClosed, requireAccount, requireCounterTarget } from "./accounts.js";
 import { linkCandidate, recordDay } from "./bookingsql.js";
 import { insertBooking, setBookingValues, type RecordSource } from "./bookingstore.js";
@@ -92,7 +93,7 @@ export function createCounter(db: Db, txId: number, targetId: number, userId: nu
         setCategory(db, id, categoryId, "auto");
         setCategory(db, b.id, categoryId, "auto");
     }
-    return getTransaction(db, id);
+    return getTransaction(db, id, SYSTEM);
 }
 
 /**
@@ -122,11 +123,11 @@ export function linkPaid(db: Db, counterId: number, paymentId: number): void {
 const cleanIbanSql = (column: string) => `UPPER(REPLACE(${column}, ' ', ''))`;
 
 /**
- * Bookings `txId` can be linked to, on any account including its own: opposite amount, booked,
+ * Bookings `txId` can be linked to, on any account the viewer may edit including its own: opposite amount, booked,
  * without a counter booking, with `days` at most that many days before or after it by the bank's
  * day. First those where one side names the IBAN of the other's account, then by distance in days.
  */
-export function counterCandidates(db: Db, txId: number, userId: number, days?: number): Transaction[] {
+export function counterCandidates(db: Db, txId: number, viewer: Viewer, days?: number): Transaction[] {
     const b = requireBooking(db, txId);
     requireLinkable(b);
     const day = b.recordDate;
@@ -134,12 +135,12 @@ export function counterCandidates(db: Db, txId: number, userId: number, days?: n
         db,
         {
             joins: "JOIN accounts other ON other.id = t.account_id JOIN accounts own ON own.id = ?",
-            where: `t.id <> ? AND t.amount = ? AND ${linkCandidate("t")} AND (? IS NULL OR abs(julianday(${recordDay("t")}) - julianday(?)) <= ?)`,
+            where: `t.id <> ? AND t.amount = ? AND ${linkCandidate("t")} AND ${accountFilter(viewer, "t.account_id", "edit")} AND (? IS NULL OR abs(julianday(${recordDay("t")}) - julianday(?)) <= ?)`,
             order: `COALESCE(${cleanIbanSql("t.counterparty_iban")} = ${cleanIbanSql("own.iban")}, 0) OR COALESCE(${cleanIbanSql("?")} = ${cleanIbanSql("other.iban")}, 0) DESC,
                     abs(julianday(${recordDay("t")}) - julianday(?)), t.booking_date DESC, t.id DESC`,
             limit: 50,
         },
-        userId,
+        viewer.userId,
         b.accountId,
         b.id,
         -b.amount,
@@ -149,7 +150,7 @@ export function counterCandidates(db: Db, txId: number, userId: number, days?: n
         b.counterpartyIban,
         day,
     );
-    return toTransactions(db, rows);
+    return toTransactions(db, viewer, rows);
 }
 
 /** Refuses a booking that cannot be linked to any other. */
@@ -178,7 +179,7 @@ export function linkBookings(db: Db, txId: number, otherId: number, origin: Excl
 /** Links two bookings by hand (`linkBookings`) and answers with the first. */
 export function linkCounter(db: Db, txId: number, otherId: number): Transaction {
     linkBookings(db, txId, otherId, "user");
-    return getTransaction(db, txId);
+    return getTransaction(db, txId, SYSTEM);
 }
 
 /**

@@ -2,7 +2,8 @@ import { Children, useState, type ReactNode } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { Copy, Eye, FileUp, Link2, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import { isClosed, isOffline, routes } from "@mbm/shared";
-import { SETTINGS_GROUPS, SETTINGS_TABS, type SettingsTab } from "../lib/settingsTabs";
+import { OWN_ACTIVITY, settingsGroups, SETTINGS_TABS, type SettingsTab } from "../lib/settingsTabs";
+import { can, useCanEditAny, useIsAdmin } from "../lib/rights";
 import { call } from "../lib/api";
 import { useAccounts, useAction, useGroups, useImportFormats, useImports } from "../lib/queries";
 import { useVersions, versionsText } from "../lib/versions";
@@ -30,11 +31,16 @@ import { Select } from "../components/Select";
 const route = getRouteApi("/settings");
 
 export function SettingsPage() {
-    const { tab = "accounts" } = route.useSearch();
+    const { tab: asked = "accounts" } = route.useSearch();
+    const admin = useIsAdmin();
+    const canImport = useCanEditAny();
+    const groups = settingsGroups(admin);
+    // A link to a tab that is not for this user leads to the first one
+    const current = groups.flatMap((g) => g.tabs).find((t) => t.id === asked) ?? SETTINGS_TABS[0];
+    const tab = current.id;
     const navigate = useNavigate();
     const [addingUser, setAddingUser] = useState(false);
     const go = (id: SettingsTab) => void navigate({ to: "/settings", search: id === "accounts" ? {} : { tab: id } });
-    const current = SETTINGS_TABS.find((t) => t.id === tab) ?? SETTINGS_TABS[0];
     return (
         <>
             {/*
@@ -45,7 +51,7 @@ export function SettingsPage() {
                 <div className="settings-layout">
                     <h1 className="settings-title">Einstellungen</h1>
                     <nav className="settings-side" aria-label="Bereiche">
-                        {SETTINGS_GROUPS.map((g) => (
+                        {groups.map((g) => (
                             <div key={g.id} className="settings-group" role="group" aria-label={g.label}>
                                 <span className="settings-group-h" aria-hidden>{g.label}</span>
                                 {g.tabs.map((t) => (
@@ -57,10 +63,10 @@ export function SettingsPage() {
                         ))}
                     </nav>
                     <div className="settings-pick">
-                        <Select ariaLabel="Bereich" value={tab} options={SETTINGS_GROUPS.map((g) => ({ group: g.label, options: g.tabs.map((t) => ({ value: t.id, label: t.label })) }))} onChange={go} />
+                        <Select ariaLabel="Bereich" value={tab} options={groups.map((g) => ({ group: g.label, options: g.tabs.map((t) => ({ value: t.id, label: t.label })) }))} onChange={go} />
                     </div>
                     <div className="settings-body">
-                        <SettingsHead title={current.label} description={current.description}>
+                        <SettingsHead title={current.label} description={tab === "activity" && !admin ? OWN_ACTIVITY : current.description}>
                             {tab === "accounts" && (
                                 <button className="btn btn-sm btn-primary" onClick={() => ui.open({ kind: "addAccount" })}>
                                     <Ic icon={Plus} size={14} />
@@ -86,7 +92,7 @@ export function SettingsPage() {
                                     Umsätze verknüpfen
                                 </button>
                             )}
-                            {tab === "imports" && (
+                            {tab === "imports" && canImport && (
                                 <button className="btn btn-sm btn-primary" onClick={() => openImport()}>
                                     <Ic icon={FileUp} size={14} />
                                     CSV importieren
@@ -202,10 +208,12 @@ function ImportsTab() {
     const importsQuery = useImports();
     const imports = importsQuery.data ?? [];
     const accounts = useAccounts().data ?? [];
+    const editable = (id: number | null) => can(accounts.find((a) => a.id === id), "edit");
     const action = useAction();
+    const admin = useIsAdmin();
     return (
         <>
-        <ImportFormatsPanel />
+        {admin && <ImportFormatsPanel />}
         <section className="panel">
             <div className="panel-head"><h3>CSV-Importe</h3></div>
             <Loaded of={[importsQuery]} what="Importe" rows={3} plain compact />
@@ -222,7 +230,7 @@ function ImportsTab() {
                             </small>
                         </span>
                         <span className="row-actions">
-                            {i.remaining > 0 && (
+                            {editable(i.accountId) && i.remaining > 0 && (
                                 <button
                                     className="btn btn-sm btn-ghost btn-danger"
                                     onClick={() =>
@@ -239,7 +247,7 @@ function ImportsTab() {
                                     Rückgängig
                                 </button>
                             )}
-                            {i.remaining === 0 && (
+                            {editable(i.accountId) && i.remaining === 0 && (
                                 <button
                                     className="btn btn-sm btn-ghost btn-danger"
                                     onClick={() => {

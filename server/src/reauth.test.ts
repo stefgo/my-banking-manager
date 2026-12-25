@@ -33,7 +33,7 @@ const totpActive = (userId: number) => (db().prepare("SELECT totp_secret FROM us
 const actions = () => (db().prepare("SELECT action, target, details FROM activity_log ORDER BY id").all() as { action: string; target: string | null; details: string | null }[]);
 
 async function addBen(api: Api, secret: string): Promise<number> {
-    const res = await api<{ id: number }>("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
+    const res = await api<{ id: number }>("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) });
     expect(res.status).toBe(200);
     return res.body.id;
 }
@@ -50,8 +50,8 @@ describe("confirmation with the own TOTP code", () => {
 
     it("adds a user only with the right code", async () => {
         const { api, secret } = await setUpSignedIn(t);
-        expect((await api("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD })).status).toBe(400);
-        expect(await api("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: wrongCode(secret) })).toMatchObject({ status: 401, body: { error: "wrong_code" } });
+        expect((await api("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD })).status).toBe(400);
+        expect(await api("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: wrongCode(secret) })).toMatchObject({ status: 401, body: { error: "wrong_code" } });
         expect(await userNames(api)).toEqual(["Anna"]);
         await addBen(api, secret);
         expect(await userNames(api)).toEqual(["Anna", "Ben"]);
@@ -123,7 +123,7 @@ describe("wrong codes and passwords of a session", () => {
         const { api, secret } = await setUpSignedIn(t);
         const bad = wrongCode(secret);
         expect((await api("POST", "/api/pairing", { name: "Mac", code: bad })).status).toBe(401);
-        expect((await api("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: bad })).status).toBe(401);
+        expect((await api("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: bad })).status).toBe(401);
         expect((await api("POST", "/api/session/password", { password: "falsch" })).status).toBe(401);
         expect(await api("POST", "/api/auth/password", { current: "falsch", next: "ein-neues-langes-passwort", code: bad })).toMatchObject({ status: 401, body: { error: "wrong_password" } });
         expect(await api("POST", "/api/system/recovery-key", { password: "falsch", code: bad })).toMatchObject({ status: 401, body: { error: "signed_out" } });

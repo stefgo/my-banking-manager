@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0058-several-fints`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0059-permissions`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,9 +9,9 @@ Stand: Schema nach Migration `0058-several-fints`. Maßgeblich bleibt der Code i
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 37, davon `migrations` für Umzug |
+| Tabellen | 42, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 48 |
+| Migrationen | 59 |
 
 ## Speicher und Schlüssel
 
@@ -80,7 +80,7 @@ Regeln steht `→ tabelle` für einen Fremdschlüssel mit seiner Löschregel.
 
 ### Benutzer und Sitzungen
 
-Wer sich anmeldet, mit welchem Gerät, und was jeder für sich eingestellt hat. Konten, Buchungen und Kategorien haben keinen Besitzer: Sie gehören der Instanz. Nur Bankanmeldungen, Lesestatus, Einstellungen und Übersichtskarten sind persönlich.
+Wer sich anmeldet, mit welchem Gerät, und was jeder für sich eingestellt hat. Konten, Buchungen und Kategorien haben keinen Besitzer: Sie gehören der Instanz. Verwalter sehen alles; was ein Mitglied mit einem Konto darf, steht in `account_access`. Nur Bankanmeldungen, Lesestatus, Einstellungen und Übersichtskarten sind persönlich.
 
 #### `users`
 
@@ -95,6 +95,24 @@ Ein Benutzer der Instanz. Es gibt keinen Passwort-Hash: Ein Passwort ist richtig
 | `created_at` | TEXT | `NOT NULL` | Angelegt (ISO-Zeitpunkt). |
 | `last_login_at` | TEXT |  | Letzte Anmeldung. |
 | `sealed_user_key` | TEXT |  | Benutzerschlüssel, mit dem Passwort versiegelt (scrypt + AES-256-GCM, Format uk1.salt.iv.tag.daten). Er versiegelt die Bankanmeldungen des Benutzers. |
+| `role` | TEXT | `NOT NULL` `CHECK admin / member` `= 'member'` | Verwalter (alle Rechte auf alle Konten) oder Mitglied (nur, was in `account_access` steht). Mindestens ein Verwalter bleibt. *Seit 0059.* |
+
+#### `account_access`
+
+Was ein Mitglied mit einem Konto darf. Ohne Zeile sieht es das Konto nicht. Verwalter haben keine Zeilen, sie dürfen alles. *Seit 0059.*
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `user_id` | INTEGER | `PK` `→ users CASCADE` | Das Mitglied. |
+| `account_id` | INTEGER | `PK` `→ accounts CASCADE` | Das Konto. |
+| `level` | TEXT | `NOT NULL` `CHECK read / edit / manage` | Ansehen, Bearbeiten (auch Überweisen) oder Verwalten; jede Stufe schließt die vorige ein. |
+| `granted_by` | INTEGER | `→ users SET NULL` | Wer das Recht gegeben hat; NULL, wenn das Mitglied das Konto selbst angelegt hat. |
+| `granted_at` | TEXT | `NOT NULL` | Seit wann (ISO-Zeitpunkt). |
+
+**Indizes:**
+
+- `account_access_account (account_id)`
+- `account_access_granted_by (granted_by)`
 
 #### `devices`
 
@@ -1115,9 +1133,9 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `devices`, `passkeys`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Benutzer | `account_access`, `devices`, `passkeys`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections`, `psd2_connections` oder `web_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
+| Konto | `account_access`, `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Dauer- oder Terminauftrag (ein Abruf findet ihn nicht mehr) | – | `transfers.standing_order_id` bzw. `transfers.scheduled_transfer_id` | Ein Abruf behält die Zeile eines Auftrags, den die Bank unter derselben Kennung weiter meldet, mit ihrer ID. |
@@ -1194,6 +1212,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0056-account-owner` | accounts.owner: der Inhaber, wie die Bank ihn meldet. |
 | `0057-settings-ios` | user_settings neu gebaut: Geltungsbereich `ios`. |
 | `0058-several-fints` | `fints_connections` ohne `UNIQUE (blz, fints_url)` neu gebaut, dafür Index auf `blz`: mehrere Zugänge zur selben Bank. |
+| `0059-permissions` | Neue Spalte users.role, vorhandene Benutzer werden Verwalter; neue Tabelle `account_access`: die Stufe eines Mitglieds je Konto. |
 
 ## Diese Seite pflegen
 

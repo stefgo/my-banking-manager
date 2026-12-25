@@ -108,7 +108,7 @@ describe("adding a passkey", () => {
 
 /** A second user (Ben, id 2) with a session of his own. */
 async function addBen(api: Api, secret: string): Promise<{ api: Api; secret: string }> {
-    expect((await api("POST", "/api/users", { name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) })).status).toBe(200);
+    expect((await api("POST", "/api/users", { role: "admin", name: "Ben", password: BEN_PASSWORD, code: confirmCode(t, secret) })).status).toBe(200);
     return signInCreatedUser(t, "Ben", BEN_PASSWORD);
 }
 

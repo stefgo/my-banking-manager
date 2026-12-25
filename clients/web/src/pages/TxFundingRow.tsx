@@ -12,7 +12,7 @@ const TOPICS = ["accounts", "transactions", "funding", "activity"] as const;
  * The row "Herkunft" in the details of a booking the matcher decided about: where the money came
  * from, the bookings that belong to it, who decided how sure, and the corrections.
  */
-export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
+export function TxFundingRow({ tx, f, canEdit }: { tx: Transaction; f: TxFunding; canEdit: boolean }) {
     const payment = useTxById(f.role !== "payment" ? f.paymentId : null);
     const repayment = useTxById(f.role === "payment" ? f.repaymentId : null);
     // Proven by a counter booking (found by the search of a rule or picked by the user), whole or in part
@@ -133,7 +133,7 @@ export function TxFundingRow({ tx, f }: { tx: Transaction; f: TxFunding }) {
                     {f.stale && ` · ${STALE_TEXT}`}
                 </span>
                 <span className="fd-links">
-                    {tools}
+                    {canEdit && tools}
                     <button className="link" onClick={() => ui.open({ kind: "funding", accountId: tx.accountId })}>
                         Alle Fälle
                     </button>

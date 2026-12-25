@@ -206,7 +206,7 @@ function ReviewList({ rows, index, choice, onToggle, onPart }: { rows: Row[]; in
 }
 
 /** The last step of an import: what the file changes, with filter, search and a choice of rows. */
-export function ImportReview({
+export function ImportReview({ mayCreateCategories,
     preview,
     index,
     accountId,
@@ -231,6 +231,8 @@ export function ImportReview({
     choice: ReviewChoice;
     onChoice: (next: ReviewChoice) => void;
     onBack: () => void;
+    /** Categories are the administrators': others import without new ones. */
+    mayCreateCategories: boolean;
     onCommit: (options: { createCategories: boolean; replaceCategoryLines: number[] }) => void;
 }) {
     const rows = preview.rows;
@@ -278,7 +280,7 @@ export function ImportReview({
                     ))}
                 </div>
             </div>
-            {preview.newCategories.length > 0 && (
+            {mayCreateCategories && preview.newCategories.length > 0 && (
                 <div className="rv-options">
                     <label className="check-row">
                         <input type="checkbox" disabled={!missing.length} checked={create} onChange={(e) => onChoice({ ...choice, createCategories: e.target.checked })} />
@@ -325,7 +327,7 @@ export function ImportReview({
                     </span>
                 }
             >
-                <Button className="btn-primary" icon={Check} busy={busy} disabled={!affected} onClick={() => onCommit({ createCategories: create, replaceCategoryLines: [...choice.replaced] })}>
+                <Button className="btn-primary" icon={Check} busy={busy} disabled={!affected} onClick={() => onCommit({ createCategories: mayCreateCategories && create, replaceCategoryLines: [...choice.replaced] })}>
                     {plural(affected, "Umsatz", "Umsätze")} übernehmen
                 </Button>
             </ModalFooter>

@@ -28,6 +28,7 @@
       },
       "acceptsCounters": false,
       "unproven": 0,
+      "access": "manage",
       "fundingActive": false,
       "fetchedAt": null,
       "bankBalance": {
@@ -65,6 +66,7 @@
       },
       "acceptsCounters": false,
       "unproven": 0,
+      "access": "manage",
       "fundingActive": false,
       "fetchedAt": null,
       "bankBalance": {
@@ -102,6 +104,7 @@
       },
       "acceptsCounters": true,
       "unproven": 0,
+      "access": "manage",
       "fundingActive": true,
       "fetchedAt": null,
       "bankBalance": {
@@ -139,6 +142,7 @@
       },
       "acceptsCounters": true,
       "unproven": 0,
+      "access": "manage",
       "fundingActive": false,
       "fetchedAt": null,
       "bankBalance": null

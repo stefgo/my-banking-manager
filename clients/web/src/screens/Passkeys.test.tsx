@@ -9,7 +9,7 @@ import { failure, fakeApi } from "../testing/fakeApi";
 import { startData } from "../testing/fixtures";
 import { renderApp } from "../testing/renderApp";
 
-const me: Me = { id: 1, name: "Testperson", deviceId: 1, sessionLocked: false, sessionIdleMinutes: 0 };
+const me: Me = { id: 1, name: "Testperson", role: "admin", deviceId: 1, sessionLocked: false, sessionIdleMinutes: 0 };
 const bytes = (n: number, v = 1) => new Uint8Array(n).fill(v);
 const status = (over: Partial<Status>): Status => ({ ...(startData().status as Status), ...over });
 

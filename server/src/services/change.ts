@@ -8,6 +8,7 @@
 
 import type { ActivityAction, ActivityRefKind, ActivitySnapshot, Topic } from "@mbm/shared";
 import type { Db } from "../db/database.js";
+import { SYSTEM, viewerOf, type Viewer } from "./access.js";
 import { diffStates, readBookingStates, writeRefs, type BookingState, type NewRef } from "./activitylog.js";
 import { runAccountFunding } from "./funding.js";
 import { logActivity, type Actor } from "./users.js";
@@ -28,6 +29,8 @@ export interface LogRefs {
 export interface Change {
     readonly db: Db;
     readonly actor: Actor;
+    /** What the actor may see, for the bookings a use case answers with; without the read state. MBM itself sees all. */
+    readonly viewer: Viewer;
     /** Topics every signed-in client reloads after the commit. */
     touch(...topics: Topic[]): void;
     /** Topics only the other devices of this user reload (read state). */
@@ -47,6 +50,8 @@ export interface Change {
     assessFunding(accountId: number): void;
     /** The connections of this device end after the commit (the session itself is revoked in the database). */
     signOutDevice(deviceId: number): void;
+    /** Role or levels of this user changed: their clients load everything anew after the commit. */
+    accessChanged(userId: number): void;
 }
 
 /** What a change announces once it is committed. */
@@ -55,6 +60,7 @@ export interface Changes {
     own: Topic[];
     profile: boolean;
     signedOut: number[];
+    access: number[];
 }
 
 /** The bookings a change watches: their state before, and which are linked to which. */
@@ -113,12 +119,14 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
         const own = new Set<Topic>();
         const fundingDue = new Set<number>();
         const signedOut = new Set<number>();
+        const access = new Set<number>();
         const watcher = new Watcher(db);
         const entries: { id: number; refs: LogRefs }[] = [];
         let profile = false;
         const change: Change = {
             db,
             actor,
+            viewer: actor.userId === null ? SYSTEM : { ...viewerOf(db, actor.userId), userId: null },
             touch: (...t) => t.forEach((x) => topics.add(x)),
             touchOwn: (...t) => t.forEach((x) => own.add(x)),
             touchProfile: () => {
@@ -137,6 +145,9 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
             signOutDevice: (deviceId) => {
                 signedOut.add(deviceId);
             },
+            accessChanged: (userId) => {
+                access.add(userId);
+            },
         };
         const value = fn(change);
         // The case of each changed booking is assessed again
@@ -144,6 +155,6 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
         if (fundingDue.size) change.touch("accounts", "transactions", "categories", "funding");
         // What the entries name, as it is stored now
         if (entries.length) watcher.refs(entries).forEach((refs, i) => writeRefs(db, entries[i]!.id, refs));
-        return { value, changes: { topics: [...topics], own: [...own], profile, signedOut: [...signedOut] } };
+        return { value, changes: { topics: [...topics], own: [...own], profile, signedOut: [...signedOut], access: [...access] } };
     })();
 }

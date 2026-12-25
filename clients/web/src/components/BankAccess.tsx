@@ -1,13 +1,14 @@
 import { useState, type ReactNode } from "react";
 import { EyeOff, KeyRound, Pencil, Plus, RefreshCw, RotateCcw, ShieldCheck, Trash2, Unlink, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isEuro, routes, type Account, type BankConnection, type BankLogin, type OfferedAccount } from "@mbm/shared";
+import { can, useIsAdmin } from "../lib/rights";
 import { call, errorText } from "../lib/api";
 import { canFetch, isActive, refreshBank, startSync, useBankDirectory, useConnections, useOfferedAccounts, useSyncRuns } from "../lib/bank";
 import { consentText, hasSeveralConsents, isPaypalAccess, isPsd2, loginConsentText, psd2Approvals } from "../lib/psd2";
 import { useBankOperation } from "../lib/bankOperation";
 import { invalidate, useAccounts, useAction, useGroups } from "../lib/queries";
 import { accountsInTreeOrder, hasBalance } from "../lib/tree";
-import type { MenuEntry } from "../lib/menus";
+import { tidyMenu, type MenuEntry } from "../lib/menus";
 import { ui } from "../lib/ui";
 import { dateText, dateTime as formatDateTime, plural } from "../lib/format";
 import { Button, Hint, Switch } from "./common";
@@ -151,6 +152,7 @@ function BankCard({ c }: { c: BankConnection }) {
     const runs = useSyncRuns().data ?? [];
     const active = runs.filter((r) => r.connectionId === c.id && isActive(r));
     const action = useAction();
+    const admin = useIsAdmin();
     const [pinOpen, setPinOpen] = useState(false);
     const login = c.myLogin;
     const psd2 = isPsd2(c);
@@ -159,12 +161,13 @@ function BankCard({ c }: { c: BankConnection }) {
     const approvals = psd2Approvals(c);
     const fintsLogin = login?.kind === "fints" ? login.fints : null;
     const consent = accessConsent(c, allAccounts);
-    // Several approvals (PayPal: one per account): each account shows when its own ends
-    const ownConsent = (accountId: number) => (approvals && hasSeveralConsents(approvals) ? consentText(approvals.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
+    // Several approvals (PayPal: one per account): each account shows when its own ends, the head none
+    const severalConsents = hasSeveralConsents(approvals);
+    const ownConsent = (accountId: number) => (approvals && severalConsents ? consentText(approvals.accountConsents.find((e) => e.accountId === accountId)?.until ?? null) : null);
     const atBank = useAccountsAtBank(c.id, canSync, fintsLogin?.savePin ?? true);
     const closedIds = new Set(accounts.filter((a) => isClosed(a)).map((a) => a.id));
     // Accounts in MBM the own login does not reach yet (known from the last account list): account id → bank id
-    const unlinked = new Map((atBank.list?.accounts ?? []).filter((x) => x.accountId !== null && x.supported && !x.linked && !closedIds.has(x.accountId)).map((x) => [x.accountId!, x.externalId]));
+    const unlinked = new Map((atBank.list?.accounts ?? []).filter((x) => x.accountId !== null && !x.noAccess && x.supported && !x.linked && !closedIds.has(x.accountId)).map((x) => [x.accountId!, x.externalId]));
     const link = (accountId: number, name: string) =>
         void action.succeeds(() => call(routes.importAccounts, { params: { id: c.id }, body: { accounts: [{ externalId: unlinked.get(accountId)! }], ignore: [] } }), {
             topics: ["accounts", "connections"],
@@ -206,8 +209,12 @@ function BankCard({ c }: { c: BankConnection }) {
     own.menu.push(
         ...(own.menu.length ? [{ separator: true }] : []),
         ...(login ? [{ label: "Eigene Anmeldung entfernen", icon: Trash2, danger: true, run: removeLogin }] : []),
-        { label: "Bankzugang umbenennen …", icon: Pencil, run: () => ui.open({ kind: "renameAccess", connectionId: c.id }) },
-        { label: "Bankzugang entfernen", icon: Trash2, danger: true, run: removeAccess },
+        ...(admin
+            ? [
+                  { label: "Bankzugang umbenennen …", icon: Pencil, run: () => ui.open({ kind: "renameAccess", connectionId: c.id }) },
+                  { label: "Bankzugang entfernen", icon: Trash2, danger: true, run: removeAccess },
+              ]
+            : []),
     );
 
     return (
@@ -220,7 +227,7 @@ function BankCard({ c }: { c: BankConnection }) {
                 </div>
                 <span className="cc-tools">
                     <ConnectionSyncButton c={c} syncing={active.length > 0} />
-                    <MenuButton label={`Aktionen für „${c.name}“`} items={own.menu} />
+                    <MenuButton label={`Aktionen für „${c.name}“`} items={tidyMenu(own.menu)} />
                 </span>
             </div>
 
@@ -231,7 +238,7 @@ function BankCard({ c }: { c: BankConnection }) {
                         <b>Deine Anmeldung {login ? login.loginHint : ""}</b>
                         <small>
                             {login
-                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.inFetchAll ? null : "nicht bei „Alle abrufen“", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
+                                ? [statusText(login.status, c.kind), fintsLogin?.tanMethod?.name, severalConsents ? null : consent?.text, fintsLogin && !fintsLogin.savePin ? "PIN wird bei jedem Abruf abgefragt" : null, login.inFetchAll ? null : "nicht bei „Alle abrufen“", login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null, login.lastError]
                                       .filter(Boolean)
                                       .join(" · ")
                                 : "Du hast hier noch keine eigene Anmeldung."}
@@ -276,8 +283,8 @@ function BankCard({ c }: { c: BankConnection }) {
                                     <span className="mini-gap" aria-hidden />
                                 )
                             }
-                            menuFirst={paypal && !isClosed(a) ? [{ label: "Regeln für PayPal …", icon: Wand2, run: () => ui.open({ kind: "paypalRules", accountId: a.id }) }] : []}
-                            menuLast={[{ label: "Vom Bankzugang lösen …", icon: Unlink, run: () => ui.open({ kind: "detachAccount", accountId: a.id }) }]}
+                            menuFirst={admin && paypal && !isClosed(a) ? [{ label: "Regeln für PayPal …", icon: Wand2, run: () => ui.open({ kind: "paypalRules", accountId: a.id }) }] : []}
+                            menuLast={can(a, "manage") ? [{ label: "Vom Bankzugang lösen …", icon: Unlink, run: () => ui.open({ kind: "detachAccount", accountId: a.id }) }] : []}
                         />
                     ))}
                 </div>
@@ -388,8 +395,8 @@ function useAccountsAtBank(connectionId: number, enabled: boolean, pinStored: bo
 function AccountsAtBank({ connectionId, atBank }: { connectionId: number; atBank: ReturnType<typeof useAccountsAtBank> }) {
     const { list, error, approval, askPin } = atBank;
     // What can be taken over comes first: new, then hidden, then what MBM cannot take over
-    const rank = (a: OfferedAccount) => (!a.supported ? 3 : a.heldBy !== null ? 2 : a.ignored ? 1 : 0);
-    const outside = (list?.accounts ?? []).filter((a) => a.accountId === null).sort((a, b) => rank(a) - rank(b));
+    const rank = (a: OfferedAccount) => (!a.supported ? 3 : a.heldBy !== null || a.noAccess ? 2 : a.ignored ? 1 : 0);
+    const outside = (list?.accounts ?? []).filter((a) => a.accountId === null || a.noAccess).sort((a, b) => rank(a) - rank(b));
     return (
         <section className="cc-bank" aria-label="Weitere Konten bei der Bank">
             <div className="cc-bank-head">
@@ -425,7 +432,7 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
     const takeOver = () => send({ accounts: [{ externalId: a.externalId }], ignore: [] }, `„${a.name}“ übernommen`);
     const ignore = () => send({ accounts: [], ignore: [a.externalId] }, `„${a.name}“ ausgeblendet`);
 
-    const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.heldBy !== null ? (["Schon in MBM", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
+    const [state, tone] = !a.supported ? (["Nicht unterstützt", "off"] as const) : a.heldBy !== null || a.noAccess ? (["Schon in MBM", "off"] as const) : a.ignored ? (["Ausgeblendet", "off"] as const) : (["Neu", "warn"] as const);
     const kindName = a.supported ? null : KIND_NAME[a.kind];
     const foreign = !a.supported && !isEuro(a.currency);
 
@@ -437,17 +444,18 @@ function AtBankRow({ connectionId, a }: { connectionId: number; a: OfferedAccoun
                 <small>{[(a.kind === "credit_card" && a.cardNumber ? groupCardNumber(a.cardNumber) : a.iban && groupIban(a.iban)) || a.externalId, a.owner].filter(Boolean).join(" · ")}</small>
                 {foreign ? <small className="cc-acc-hint">{a.currency}: MBM führt nur Konten in Euro</small> : kindName && <small className="cc-acc-hint">{kindName}: kann MBM noch nicht übernehmen</small>}
                 {a.supported && a.heldBy !== null && <small className="cc-acc-hint">Läuft über „{a.heldBy}“, auch Abruf und Überweisungen</small>}
+                {a.noAccess && <small className="cc-acc-hint">Dafür fehlt dir der Zugriff. Bitte einen Verwalter darum.</small>}
             </span>
             <Status tone={tone}>{state}</Status>
             <span className="cc-acc-actions">
-                {a.supported && a.heldBy === null && !a.ignored && (
+                {a.supported && a.heldBy === null && !a.noAccess && !a.ignored && (
                     <Tip label="Ausblenden">
                         <button type="button" className="mini" aria-label={`„${a.name}“ ausblenden`} disabled={action.pending} onClick={ignore}>
                             <Ic icon={EyeOff} size={14} />
                         </button>
                     </Tip>
                 )}
-                {a.supported && a.heldBy === null && (
+                {a.supported && a.heldBy === null && !a.noAccess && (
                     <Tip label="Übernehmen">
                         <button type="button" className="mini" aria-label={`„${a.name}“ übernehmen`} disabled={action.pending} onClick={takeOver}>
                             <Ic icon={Plus} size={14} />

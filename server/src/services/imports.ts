@@ -8,6 +8,7 @@ import { formatCandidates } from "./importFormats.js";
 import { csvRaw, rawText } from "./rawdata.js";
 import { activeRules, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredResult } from "./rules.js";
 import { dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
+import { accountFilter, type Viewer } from "./access.js";
 import { markNew } from "./unread.js";
 import { deleteBookings, insertBooking } from "./bookingstore.js";
 
@@ -512,14 +513,14 @@ export function commitImport(
     return { importId, imported: fresh.length, skipped, invalid, createdCategories, recategorized, categoriesFilled, bookingTextsFilled, detailsFilled, filled, excluded };
 }
 
-export function listImports(db: Db): ImportRecord[] {
+export function listImports(db: Db, viewer: Viewer): ImportRecord[] {
     return db
         .prepare(
             `SELECT i.id, i.account_id AS accountId, i.file_name AS fileName, i.imported_at AS importedAt, u.name AS createdByName,
                     i.rows, i.imported, i.skipped,
                     (SELECT count(*) FROM transactions_full t WHERE t.import_id = i.id AND t.deleted_at IS NULL) AS remaining,
                     (SELECT count(*) FROM transactions_full t WHERE t.import_id = i.id AND t.deleted_at IS NOT NULL) AS deleted
-             FROM imports i LEFT JOIN users u ON u.id = i.user_id ORDER BY i.id DESC`,
+             FROM imports i LEFT JOIN users u ON u.id = i.user_id WHERE ${accountFilter(viewer, "i.account_id")} ORDER BY i.id DESC`,
         )
         .all() as ImportRecord[];
 }

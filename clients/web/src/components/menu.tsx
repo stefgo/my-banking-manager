@@ -79,6 +79,7 @@ function Items({ M, items, onSelected }: { M: typeof ContextMenu | typeof Dropdo
 /** Wraps a row: right click opens the menu. */
 export function WithContextMenu({ items, children }: { items: MenuEntry[]; children: ReactNode }) {
     const focus = useKeepFocusAfterSelect();
+    if (!items.length) return children;
     return (
         <ContextMenu.Root modal={false}>
             <ContextMenu.Trigger asChild>{children}</ContextMenu.Trigger>
@@ -91,9 +92,10 @@ export function WithContextMenu({ items, children }: { items: MenuEntry[]; child
     );
 }
 
-/** A menu behind "…"; `children` replace the dots with a visible label, which then names the button. */
+/** A menu behind "…", nothing without entries; `children` replace the dots with a visible label, which then names the button. */
 export function MenuButton({ items, label = "Aktionen", className = "mini", tabIndex, children }: { items: MenuEntry[]; label?: string; className?: string; tabIndex?: number; children?: ReactNode }) {
     const focus = useKeepFocusAfterSelect();
+    if (!items.length) return null;
     return (
         <DropdownMenu.Root modal={false}>
             {children ? (

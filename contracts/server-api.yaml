@@ -279,6 +279,15 @@ components:
           minimum: -9007199254740991
           maximum: 9007199254740991
           description: Cents the bookings do not explain in the sections of the reconciliation with the bank's balance that count; 0 without a balance history
+        access:
+          description: What the signed-in user may do with the account; manage for an administrator
+          anyOf:
+            - type: string
+              enum:
+                - read
+                - edit
+                - manage
+            - type: string
         fundingActive:
           type: boolean
           description: "The matcher works on the account (open, bank balance, switched on, with a decision or a gap in the reconciliation): the origin of its payments can be set"
@@ -338,6 +347,7 @@ components:
         - info
         - acceptsCounters
         - unproven
+        - access
         - fundingActive
         - fetchedAt
         - bankBalance
@@ -1014,6 +1024,13 @@ components:
           maximum: 9007199254740991
         name:
           type: string
+        role:
+          anyOf:
+            - type: string
+              enum:
+                - admin
+                - member
+            - type: string
         deviceId:
           type: integer
           exclusiveMinimum: 0
@@ -1027,6 +1044,7 @@ components:
       required:
         - id
         - name
+        - role
         - deviceId
         - sessionLocked
         - sessionIdleMinutes
@@ -4349,6 +4367,13 @@ paths:
                       maximum: 9007199254740991
                     name:
                       type: string
+                    role:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - admin
+                            - member
+                        - type: string
                     totpActive:
                       type: boolean
                     createdAt:
@@ -4362,6 +4387,7 @@ paths:
                   required:
                     - id
                     - name
+                    - role
                     - totpActive
                     - createdAt
                     - lastLoginAt
@@ -4395,6 +4421,33 @@ paths:
                       type: string
                       minLength: 12
                       maxLength: 1024
+                    role:
+                      default: member
+                      type: string
+                      enum:
+                        - admin
+                        - member
+                    accounts:
+                      default: []
+                      description: Levels of a member; an administrator has none
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - accountId
+                          - level
                     code:
                       type: string
                       pattern: ^\d{6}$
@@ -4413,6 +4466,33 @@ paths:
                       type: string
                       minLength: 12
                       maxLength: 1024
+                    role:
+                      default: member
+                      type: string
+                      enum:
+                        - admin
+                        - member
+                    accounts:
+                      default: []
+                      description: Levels of a member; an administrator has none
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - accountId
+                          - level
                     passkey:
                       type: object
                       properties:
@@ -4484,6 +4564,13 @@ paths:
                     maximum: 9007199254740991
                   name:
                     type: string
+                  role:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - admin
+                          - member
+                      - type: string
                   totpActive:
                     type: boolean
                   createdAt:
@@ -4497,6 +4584,7 @@ paths:
                 required:
                   - id
                   - name
+                  - role
                   - totpActive
                   - createdAt
                   - lastLoginAt
@@ -4838,10 +4926,365 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/access:
+    get:
+      operationId: listAccess
+      summary: The levels of all members on all accounts
+      tags:
+        - Users
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    userId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    accountId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                    level:
+                      anyOf:
+                        - type: string
+                          enum:
+                            - read
+                            - edit
+                            - manage
+                        - type: string
+                  required:
+                    - userId
+                    - accountId
+                    - level
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/users/{id}/access:
+    put:
+      operationId: setUserAccess
+      summary: Set the role of a user and the levels of a member on the accounts; confirmed with the signed-in user's TOTP code or a passkey. Refused for the last administrator and while a transfer of the user runs on an account that goes
+      tags:
+        - Users
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    role:
+                      type: string
+                      enum:
+                        - admin
+                        - member
+                    accounts:
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - accountId
+                          - level
+                      description: All levels of the member; what is left out is withdrawn. Without meaning for an administrator
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - role
+                    - accounts
+                    - code
+                - type: object
+                  properties:
+                    role:
+                      type: string
+                      enum:
+                        - admin
+                        - member
+                    accounts:
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          accountId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - accountId
+                          - level
+                      description: All levels of the member; what is left out is withdrawn. Without meaning for an administrator
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - role
+                    - accounts
+                    - passkey
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/access:
+    put:
+      operationId: setAccountAccess
+      summary: Set which members may do what with an account; confirmed like setUserAccess
+      tags:
+        - Users
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              anyOf:
+                - type: object
+                  properties:
+                    users:
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          userId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - userId
+                          - level
+                      description: All members with access to the account; what is left out is withdrawn
+                    code:
+                      type: string
+                      pattern: ^\d{6}$
+                      description: Code of the signed-in user
+                  required:
+                    - users
+                    - code
+                - type: object
+                  properties:
+                    users:
+                      maxItems: 1000
+                      type: array
+                      items:
+                        type: object
+                        properties:
+                          userId:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          level:
+                            type: string
+                            enum:
+                              - read
+                              - edit
+                              - manage
+                        required:
+                          - userId
+                          - level
+                      description: All members with access to the account; what is left out is withdrawn
+                    passkey:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        rawId:
+                          type: string
+                          minLength: 1
+                          maxLength: 1024
+                          pattern: ^[A-Za-z0-9_-]*$
+                        type:
+                          type: string
+                          const: public-key
+                        response:
+                          type: object
+                          properties:
+                            clientDataJSON:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            authenticatorData:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            signature:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                            userHandle:
+                              type: string
+                              maxLength: 16384
+                              pattern: ^[A-Za-z0-9_-]*$
+                          required:
+                            - clientDataJSON
+                            - authenticatorData
+                            - signature
+                        clientExtensionResults:
+                          default: {}
+                          type: object
+                          propertyNames:
+                            type: string
+                          additionalProperties: {}
+                        authenticatorAttachment:
+                          type: string
+                          maxLength: 40
+                      required:
+                        - id
+                        - rawId
+                        - type
+                        - response
+                  required:
+                    - users
+                    - passkey
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/devices:
     get:
       operationId: listDevices
-      summary: Signed-in browsers and device tokens of all users
+      summary: "Signed-in browsers and device tokens: of all users for an administrator, else the own ones"
       tags:
         - Users
       security:
@@ -17008,6 +17451,8 @@ paths:
                           type:
                             - string
                             - "null"
+                        noAccess:
+                          type: boolean
                       required:
                         - externalId
                         - name
@@ -17022,6 +17467,7 @@ paths:
                         - linked
                         - ignored
                         - heldBy
+                        - noAccess
                   fetchedAt:
                     type: string
                 required:
@@ -17353,6 +17799,8 @@ paths:
                                   type:
                                     - string
                                     - "null"
+                                noAccess:
+                                  type: boolean
                               required:
                                 - externalId
                                 - name
@@ -17367,6 +17815,7 @@ paths:
                                 - linked
                                 - ignored
                                 - heldBy
+                                - noAccess
                           fetchedAt:
                             type: string
                         required:
@@ -21459,7 +21908,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     get:
       operationId: listTransfers
-      summary: History of transfers of all users, newest first
+      summary: History of the transfers of all users from the accounts the signed-in user sees, newest first
       tags:
         - Transfers
       security:

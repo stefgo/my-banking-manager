@@ -2,6 +2,7 @@
 // one tab stop per tree; arrows move, open and close; Enter picks; F2 renames; Shift+F10 opens the
 // row's menu. Rows are elements with role="treeitem" and these data attributes:
 //   data-key    "group:3", "account:5", "category:12" or "none" (no rename)
+//   data-locked present: this user may not rename the row
 //   data-tree   "acc" or "cat" (which edit mode F2 turns on); none in a tree without editing
 
 import { useState, type FocusEvent, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
@@ -80,7 +81,7 @@ export function useTreeKeys(label: string) {
                 case "F2": {
                     const key = row.dataset.key;
                     const tree = row.dataset.tree as "acc" | "cat" | undefined;
-                    if (!key || key === "none" || !tree) return;
+                    if (!key || key === "none" || !tree || row.dataset.locked !== undefined) return;
                     e.preventDefault();
                     ui.setEditing(tree, true);
                     ui.setRenaming(key);
