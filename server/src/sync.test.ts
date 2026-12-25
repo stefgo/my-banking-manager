@@ -836,6 +836,25 @@ describe("what a fetch leaves out", () => {
         expect(stored()).toBe(1);
     });
 
+    it("matches balances by the account they name, whatever their order, and leaves out unknown ones", async () => {
+        // Same account number, told apart by the sub-account; neither has an IBAN
+        const sub = (subAccount: string) => ({ ...GIRO, iban: null, accountNumber: "7654321", subAccount, externalId: `7654321/${subAccount}`, name: `Konto ${subAccount}` });
+        accountsAtBank = [GIRO, SAVINGS, CARD, sub("00"), sub("01")];
+        const { id, ids } = await setUpAccess();
+        const taken = await api<{ created: number[] }>("POST", `/api/bank-connections/${id}/accounts`, { accounts: [{ externalId: "7654321/00" }, { externalId: "7654321/01" }] });
+        const [sub0, sub1] = taken.body.created as [number, number];
+        const balance = (externalId: string, booked: number) => ({ externalId, booked, currency: "EUR", date: "2026-11-15", pending: null, available: null, creditLine: null });
+        fc.on("balances", () => ({
+            status: "done",
+            data: { balances: [balance("7654321/01", 101), balance("UNKNOWN", 999), balance(SAVINGS.externalId, 50000), balance("7654321/00", 100)] },
+            state: "S2",
+        }));
+        await api("POST", "/api/sync", {});
+        await waitFor((r) => r[0]?.status === "done");
+        const stored = t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points WHERE account_id <> ? ORDER BY account_id").all(ids.card);
+        expect(stored).toEqual([{ id: ids.savings, amount: 50000 }, { id: sub0, amount: 100 }, { id: sub1, amount: 101 }]);
+    });
+
     it("leaves out bookings and a balance that are not in euro, and counts the bookings", async () => {
         const { ids } = await setUpAccess();
         await fetchGiro(ids.giro!);

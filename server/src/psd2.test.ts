@@ -256,7 +256,8 @@ describe("PSD2 bank access", () => {
 describe("several approvals at one PSD2 access", () => {
     beforeEach(async () => {
         t.close();
-        eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], accounts: [paypalAccount(), secondPaypalAccount()], redirectUrls: [CALLBACK] });
+        paypal = paypalAccount();
+        eb = fakeEnableBanking({ applicationId: APP_ID, publicKey, aspsps: [PAYPAL], accounts: [paypal, secondPaypalAccount()], redirectUrls: [CALLBACK] });
         t = await createTestApp({ connectors: { enablebanking: { embedded: true } } }, { loadEmbeddedConnectors: { enablebanking: () => createEmbeddedConnector({}, { client: { fetch: eb.fetch } }) } });
         ({ api, secret } = await setUpSignedIn(t));
     });
@@ -285,6 +286,25 @@ describe("several approvals at one PSD2 access", () => {
         expect(t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
         const conn = (await api<BankConnection[]>("GET", "/api/bank-connections")).body[0]!;
         expect(approvals(conn).accountConsents.map((c) => c.accountId)).toEqual([first, second]);
+    });
+
+    it("gives no account the balance of another when the bank sends none for the first", async () => {
+        const id = await approvedAccess(api, [0]);
+        const first = await takeOver(id);
+        await approveMore(id, [1]);
+        const second = await takeOver(id, 1);
+        const points = () => t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all();
+        const balances = paypal.balances;
+        paypal.balances = [];
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        expect(points()).toEqual([{ id: second, amount: 5000 }]);
+
+        // Once it had one, the account keeps it and is named
+        paypal.balances = balances;
+        await syncDone({ connectionId: id });
+        paypal.balances = [];
+        expect(await syncDone({ connectionId: id })).toMatchObject({ status: "done", noBalanceAccounts: [first] });
+        expect(points()).toEqual([{ id: first, amount: 12345 }, { id: second, amount: 5000 }]);
     });
 
     it("renews the approval of one account without touching the other", async () => {

@@ -39,6 +39,8 @@ type Call = <T>(route: Route, extra: object) => Promise<T>;
 /** An account a run fetches, with how to address it and what the bank allows there. */
 interface Target {
     id: number;
+    /** How the connector names the account in its answers. */
+    externalId: string | null;
     kind: string;
     ref: ConnectorAccountRef;
     caps: ConnectorAccount["capabilities"];
@@ -374,7 +376,7 @@ export class SyncManager {
                     run.api.consentEndedAccounts.push(id);
                     return null;
                 }
-                return { id, kind: row.kind, ref: row.ref, caps: row.caps };
+                return { id, externalId: row.externalId, kind: row.kind, ref: row.ref, caps: row.caps };
             })
             .filter((t): t is NonNullable<typeof t> => t !== null);
         if (run.api.consentEndedAccounts.length || run.api.foreignAccounts.length) this.emit(run);
@@ -388,6 +390,8 @@ export class SyncManager {
         // A credit card whose bookings come with their own balance (FinTS card transactions) needs no call here
         const withBalance = targets.filter((t) => t.caps.balance && !(t.kind === "credit_card" && t.caps.cardTransactions));
         const balances = withBalance.length ? (await call<{ balances: ConnectorBalance[] }>("balances", { accounts: withBalance.map((t) => t.ref) })).balances : [];
+        // By the account each one names, never by its place: a connector leaves out accounts without a balance
+        const balanceOf = new Map(balances.map((b) => [b.externalId, b]));
 
         for (const t of targets) {
             // Closed while the run went on
@@ -405,7 +409,7 @@ export class SyncManager {
             const from = refetchAll ? undefined : refetchFrom && (!regular || refetchFrom < regular) ? refetchFrom : regular;
             let txs: ConnectorTransaction[] = [];
             let losses: Losses = {};
-            let balance = balances[withBalance.indexOf(t)] ?? null;
+            let balance = (withBalance.includes(t) && t.externalId !== null && balanceOf.get(t.externalId)) || null;
             const fetchesBookings = (t.kind === "credit_card" && !!t.caps.cardTransactions) || !!t.caps.transactions;
             if (t.kind === "credit_card" && t.caps.cardTransactions) {
                 const r = await call<{ transactions: ConnectorTransaction[]; balance: ConnectorBalance | null } & Losses>("cardTransactions", { account: t.ref, ...(from ? { from } : {}) });

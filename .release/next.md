@@ -168,6 +168,9 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Saldo beim falschen Konto:** Lieferte die Bank für eines von mehreren Konten eines Zugangs keinen Saldo, bekam es
+  den Saldo des nächsten Kontos. Betroffen waren Zugänge über Enable Banking und die VW Bank. Jetzt ordnet MBM jeden
+  Saldo dem Konto zu, das die Bank nennt. Falsche Salden aus früheren Abrufen bleiben im Saldoverlauf stehen.
 - **Daueraufträge mit späterem Beginn:** Ein Dauerauftrag, dessen erste Ausführung noch weit in der Zukunft
   liegt, stand als „beendet“ da und ließ sich nicht ändern oder löschen. Jetzt zeigt MBM den ersten Termin.
 - **Herkunft: mehrmals „Falsch zugeordnet“:** Hast du bei einer Zahlung nacheinander alle Herkünfte verworfen,
