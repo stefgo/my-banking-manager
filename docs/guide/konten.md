@@ -37,7 +37,7 @@ unterstützt“.
 einem Euro-Konto lässt der Abruf aus und nennt ihre Anzahl.
 
 Unter **Einstellungen → Konten** steht jeder Bankzugang als Karte: deine Anmeldung mit Status und
-wann du zuletzt abgerufen hast, die Anmeldungen der anderen Benutzer und die Konten. Alles, was abruft,
+wann du zuletzt abgerufen hast, für Verwalter die Anmeldungen der anderen Benutzer, und die Konten. Alles, was abruft,
 ist ein Symbol in einer Spalte: im Kopf der Karte für den ganzen Bankzugang, in der Zeile eines Kontos
 für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenliste** der Bank
 („Kontenliste abrufen“). Die übrigen Aktionen liegen im Menü „…“ im Kopf der Karte, bei FinTS **PIN
@@ -46,6 +46,7 @@ bei der VW Bank **Zugangsdaten ändern …**,
 dazu **Eigene Anmeldung entfernen**, **Bankzugang umbenennen …** und **Bankzugang entfernen**. Jedes Konto hat sein eigenes Menü
 „…“.
 
+**Umbenennen und entfernen** kann einen Bankzugang nur ein [Verwalter](einstellungen.md#rollen-und-rechte).
 **Bankzugang entfernen** löscht die Anmeldungen aller Benutzer bei dieser Bank; die Konten bleiben als
 Offline-Konten mit ihren Buchungen. Du bestätigst es mit deinem Passwort oder Passkey. Es geht nur, wenn
 gerade kein Abruf und keine Überweisung läuft.
@@ -90,7 +91,11 @@ Karte, die du über FinTS und über PSD2 erreichst, übernimmst du nur einmal. O
 
 Bank, BLZ und FinTS-Adresse gehören allen Benutzern. **Anmeldename und PIN hinterlegt jeder
 Benutzer selbst**; sie sind mit einem Schlüssel verschlüsselt, den nur seine eigene Anmeldung an
-MBM öffnet. Wer gemeinsame Konten hat, sieht sie einmal, egal wer sie abgerufen hat.
+MBM öffnet. Wer gemeinsame Konten hat, sieht sie einmal, egal wer sie abgerufen hat. Welche Konten ein Mitglied
+sieht, legt ein Verwalter fest ([Rollen und Rechte](einstellungen.md#rollen-und-rechte)).
+
+Erreicht deine Bank-Anmeldung ein Konto, das schon in MBM ist, für das dir aber der Zugriff fehlt, steht es als „Schon in
+MBM“ da. Übernehmen kannst du es nicht; bitte einen Verwalter um Zugriff.
 
 Willst du ein gemeinsames Konto selbst abrufen, füg deine Anmeldung zum vorhandenen Bankzugang hinzu: unter
 **Einstellungen → Konten** mit **Anmeldung hinzufügen**, oder beim Hinzufügen der Bank mit **„…“ mitnutzen**.
@@ -167,7 +172,8 @@ dieses Konto, sagt es dir und holt die übrigen trotzdem.
 ### Freigabe erneuern
 
 Eine Freigabe gilt höchstens so lange, wie die Bank erlaubt, bei PayPal **180 Tage**. Unter
-Einstellungen → Konten steht beim Bankzugang „Freigabe bis …“. Zwei Wochen vor dem Ende weist MBM
+Einstellungen → Konten steht beim Bankzugang „Freigabe bis …“, bei mehreren Freigaben stattdessen nur bei jedem Konto
+seine eigene. Zwei Wochen vor dem Ende weist MBM
 darauf hin. Ist die Freigabe abgelaufen oder hast du sie bei der Bank widerrufen, steht dort
 „Freigabe bei der Bank nötig“. **Freigabe erneuern** wiederholt nur Schritt 4; Konten und Umsätze
 bleiben. Als Knopf steht es beim Bankzugang, sobald die Freigabe bald endet, sonst im Menü „…“ des
@@ -637,7 +643,9 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
 Im Kontenbaum ordnest du Konten in **Gruppen** und Untergruppen, unabhängig von der Bank. Das
 Stift-Symbol über dem Baum schaltet in den Bearbeitungsmodus; dort ziehst du Konten und Gruppen
 an ihren Platz. Das Menü eines Kontos (Rechtsklick, am Handy langes Drücken) bietet unter anderem
-Umbenennen, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen.
+Umbenennen, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen. Verwalter legen dort mit
+**Zugriff …** fest, welches Mitglied das Konto sieht. Gruppen und Reihenfolge gelten für alle, nur Verwalter ändern sie.
+Mitgliedern zeigt das Menü nur, was ihre [Stufe](einstellungen.md#rollen-und-rechte) für das Konto erlaubt.
 
 **Konto löschen** gibt es nur bei Offline-Konten. Es löscht auch alle Buchungen des Kontos und lässt sich
 nicht rückgängig machen; deshalb bestätigst du es mit deinem Passwort oder Passkey. Willst du die Buchungen

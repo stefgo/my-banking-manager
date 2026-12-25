@@ -3,28 +3,29 @@
 Die Einstellungen öffnest du im Benutzermenü unten in der Seitenleiste (Klick auf deinen Namen, in der
 schmalen Symbolspalte auf deine Initiale), am Handy über das Zahnrad oben rechts, mit ++g++ dann ++e++
 oder über die Palette (++cmd+k++).
-Sie haben zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
+Für [Verwalter](#rollen-und-rechte) haben sie zehn Bereiche in drei Gruppen: **Daten** (Konten bis Gelöschte), **Ich** (Profil) und
 **Verwaltung** (Benutzer bis Versionen). Links steht unter dem Titel „Einstellungen“ die Liste der
 Bereiche, in schmalen Fenstern und am Handy wählst du sie oben im Feld **Bereich**. Jeder Bereich beginnt
 mit einem eigenen Kopf: sein Name, eine Zeile, worum es geht, und rechts seine Aktionen, etwa **CSV
-importieren** unter Importe.
+importieren** unter Importe. [Mitglieder](#rollen-und-rechte) sehen **Regeln**, **Verknüpfungen**, **Benutzer** und
+**System** nicht.
 
 Wo MBM zum Bestätigen dein Passwort oder einen Code abfragt (Überweisung nach längerer Pause,
-App koppeln, Benutzer anlegen, Passwort oder Authenticator eines anderen zurücksetzen, neuer
+App koppeln, Benutzer anlegen, Rechte ändern, Passwort oder Authenticator eines anderen zurücksetzen, neuer
 Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto löschen, Bankzugang entfernen), steht daneben ein Knopf mit Passkey, etwa
 **Mit Passkey bestätigen** oder **Mit Passkey erzeugen**, sobald du einen [Passkey](#passkeys) hast.
 
 | Bereich | Inhalt |
 |---|---|
 | **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
-| **Regeln** | Die Regeln für Kategorien. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
-| **Importe** | Importformate anlegen und bearbeiten, alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
-| **Verknüpfungen** | Wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
+| **Regeln** | Nur für Verwalter: die Regeln für Kategorien. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
+| **Importe** | Importformate anlegen und bearbeiten (nur Verwalter), alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
+| **Verknüpfungen** | Nur für Verwalter: wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
 | **Gelöschte** | Alle gelöschten Umsätze nach Konto, mit **Wiederherstellen** und bei Importen **Endgültig löschen** |
 | **Profil** | Was nur dich betrifft: Passwort, Authenticator, Passkeys, deine Geräte, Darstellung |
-| **Benutzer** | Was andere betrifft: Benutzer anlegen und entfernen, ihnen beim Zugang helfen, ihre Geräte abmelden |
-| **System** | Was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren, wie der Server diese Verbindung sieht |
-| **Protokoll** | Wer wann was getan hat, bei Umsätzen mit jeder Änderung. Siehe [Protokoll](#protokoll). |
+| **Benutzer** | Nur für Verwalter, was andere betrifft: Benutzer anlegen und entfernen, ihre [Rechte](#rollen-und-rechte) festlegen, ihnen beim Zugang helfen, ihre Geräte abmelden |
+| **System** | Nur für Verwalter, was alle betrifft: Wiederherstellungsschlüssel, MBM für alle sperren, wie der Server diese Verbindung sieht |
+| **Protokoll** | Wer wann was getan hat, bei Umsätzen mit jeder Änderung; Mitglieder sehen ihre eigenen Einträge. Siehe [Protokoll](#protokoll). |
 | **Versionen** | Versionen aller Module, Zustand der Konnektoren, Laufzeit und Datenbankschema |
 
 ## Verknüpfungen
@@ -32,6 +33,8 @@ Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto lösche
 ![Einstellungen, Verknüpfungen](../assets/screenshots/einstellungen-verknuepfungen-dark.png)
 
 *Die Anzahl der Paare je Art.*
+
+Diesen Bereich haben nur [Verwalter](#rollen-und-rechte), denn er umfasst alle Konten.
 
 Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind
 und wie viele Umsätze im selben Konto im Saldo ausgeglichen sind, etwa nach der [Herkunft von
@@ -107,6 +110,9 @@ weg und steht hier nicht.
 Sind es mehr als 20.000 gelöschte Umsätze, zeigt die Seite die neuesten 20.000 und sagt das in einem
 Hinweis darüber.
 
+Als [Mitglied](#rollen-und-rechte) siehst du nur die gelöschten Umsätze deiner Konten. **Wiederherstellen** braucht dort
+die Stufe „Bearbeiten“, **Endgültig löschen** die Stufe „Verwalten“.
+
 ### Endgültig löschen
 
 Ein gelöschter Umsatz bleibt mit allen Angaben gespeichert, damit ein erneuter Import ihn als
@@ -161,7 +167,7 @@ außerhalb nicht mehr hinein.
   [`passwordNetworks`](../konfiguration.md#die-wichtigsten-einstellungen) gesetzt, legst du den ersten
   im Heimnetz an: Von außerhalb geht die Anmeldung dann nur mit Passkey.
 
-Setzt ein anderer Benutzer dein Passwort oder deinen Authenticator zurück, oder setzt du mit dem
+Setzt ein Verwalter dein Passwort oder deinen Authenticator zurück, oder setzt du mit dem
 Wiederherstellungsschlüssel ein neues Passwort, entfernt MBM deine Passkeys. Du legst sie danach neu
 an.
 
@@ -193,25 +199,79 @@ Browser und Apps sperren sich nach einer Weile ohne Eingabe (Standard: 10 Minute
 
 ![Einstellungen, Benutzer](../assets/screenshots/einstellungen-benutzer-dark.png)
 
-*Alle Benutzer. Deine eigene Zeile führt in dein Profil.*
+*Alle Benutzer mit ihrer Rolle, bei Mitgliedern mit der Zahl ihrer Konten. Deine eigene Zeile führt in dein Profil.*
 
-Jeder Benutzer kann weitere Benutzer anlegen und entfernen, das Passwort oder den Authenticator
-eines anderen zurücksetzen und dessen Geräte abmelden. Du bestätigst das jedes Mal mit dem Code
+Ein [Verwalter](#rollen-und-rechte) kann weitere Benutzer anlegen und entfernen, ihre Rechte ändern, das Passwort
+oder den Authenticator eines anderen zurücksetzen und dessen Geräte abmelden. Du bestätigst das jedes Mal mit dem Code
 deiner Authenticator-App oder deinem Passwort, oder mit deinem Passkey. Setzt du Passwort oder
 Authenticator eines anderen zurück, entfernt MBM auch seine Passkeys. Jedes Passwort öffnet die ganze
 Datenbank; deshalb sind mindestens 12 Zeichen Pflicht. Einen Benutzer entfernst du erst, wenn keine
 Überweisung von ihm mehr läuft.
 
+Beim Anlegen wählst du gleich Rolle und Konten. Ohne andere Wahl ist ein neuer Benutzer **Mitglied** und sieht noch
+kein Konto.
+
 !!! note "Passwort zurückgesetzt"
-    Setzt ein anderer Benutzer dein Passwort zurück (oder du mit dem Wiederherstellungsschlüssel),
+    Setzt ein Verwalter dein Passwort zurück (oder du mit dem Wiederherstellungsschlüssel),
     gibst du danach Anmeldename und PIN deiner Bank neu ein. Sie waren mit einem Schlüssel aus
     deinem alten Passwort verschlüsselt. Konten und Umsätze bleiben.
+
+### Rollen und Rechte
+
+Jeder Benutzer ist **Verwalter** oder **Mitglied**. Verwalter sehen und dürfen alles, auf allen Konten. Ein Mitglied
+sieht nur die Konten, für die es Zugriff hat; je Konto gilt eine von drei Stufen. Jede schließt die vorige ein:
+
+| Stufe | Erlaubt |
+|---|---|
+| **Kein Zugriff** | Das Konto gibt es für das Mitglied nicht. |
+| **Ansehen** | Saldo, Umsätze, Aufträge, Überweisungen und Auswertungen; Umsätze als gelesen oder neu markieren; mit eigener Bank-Anmeldung abrufen |
+| **Bearbeiten** | dazu Kategorien zuordnen, Buchungen erfassen, ändern und löschen, Gegenbuchungen, Herkunft von Zahlungen, CSV-Import; mit eigener Bank-Anmeldung überweisen und Aufträge ändern |
+| **Verwalten** | dazu Name, Symbol und Infos des Kontos ändern, Saldo abgleichen, Umsätze endgültig löschen, das Konto auflösen, vom Bankzugang lösen oder löschen |
+
+![Der Dialog „Rechte von Sam“ mit der Rolle und einer Stufe je Konto](../assets/screenshots/einstellungen-rechte-dark.png)
+
+*Sam ist Mitglied und hat je Konto eine eigene Stufe. „Verschieden“ steht an Gruppen, deren Konten nicht dieselbe haben.*
+
+Die Rechte vergibst du als Verwalter an zwei Stellen:
+
+- **Je Benutzer:** **Einstellungen → Benutzer → Rechte …** zeigt die Rolle und alle Konten. Wählst du eine Stufe
+  an einer Kontogruppe, bekommen sie alle Konten darin. Ein Konto, das später in die Gruppe kommt, ist nicht
+  dabei.
+- **Je Konto:** **Zugriff …** im Menü eines Kontos zeigt, welches Mitglied dort was darf.
+
+Jede Änderung bestätigst du mit Code oder Passkey. Sie wirkt sofort, auch in offenen Fenstern, und steht im
+[Protokoll](#protokoll).
+
+**Was nur Verwalter ändern:** Kategorien, Kontogruppen und die Reihenfolge im Kontenbaum, Regeln, Importformate,
+gespeicherte Empfänger, Benutzer und System. Mitglieder ordnen die vorhandenen Kategorien zu und importieren mit den
+vorhandenen Formaten. Auch einen Bankzugang umbenennen oder entfernen kann nur ein Verwalter.
+
+**Was Mitglieder sonst bemerken:**
+
+- **Summen** in Übersicht, Verlauf, Prognose und Kategorien zählen nur ihre Konten. Zwei Benutzer sehen deshalb
+  unter „Alle Konten“ verschiedene Beträge.
+- **Gegenbuchung in einem Konto ohne Zugriff:** In den Details steht nur „in einem Konto ohne Zugriff“, ohne Namen und
+  Betrag. Verknüpfen und Lösen braucht „Bearbeiten“ auf beiden Konten, ebenso das Löschen eines Umsatzes mit
+  Gegenbuchung.
+- **Eigene Konten:** Wer als Mitglied ein Konto anlegt oder von der Bank übernimmt, bekommt dafür „Verwalten“. Andere
+  Mitglieder sehen es erst, wenn ein Verwalter ihnen Zugriff gibt.
+- **Neue Umsätze:** Gibst du ein Konto frei, gelten seine vorhandenen Umsätze für das Mitglied als gelesen.
+
+**Was nicht geht:** Der letzte Verwalter bleibt Verwalter und lässt sich nicht entfernen. Deine eigenen Rechte ändert
+ein anderer Verwalter. Läuft gerade eine Überweisung eines Mitglieds, lässt sich ihm das Recht dafür auf diesem Konto
+nicht nehmen.
+
+!!! warning "Rechte sind keine Verschlüsselung"
+    Die Rechte regeln, was MBM zeigt und zulässt. Das Passwort eines Mitglieds öffnet trotzdem die ganze Datenbank,
+    wenn jemand an ihre Dateien kommt. Mehr unter [Sicherheit](../sicherheit.md#rollen-und-rechte).
 
 ## System
 
 ![Einstellungen, System](../assets/screenshots/einstellungen-system-dark.png)
 
 *Der Wiederherstellungsschlüssel, die Sicherungen, wie der Server diese Verbindung sieht, und die Sperre für alle.*
+
+Diesen Bereich haben nur [Verwalter](#rollen-und-rechte). MBM für alle sperren kann jeder, mit ++l++.
 
 Es gibt **einen Wiederherstellungsschlüssel für die ganze Installation**. Ein neuer Schlüssel macht
 den alten für alle ungültig; du bestätigst ihn mit Passwort und Code. Bewahre ihn wie den ersten
@@ -247,6 +307,9 @@ Bankzugängen, Kategorien, Regeln, Kontogruppen, Importformaten, Umsätzen, gesp
 und Einträgen im Verlauf der Überweisungen. Die Karten der Übersicht zählen als Ansicht und
 erscheinen nicht.
 
+Verwalter sehen alle Einträge, [Mitglieder](#rollen-und-rechte) hier nur ihre eigenen. In den Details eines Umsatzes sehen
+Mitglieder auch, was andere an ihm geändert haben.
+
 ### Änderungen an Umsätzen
 
 Was an Umsätzen geschieht, kannst du hier nachvollziehen: erfassen, ändern, löschen,
@@ -271,8 +334,8 @@ Alle Einträge zu einem Umsatz siehst du auch in seinen [Details](umsaetze.md#de
 ### Aufbewahrung
 
 Unter **Einträge aufbewahren** legst du fest, wie lange MBM das Protokoll behält: 3 oder 6 Monate,
-1, 2, 5 oder 10 Jahre, oder **unbegrenzt** (Vorgabe). Die Einstellung gilt für alle Benutzer; jeder
-darf sie ändern, aber nur mit seinem Passwort. Vorher nennt MBM, wie viele Einträge dabei sofort
+1, 2, 5 oder 10 Jahre, oder **unbegrenzt** (Vorgabe). Die Einstellung gilt für alle Benutzer; nur
+Verwalter sehen und ändern sie, mit Passwort oder Passkey. Vorher nennt MBM, wie viele Einträge dabei sofort
 gelöscht werden. Danach räumt MBM beim Entsperren und einmal am Tag auf. Die Änderung steht selbst
 im Protokoll.
 

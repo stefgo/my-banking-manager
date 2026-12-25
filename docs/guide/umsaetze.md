@@ -95,8 +95,8 @@ Auflösung endet.
 
 ## Neue Umsätze
 
-Was ein Abruf von der Bank bringt, ist für alle Benutzer **neu**; was jemand importiert, für alle
-anderen. Neue Umsätze haben einen Punkt, und ihre Anzahl steht an „Umsätze“ in der Seitenleiste
+Was ein Abruf von der Bank bringt, ist für alle Benutzer mit Zugriff auf das Konto **neu**; was jemand
+importiert, für alle anderen davon. Neue Umsätze haben einen Punkt, und ihre Anzahl steht an „Umsätze“ in der Seitenleiste
 und an jedem Konto.
 
 Ein Umsatz gilt als gelesen, sobald du seine Details öffnest. Von Hand geht das mit
@@ -108,7 +108,8 @@ oder mit **Alle als gelesen markieren** im Menü eines Kontos.
 Ein Klick auf einen Umsatz öffnet die Details daneben. Oben stehen **Bearbeiten** und **Weitere**:
 Weitere sammelt die übrigen Aktionen, soweit sie zum Umsatz passen: Daraus eine Regel machen,
 Überweisen an …, Gegenbuchung anlegen …, Mit Umsatz verknüpfen …, Herkunft festlegen …, Als neu oder
-als gelesen markieren, Kopieren und Löschen. Darunter stehen Name, Tag, Konto und Betrag, dann Kategorie und
+als gelesen markieren, Kopieren und Löschen. [Mitglieder](einstellungen.md#rollen-und-rechte) sehen nur die Aktionen, die
+ihre Stufe für das Konto erlaubt. Darunter stehen Name, Tag, Konto und Betrag, dann Kategorie und
 Verwendungszweck.
 
 Was die Bank dazu geliefert hat, steht gesammelt unter **Angaben der Bank**: Umsatzart (etwa „Kartenzahlung“ oder
@@ -254,7 +255,8 @@ verknüpfen …** unter **Weitere** in den Details verbindet sie als Gegenbuchun
 Umsätze desselben Kontos lassen sich
 verknüpfen, etwa eine Zahlung und ihre Erstattung. In den Details beider Umsätze springst du dann unter
 „Gegenbuchung“ zur anderen Seite. In der Liste tragen Umsätze mit Gegenbuchung ein **Verknüpfungssymbol**,
-sein Hinweis nennt das andere Konto oder „im selben Konto“. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
+sein Hinweis nennt das andere Konto oder „im selben Konto“. Fehlt dir für das andere Konto der
+[Zugriff](einstellungen.md#rollen-und-rechte), steht dort „in einem Konto ohne Zugriff“. `ist:verknüpft` in der [Suche](#suche) findet sie alle.
 
 MBM schlägt Umsätze auf allen deinen Konten vor, deren Betrag **genau entgegengesetzt** ist: zuerst die,
 bei denen die IBAN zum anderen Konto passt, dann die mit dem nächsten Datum. Über der Liste wählst du,

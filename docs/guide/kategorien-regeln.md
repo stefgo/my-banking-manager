@@ -4,6 +4,10 @@ Jeder Umsatz kann eine **Kategorie** haben. Kategorien bilden einen Baum, etwa
 „Lebensmittel › Supermarkt“. Eine neue Installation startet mit einem Vorschlag, den du frei
 änderst.
 
+!!! note "Kategorien und Regeln pflegen Verwalter"
+    Beides wirkt auf alle Konten. [Mitglieder](einstellungen.md#rollen-und-rechte) ordnen Umsätzen die vorhandenen
+    Kategorien zu, auf Konten mit der Stufe „Bearbeiten“. Regeln sehen sie nicht.
+
 ## Kategorien
 
 Ein Klick auf eine Kategorie im Kategorienbaum zeigt ihre Umsätze mit der Summe, samt
