@@ -28,6 +28,8 @@ ENV NODE_ENV=production \
     MBM_DATA_DIR=/data \
     MBM_WEB_ROOT=/app/clients/web/dist \
     MBM_PORT=3040
+# The container only runs node: npm and what it brings along stay out of the image
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 # License and notice (NOTICE: the FinTS product ID of official images is not under MIT)
 COPY LICENSE NOTICE ./

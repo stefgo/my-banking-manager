@@ -9,3 +9,8 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Verbessert
+
+- **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
+  Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.

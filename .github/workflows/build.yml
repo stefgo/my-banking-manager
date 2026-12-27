@@ -423,12 +423,14 @@ jobs:
                   exit-code: "1"
                   format: table
 
-            - name: Report high and critical vulnerabilities
+            # Every severity, but only what an update can fix: the base image always carries Debian
+            # packages with open reports nobody has fixed yet, and they would bury the rest.
+            - name: Report vulnerabilities with a fix
               if: ${{ !cancelled() }}
               uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
               with:
                   image-ref: ${{ env.REF }}
-                  severity: HIGH,CRITICAL
+                  ignore-unfixed: true
                   format: sarif
                   output: trivy.sarif
                   skip-setup-trivy: true

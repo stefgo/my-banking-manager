@@ -55,6 +55,8 @@ ENV NODE_ENV=production \
     MBM_FINTS_EMBEDDED=1 \
     MBM_ENABLEBANKING_EMBEDDED=1 \
     MBM_VWBANK_EMBEDDED=1
+# The container only runs node: npm and what it brings along stay out of the image
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 WORKDIR /app
 # License and notice (NOTICE: the FinTS product ID of official images is not under MIT)
 COPY LICENSE NOTICE ./

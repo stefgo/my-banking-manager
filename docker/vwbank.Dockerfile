@@ -36,7 +36,9 @@ COPY connectors/enablebanking/package.json connectors/enablebanking/
 COPY connectors/vwbank/package.json connectors/vwbank/
 COPY clients/web/package.json clients/web/
 # Only what the connector needs at run time
-RUN npm ci --omit=dev --workspace=connectors/vwbank --workspace=shared && npm cache clean --force
+# The container only runs node: npm and what it brings along stay out of the image
+RUN npm ci --omit=dev --workspace=connectors/vwbank --workspace=shared && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 COPY --from=build /app/shared/dist shared/dist
 COPY --from=build /app/connectors/vwbank/dist connectors/vwbank/dist
 USER node
