@@ -1,3 +1,376 @@
+## [0.14.0](https://github.com/stefgo/my-banking-manager/compare/v0.13.0...v0.14.0) (2026-12-27)
+
+### Neu
+
+- **Rollen und Rechte je Konto:** Benutzer sind jetzt Verwalter oder Mitglied. Verwalter sehen und dürfen alles. Ein Mitglied
+  sieht nur die Konten, für die es Zugriff hat, je Konto in einer von drei Stufen: **Ansehen**, **Bearbeiten** (Kategorien
+  zuordnen, buchen, importieren, mit eigener Bank-Anmeldung überweisen) und **Verwalten** (umbenennen, auflösen, löschen).
+  Salden, Auswertungen, Suche, Aufträge und Protokoll zeigen nur diese Konten. Die Rechte vergibst du unter
+  **Einstellungen → Benutzer → Rechte …**, dort auch für eine ganze Gruppe auf einmal, oder im Menü eines Kontos unter
+  **Zugriff …**. Jede Änderung bestätigst du mit Code oder Passkey; sie wirkt sofort, auch in offenen Fenstern. Regeln,
+  Kategorien, Gruppen, Verknüpfungen, Benutzer und System sind Sache der Verwalter. Liegt die Gegenbuchung in einem Konto
+  ohne Zugriff, steht dort nur das, ohne Namen und Betrag.
+- **Konto nach der Überweisung abrufen:** Hat die Bank eine Überweisung ausgeführt, ruft MBM das Konto
+  gleich danach ab, für den neuen Saldo und die Buchung. Das gilt für Bankzugänge, die bei **Alle abrufen**
+  mitgenommen werden. Einen Zugang, den du daraus herausgenommen hast, etwa weil er bei jedem Abruf eine
+  Freigabe verlangt, ruft MBM nicht von selbst ab.
+- **App für iPhone und iPad (Vorschau):** Eine eigene App zeigt Übersicht, Konten und Umsätze, sucht mit
+  derselben Suchsyntax wie der Web-Client, ordnet Kategorien zu und ruft Konten ab. Der Saldoverlauf zeigt Datum und
+  Beträge an den Achsen, in den Umsätzen eines oder mehrerer Konten als Balken wie im Web-Client. Passen nicht alle Tage auf den
+  Bildschirm, wischst du seitlich zu den älteren. Die Balken umfassen denselben Zeitraum wie die Liste; bei
+  **Letzte 12 Monate** und **Alle** steht ein Balken je Monat für den Durchschnitt seiner Tagessalden, ein
+  angeschnittener Monat blasser. Die Übersicht übernimmt die Einstellungen der Karten aus dem Web-Client, auch
+  mehrere Konten und Gruppen in einer Karte und die Prognose auf der Saldokarte. Du koppelst sie mit
+  dem QR-Code, den der Web-Client unter **Einstellungen → Profil → App koppeln** zeigt, oder meldest dich
+  in der App mit Passwort und Code an. Nach dem Scan zeigt die App die Server-Adresse aus dem QR-Code und koppelt
+  erst, wenn du bestätigst. Erreicht das iPhone diese Adresse nicht, änderst du sie unter **Adresse ändern**. Face ID schützt den Zugang, Bankdaten speichert die App nicht. Die
+  App baust du selbst mit Xcode (`clients/apple/README.md`).
+- **iPhone-App: Überweisen:** Im neuen Tab **Überweisen** schickst du Überweisungen und Umbuchungen an deine
+  Bank: sofort, als Echtzeitüberweisung, zu einem Termin oder regelmäßig als Dauerauftrag, je nachdem, was die
+  Bank für das Konto anbietet. Empfänger wählst du aus deiner Liste. Die App zeigt, ob der Name zur IBAN passt,
+  und wartet auf deine Freigabe in der App der Bank oder auf die TAN. Fragt MBM vorher noch einmal nach dem
+  Passwort, genügt Face ID, wenn du damit entsperrst. Schließt du die App währenddessen, zeigt sie die laufende
+  Überweisung beim nächsten Öffnen wieder. Darunter steht der Verlauf; abgelehnte und abgebrochene
+  Überweisungen änderst du dort und sendest sie neu.
+- **iPhone-App: Aufträge:** Im Tab **Überweisen** zeigt **Aufträge** deine Daueraufträge und Terminüberweisungen
+  nach Konto, mit Turnus und nächster Ausführung. In den Details stehen die nächsten Termine. Erlaubt es die Bank,
+  änderst oder löschst du den Auftrag dort; vor dem Senden zeigt die App jede Änderung mit altem und neuem Wert.
+  **Aufträge abrufen** holt den Stand bei der Bank.
+- **iPhone-App: Mit Face ID entsperren:** Auf Wunsch legt die App dein Passwort im Schlüsselbund des
+  iPhones ab, nur mit Face ID lesbar. Ist die Sitzung oder der Server gesperrt, öffnet Face ID beides
+  dann ohne Tippen. Du schaltest es unter **Gerät**, beim Anmelden oder auf der Sperrseite ein. Hast du
+  das Passwort im Web-Client geändert oder Face ID neu eingerichtet, fragt die App einmal neu.
+- **iPhone-App: Hell oder dunkel:** Unter **Gerät** wählst du die Darstellung: **Wie System**, **Dunkel**
+  oder **Hell**. Die Wahl steht in deinem Profil und gilt für alle iPhones und iPads, auf denen du
+  angemeldet bist.
+- **iPhone-App: Aufgelöste Konten ausgeblendet:** Die App zeigt aufgelöste Konten und Kontogruppen, in denen
+  alle Konten aufgelöst sind, nicht mehr an. Unter **Gerät** oder im Web-Client unter **Einstellungen → Profil**
+  (Geräteklasse **iOS**) blendest du sie mit **Aufgelöste Konten zeigen** wieder ein.
+- **iPhone-App: läuft mit neueren Servern weiter:** Bringt ein Server-Update neue Felder oder Werte mit,
+  etwa ein neues Kontosymbol, zeigt die App die Daten weiter an, statt mit einem Fehler abzubrechen.
+  Unbekannte Symbole erscheinen als Kreis, unbekannte Kartenarten der Übersicht blendet sie aus.
+- **iPhone-App: passt sie zum Server?** Server und App kennen die Stufe der Schnittstelle, für die sie gebaut
+  sind. Bedient der Server die App nicht mehr, bittet sie dich, sie zu aktualisieren. Ist der Server älter als
+  die App, weist die Übersicht darauf hin, und die App läuft weiter. Unter **Gerät** stehen die Versionen
+  von App und Server. Die App trägt beim Bauen die Version des Repositorys, du musst sie nicht mehr von Hand
+  pflegen.
+- **iPhone-App: Konto in seinen Umsätzen abrufen:** Oben rechts in den Umsätzen eines Kontos rufst du genau
+  dieses Konto bei der Bank ab. Schlägt der Abruf fehl, sagt die App, warum.
+- **iPhone-App: Von der Karte zu den Umsätzen:** Ein Tipp auf eine Karte der Übersicht öffnet die Umsätze
+  ihres Kontos, ihrer Gruppe oder Auswahl. In **Kontogruppen**, **Demnächst** und **Termine** führt jede
+  Zeile zu ihrer Gruppe oder ihrem Konto. **Kategorie im Monat**, **Eingänge und Ausgaben** und **Letzte
+  Umsätze** nehmen Zeitraum und Filter der Karte mit; ein Tipp auf einen Filter über der Liste entfernt ihn.
+  Neu als Zeitraum sind **Dieser Monat** und **Letzter Monat**. Die Karte **Kategorie im Monat** zählt
+  „Ohne Kategorie“ mit, wenn es unter ihrer Kategorie einsortiert ist, wie im Web-Client.
+- **iPhone-App: Termine auf einen Blick:** In **Demnächst** und **Termine** steht das Datum als Kachel vor
+  jeder Zeile, wie im Web-Client. **Demnächst** zeigt darunter den Verwendungszweck, das Konto nur, wenn die
+  Aufträge von mehreren Konten kommen.
+- **iPhone-App: Farben wie im Web-Client:** Hintergrund, Karten, Listen und Nebentexte tragen die Farben des
+  Web-Clients, im Dunkeln das bläuliche Schwarz statt reinem Schwarz und Grau, oben mit dem leichten Schein in
+  Iris. Karten der Übersicht und Zeilen der Listen stehen als Flächen mit feinem Rand darauf.
+
+- **Sicherung im laufenden Betrieb:** Unter **Einstellungen → System** sichert **Jetzt sichern** die
+  Datenbank und den Schlüsselspeicher verschlüsselt ins Datenverzeichnis unter `backups/`, ohne MBM
+  anzuhalten. Automatisch geschieht das alle 24 Stunden oder so oft, wie `backupHours` (`MBM_BACKUP_HOURS`) sagt,
+  auch während MBM gesperrt ist; die letzten `backupKeep` (`MBM_BACKUP_KEEP`, Standard 7) bleiben.
+  Eine Sicherung öffnen die Passwörter, Passkeys und der Wiederherstellungsschlüssel, die beim Sichern
+  galten. Kopiere die Sicherungen auch auf ein anderes Gerät.
+- **Signierte Images:** Die Images sind mit cosign signiert (ohne Schlüssel, über Sigstore) und tragen
+  eine SBOM und die Angaben, wo und woraus sie gebaut wurden. Vor dem Veröffentlichen prüft der Build sie
+  auf bekannte Schwachstellen; eine kritische mit verfügbarer Korrektur hält ihn an.
+- **Port nur für den eigenen Rechner:** Läuft der Reverse Proxy auf demselben Rechner wie MBM, setzt
+  du in der `.env` `MBM_LISTEN=127.0.0.1:3040`. Dann erreicht den Port 3040 nur noch der Rechner
+  selbst, nicht mehr das ganze Netz. Ohne Eintrag bleibt es wie bisher. Außerdem laufen alle
+  Container jetzt ganz ohne Linux-Capabilities (`cap_drop: ALL`); übernimm das in deine eigene
+  `compose.yaml`, wenn du sie angepasst hast.
+- **Neue Oberfläche:** Web-Client und iPhone-App bekommen ein ruhigeres, gemeinsames Aussehen. Karten
+  heben sich deutlicher vom Grund ab, hell mit weichem Schatten, dunkel mit einer hellen Kante. Große Beträge
+  stehen kräftiger da, die Cent kleiner daneben. Termine und Aufträge zeigen ein Kalenderblatt. Text und
+  Fokusrahmen haben mehr Kontrast.
+- **Übersicht neu geordnet:** Auf der Saldokarte stehen Name und Zeitraum oben, darunter Betrag und Veränderung.
+  **Letzte Umsätze** zeigt den Tag am Rand und das Konto mit Symbol, bei mehreren Buchungen auch die Tagessumme.
+  **Demnächst** und **Termine** sagen bis 14 Tage im Voraus, wie lange es noch dauert. **Kontogruppen** zeigt die
+  Symbole der enthaltenen Konten. Lange Namen brechen um, statt abgeschnitten zu werden. Das gilt für Web-Client
+  und iPhone-App.
+- **Umsätze neu geordnet:** Die Liste ist nach Monaten gegliedert, der Tag steht am Rand. In breiten Fenstern stehen
+  Konto, Kategorie und Zweck, Betrag und Saldo in Spalten. Die Tagessumme steht nur noch an Tagen mit mehreren
+  Buchungen. Vorgemerkte Umsätze haben auch in der iPhone-App einen eigenen Block.
+- **Kopf der Umsätze:** Der Saldo steht in breiten Fenstern neben dem Diagramm, das dadurch flacher ist. Der Verlauf ist
+  jetzt ohne eigene Wahl eine Linie. Wer Balken möchte, wählt sie je Ansicht wie bisher. Ausgaben sind im Diagramm grau
+  statt rot, negative Werte nicht mehr rot. Die iPhone-App zeigt Tage als Linie und nennt den letzten Abruf.
+- **Umsatzdetails:** Tag und Konto stehen beim Namen, die Angaben der Bank gesammelt darunter.
+- **Überweisen und Aufträge neu geordnet:** Der Verlauf ist nach Monaten gegliedert, der Tag steht am Rand. „Neuer
+  Auftrag“ ist der Hauptknopf der Aufträge, beim Überweisen ist es jedes Konto unter „Neue Überweisung von“. Beim Prüfen
+  und Freigeben steht der Betrag groß beim Empfänger. In der App rufst du Aufträge über das Symbol neben „Neuer Auftrag“ ab.
+- **Sagt, was nicht geladen ist:** Antwortet der Server mit einem Fehler, steht das jetzt in der Liste oder Karte,
+  mit **Erneut versuchen**. Bisher sah es im Web-Client oft so aus, als gäbe es noch keine Konten, Regeln oder
+  Umsätze, die Karte **Dieser Monat** zeigte 0,00 €. In der App gibt es denselben Hinweis.
+- **Anmelden, Einstellungen und Dialoge überarbeitet:** Die Anmeldung steht auf einer Karte. Braucht der Server
+  beim Start länger, sagt der Web-Client das. Auf dem Telefon rücken die Knöpfe in den Einstellungen unter den Text,
+  statt ihn zusammenzudrücken. In der App bleibt **Entsperren** über der Tastatur sichtbar.
+- **App auf dem iPad:** Die Übersicht zeigt ihre Karten unter dem Saldo in zwei Spalten. Die Texte sprechen vom iPad und
+  nennen Touch ID, wo es das statt Face ID gibt.
+- **iPhone-App, große Schrift:** Beim Freigeben wird die IBAN nicht mehr gekürzt.
+- **Konten in der iPhone-App:** Der Kontostand steht neben dem Namen.
+- **iPhone-App: besser lesbar bei großer Schrift:** Diagramme wachsen mit der Schrift, Datumsangaben überlappen nicht
+  mehr, und der Saldoverlauf beginnt bei den neuesten Tagen. Die Saldokarte zeigt den Verlauf in seinem
+  Wertebereich statt ab 0 €. Die Schrift auf gefüllten Knöpfen ist im hellen Design weiß statt schwarz.
+- **Mehrere FinTS-Zugänge bei derselben Bank:** Hast du bei einer Bank mehrere Anmeldungen, etwa privat und
+  geschäftlich, legst du für jede einen eigenen Zugang mit eigenem Namen an. Bisher ging nur einer je Bank, und
+  ein zweiter Versuch konnte die Zugangsdaten des ersten ersetzen. Gibt es schon einen Zugang ohne deine
+  Anmeldung, etwa den deines Partners, kannst du ihn stattdessen mitnutzen. Bankzugänge lassen sich jetzt umbenennen.
+- **Kein Konto mehr doppelt:** Ist ein Konto schon über einen anderen Bankzugang in MBM, lässt es sich nicht noch
+  einmal übernehmen, auch nicht über einen anderen Weg wie Enable Banking. MBM erkennt es an der IBAN. Ohne IBAN,
+  etwa bei Kreditkarten, geht das nur zwischen FinTS-Zugängen derselben Bank. Schon doppelte Konten bleiben, wie sie sind.
+
+### Geändert
+
+- **Strengere Sicherheitsrichtlinie im Browser:** Der Web-Client lässt keine eingeschleusten Styles mehr zu,
+  nur noch eigene. Jede Auslieferung der Seite bekommt dafür ein eigenes Zufallsmerkmal (Nonce), mit dem
+  Dialoge, Menüs und Auswahllisten ihre Styles einfügen. Die Seite selbst speichert der Browser nicht mehr
+  zwischen.
+
+- **Anmeldung: Grenzen auch je Adresse:** Wer von einer Adresse aus einen Namen nach dem anderen
+  ausprobiert, wartet nach 20 Fehlversuchen, gleich mit welchen Namen. Von einer Adresse prüft MBM
+  höchstens zwei Passwörter gleichzeitig, insgesamt höchstens acht; weitere Versuche lehnt es sofort
+  ab. So kann niemand mit vielen Versuchen die Anmeldung der anderen aufhalten. Hinter einem Reverse
+  Proxy gehört dafür `MBM_TRUST_PROXY` gesetzt, sonst teilen sich alle die Adresse des Proxys.
+- **Übersicht: leisere Überschriften:** Die Überschriften der Karten sind kleiner und grau, im Web-Client
+  wie in der iPhone-App. So hebt sich der Inhalt der Karte deutlicher davon ab.
+- **Überweisung: Schritte bleiben stehen:** Passt der Überweisungsdialog nicht ganz auf den Bildschirm,
+  scrollt nur noch sein Inhalt. Die Schritte **Erfassen – Prüfen – Freigeben** und der Knopf zum Schließen
+  bleiben oben sichtbar.
+- **Sitzungssperre gilt auch für Apps:** Geräte-Tokens sperren sich nach der eingestellten Zeit ohne
+  Eingabe wie ein Browser. Weiter geht es mit dem Passwort.
+- **Profil: Geräteklasse iOS:** Unter **Einstellungen → Profil** stellst du Darstellung und „Beträge beim
+  Start ausblenden“ für die iOS-App getrennt ein. In der Konfiguration gibt es dafür `profileDefaults.ios`.
+- **Übersicht ohne Lücken:** Eine Karte rückt in eine frühere Lücke, wenn sie dort hineinpasst. Die
+  Karten stehen dadurch dichter, ihre Reihenfolge auf dem Bildschirm kann aber von der beim Anordnen
+  abweichen.
+- **Gleiche Beträge und Daten in Web und iPhone-App:** Auf den Achsen der Diagramme rundet der Web-Client
+  negative Beträge jetzt wie positive (−1,50 € ist „−2 €“) und zeigt kein „−0 €“ mehr. Die iPhone-App
+  trennt Betrag und „€“ nicht mehr beim Umbruch und kürzt den Monat in der Datumskachel wie der Web-Client
+  („Mär“ statt „März“). Ein Test vergleicht beide jetzt laufend.
+- **Löschen nur mit Passwort:** Wer ein Offline-Konto löscht oder einen Bankzugang entfernt, bestätigt das jetzt mit
+  Passwort oder Passkey. Ein offener Browser reicht dafür nicht mehr.
+- **Hinweis beim letzten Passkey:** Vor dem Entfernen sagt MBM, dass es dein letzter ist, und warnt, wenn du dich danach
+  außerhalb des Heimnetzes nicht mehr anmelden kannst.
+
+### Behoben
+
+- **Saldo beim falschen Konto:** Lieferte die Bank für eines von mehreren Konten eines Zugangs keinen Saldo, bekam es
+  den Saldo des nächsten Kontos. Betroffen waren Zugänge über Enable Banking und die VW Bank. Jetzt ordnet MBM jeden
+  Saldo dem Konto zu, das die Bank nennt. Falsche Salden aus früheren Abrufen bleiben im Saldoverlauf stehen.
+- **Daueraufträge mit späterem Beginn:** Ein Dauerauftrag, dessen erste Ausführung noch weit in der Zukunft
+  liegt, stand als „beendet“ da und ließ sich nicht ändern oder löschen. Jetzt zeigt MBM den ersten Termin.
+- **Herkunft: mehrmals „Falsch zugeordnet“:** Hast du bei einer Zahlung nacheinander alle Herkünfte verworfen,
+  brach MBM mit einem Fehler ab. Jetzt bleibt der Fall offen, mit „Andere Quelle“ als Vorschlag.
+- **Datum statt Betrag:** Punkte und Kommas trennen in Beträgen nur noch Tausender ab. Eine Suche wie
+  `>1.3.2026` suchte nach Beträgen über 132.026 €; jetzt weist MBM auf `datum>1.3.2026` hin. Das gilt auch
+  für Formulare und den Import.
+- **CSV-Import:** MBM erkennt die Spalten „Value Date“ und „EndToEndId“ von selbst.
+- **Langer Verwendungszweck beim Ändern und erneuten Senden:** Brauchte ein Verwendungszweck mehr als vier
+  Zeilen, gingen beim Ändern eines Auftrags oder beim erneuten Überweisen Leerzeichen mitten in Wörtern an die
+  Bank, im Web-Client und in der iPhone-App. Solange du den Text nicht bearbeitest, bleibt er jetzt, wie er war.
+- **Alte Sitzungen nach einer Serversperre:** War ein Browser oder eine App länger unbenutzt als erlaubt, ging
+  die Sitzung ohne Passwort weiter, sobald ein anderes Gerät den gesperrten Server geöffnet hatte. Jetzt fragt
+  sie nach Passwort oder Passkey.
+- **Fehlversuche je Sitzung:** Gleichzeitig abgeschickte Passwörter umgingen die Grenze von fünf Fehlversuchen.
+  Jetzt prüft MBM je Sitzung nur noch eines zur selben Zeit.
+- **Zurückgesetztes Passwort:** Wer mit dem alten Passwort schon begonnen hatte, eine Authenticator-App
+  einzurichten, konnte das danach noch abschließen und sich anmelden. Eine begonnene Einrichtung endet jetzt mit
+  einem neuen Passwort, einem zurückgesetzten Authenticator und beim Sperren des Servers.
+- **Telefon verloren: Passkeys gehen mit:** Richtest du nach **Zugang wiederherstellen → Telefon** eine neue
+  Authenticator-App ein, entfernt MBM deine Passkeys. Bisher blieb auch der auf dem verlorenen Telefon gültig.
+  Du legst sie unter **Einstellungen → Profil** neu an.
+- **Anmeldung: Codes zählen je Konto:** Wer dein Passwort kennt, konnte von immer neuen Adressen aus Codes
+  durchprobieren. Nach zehn falschen Codes wartet jetzt das Konto, gleich von welcher Adresse sie kamen. Falsche
+  Passwörter sperren dich so nicht aus. IPv6-Adressen desselben Netzes (`/64`) zählen bei allen Grenzen als eine.
+- **Fehlversuche am gesperrten Server:** Bisher hinterließen sie keine Spur. Jetzt stehen sie nach dem nächsten
+  Entsperren im Aktivitätsprotokoll, mit Anzahl und Zeitraum, und sofort mit der Adresse im Server-Log. Auch ein
+  falscher Wiederherstellungsschlüssel auf dem Anmeldebildschirm steht jetzt im Protokoll.
+- **Warnung bei unverschlüsselter Verbindung:** Die iOS-App fragt nach, bevor sie sich mit einer Adresse koppelt oder dort
+  anmeldet, die mit `http://` beginnt. Im Web-Client steht beim Koppeln ein Hinweis, wenn du ihn über `http://` geöffnet hast.
+- **Koppeln mit Einmalcode:** Der QR-Code im Profil enthält kein dauerhaftes Geräte-Token mehr, sondern einen Code, der
+  fünf Minuten und für ein Gerät gilt. Ein Foto davon nützt danach niemandem. Der Web-Client zeigt die Restzeit und
+  meldet, sobald das Gerät gekoppelt ist. Schon gekoppelte Geräte und vorhandene Token gelten weiter; ein Token zum
+  Abschreiben erzeugt MBM nicht mehr (`POST /api/devices` entfällt).
+- **Überweisung nach Namensabweichung und Neustart:** Startete der Server neu, nachdem du „Trotzdem überweisen“ bestätigt
+  hattest, aber bevor die Bank geantwortet hatte, stand die Überweisung als abgebrochen da. Jetzt steht dort
+  „Ausgang unbekannt“, und MBM warnt vor dem erneuten Senden.
+- **Überweisung abbrechen:** Wartet eine Überweisung auf die Freigabe in der App der Bank, fragt MBM beim Abbrechen dort
+  noch einmal nach. Hast du inzwischen freigegeben, steht sie als ausgeführt da und nicht als abgebrochen. Das Abbrechen
+  kann dadurch einige Sekunden dauern.
+- **Die Buchung hat das letzte Wort:** Kommt zu einer abgebrochenen, abgelehnten oder nicht gesendeten Überweisung doch die
+  Buchung, gilt sie als ausgeführt. Dasselbe gilt für einen neuen Auftrag, den die Bank in ihrer Liste führt. Verlauf und
+  Aktivitätsprotokoll nennen die Berichtigung.
+- **Auftrag gelöscht oder schon ausgeführt?** Kam auf eine Löschung keine Antwort der Bank und fehlte der Auftrag danach,
+  meldete MBM ihn immer als gelöscht. Kann er schon ausgeführt sein, bleibt der Ausgang jetzt unbekannt, mit dem Hinweis,
+  in den Umsätzen nachzusehen.
+- **Widersprüchliche Antwort der Bank:** Nimmt die Bank einen Auftrag an und meldet zugleich an anderer Stelle einen Fehler,
+  gilt er nicht mehr als abgelehnt, sondern als „Ausgang unbekannt“.
+- **Benutzer entfernen:** Das geht erst, wenn keine Überweisung des Benutzers mehr läuft.
+- **Gelöschter Verlaufseintrag:** Kommt dieselbe Anfrage danach noch einmal an, etwa nach einer schlechten Verbindung,
+  überweist MBM nicht ein zweites Mal. Das gilt bis zum Neustart des Servers.
+- **Anfragen fremder Seiten:** Eine andere Seite unter derselben Domain konnte die Prüfung mit einer anders geschriebenen
+  Adresse umgehen, MBM etwa sperren oder mitlesen, was sich ändert. Jetzt gilt die Prüfung für jede Schreibweise.
+- **Abgelehnte PIN:** Hat die Bank eine gespeicherte PIN abgelehnt, sendet MBM sie nicht mehr bei jedem Abruf und jeder
+  Überweisung erneut. So sperrt die Bank den Zugang nicht nach einigen Versuchen. Weiter geht es, sobald du die PIN unter
+  **Bankzugänge** neu einträgst, bei der VW Bank Benutzername und Passwort.
+- **Passkeys nicht mehr blockierbar:** Wer ohne Anmeldung sehr viele Passkey-Anfragen stellte, konnte fünf Minuten lang alle
+  von der Anmeldung und vom Bestätigen aussperren. Jetzt gilt eine Grenze je Adresse, und angemeldete Sitzungen haben eigene Plätze.
+- **Einstellungen `0`, `no` und `off`:** `MBM_BANK_DIRECTORY_UPDATE=0` ließ den Abruf bei der Bundesbank an. Jetzt lesen alle
+  Ja/Nein-Variablen `1/true/yes/on` und `0/false/no/off` gleich.
+- **Gescheitertes Update:** Brach ein Update der Datenbank mittendrin ab, überschrieb der nächste Versuch die Kopie von vor dem
+  Update. Jetzt bleibt sie, bis das Update ganz durchgelaufen ist, und MBM sagt beim Entsperren, was los ist.
+- **Ältere Version von MBM:** Sie öffnet eine Datenbank nicht mehr, die eine neuere Version schon umgestellt hat, und schreibt
+  nichts hinein.
+- **Stromausfall:** Schlüsseldatei, Sicherungen und jede Änderung an der Datenbank liegen jetzt sicher auf der Platte, bevor es
+  weitergeht. Bisher konnte eine gerade gesendete Überweisung danach im Verlauf fehlen.
+- **Wertstellung am 30. Februar:** Banken nennen bei Zinsen manchmal Tage, die es nicht gibt. Eine solche Buchung ließ jeden
+  Abruf des Kontos scheitern. Jetzt zählt der letzte Tag des Monats.
+- **Nichts fehlt mehr ohne Hinweis:** Umsätze, die MBM nicht lesen konnte, fielen still weg. Jetzt nennt der Abruf ihre
+  Anzahl. Kommt von den Umsätzen eines Kontos nur ein Teil an, sagt MBM das, behält die vorgemerkten Umsätze und holt den
+  Zeitraum beim nächsten Abruf noch einmal. Eine unvollständige Liste von Daueraufträgen oder Terminüberweisungen ersetzt
+  die gespeicherte nicht mehr.
+- **Nur Euro:** Konten in anderer Währung ließen sich übernehmen, und 1.000 USD zählten als 1.000 €. Jetzt lehnt MBM solche
+  Konten ab. Umsätze in anderer Währung auf einem Euro-Konto lässt es bei jedem Bankzugang aus und nennt ihre Anzahl.
+- **„Heute“ nach Mitternacht:** Im Container rechnete MBM von 0 bis 1 Uhr, im Sommer bis 2 Uhr, noch mit dem Vortag. Die
+  Images laufen jetzt in deutscher Zeit.
+- **Viele Umsätze:** Mit sehr vielen Umsätzen, etwa 100.000, brauchten Konten, Saldoverlauf und Umsatzliste je rund eine
+  Sekunde und hielten so lange alles andere auf. Jetzt sind es weniger als 0,1 Sekunden. Der Server darf dafür mehr
+  Arbeitsspeicher nutzen: je nach Größe der Datenbank bis zu 128 MB statt 16 MB.
+- **Server kurz nicht erreichbar:** Eine Fehlerseite ersetzte die ganze App, und angefangene Eingaben waren weg, oder die
+  App zeigte ohne Hinweis alte Daten. Jetzt bleibt alles stehen, und ein Hinweis sagt, dass die Verbindung fehlt. Bei der
+  Rückkehr zum Fenster und mit **Erneut versuchen** verbindet sich die App sofort neu.
+- **Vorleseprogramme:** Die Symbole in der Seitenleiste gelten nicht mehr als Tasten ohne Namen. Die Pfeile zum Auf- und
+  Zuklappen nennen ihren Eintrag.
+- **Schlüssel im Arbeitsspeicher:** Nach dem Sperren und nach jeder Anmeldung blieben einzelne Schlüssel im Speicher liegen.
+  Jetzt überschreibt MBM sie alle, sobald es sie nicht mehr braucht.
+- **Antworten der Banken:** Eine fehlerhafte oder bösartige Adresse konnte endlos Daten schicken und den Server zum Absturz
+  bringen. MBM bricht jetzt bei 20 MB ab. Reißt die Verbindung mitten in der Antwort ab, sagt der Abruf das, statt einen
+  internen Fehler zu melden.
+- **FinTS-Adressen im eigenen Netz:** Über die FinTS-Adresse eines Bankzugangs ließ sich prüfen, welche Geräte in deinem Netz
+  antworten. MBM spricht jetzt nur noch mit Banken im Internet.
+- **iPhone-App:** Sperrt sich die Sitzung oder der Server, behält die App keine Bankdaten mehr im Speicher.
+- **Freigabe bei mehreren PayPal-Konten:** In den Einstellungen nannte der Kopf des Bankzugangs nur die
+  Freigabe des Kontos, das zuerst abläuft. Jetzt steht jede Frist nur noch beim jeweiligen Konto.
+
+### Upgrade
+
+- **Alle bisherigen Benutzer werden Verwalter:** Beim Update ändert sich für niemanden etwas. Soll jemand nur bestimmte Konten
+  sehen, mach daraus unter **Einstellungen → Benutzer → Rechte …** ein Mitglied und wähle die Konten. Neue Benutzer sind
+  ohne andere Wahl Mitglieder ohne Konten. Mindestens ein Verwalter bleibt immer. Die Rechte regeln, was MBM zeigt und
+  zulässt; wer an den Server selbst und seinen Schlüssel kommt, kommt weiter an alle Daten.
+- **Tägliche Sicherung ist an:** Ohne eigene Einstellung legt MBM beim ersten Start eine Sicherung unter `backups/` an, danach
+  alle 24 Stunden. Die letzten sieben bleiben, von Hand angelegte zählen mit. Eine, die du länger behalten willst, kopierst
+  du vorher woanders hin, oder du erhöhst `MBM_BACKUP_KEEP`. Plane im Datenverzeichnis Platz für sieben Kopien der Datenbank
+  ein. `MBM_BACKUP_HOURS=0` schaltet die automatische Sicherung ab.
+- **MBM prüft die Konfiguration beim Start strenger:** Steht in deiner `config.yaml` ein unbekannter oder vertippter Schlüssel,
+  startet MBM nicht und nennt ihn im Log. Bisher blieb zum Beispiel `passwordNetwork` statt `passwordNetworks` ohne Wirkung und
+  ohne Hinweis. Ebenso bricht der Start ab bei Listen ohne Eintrag (`MBM_PASSWORD_NETWORKS=","`), bei Ja/Nein-Variablen mit
+  anderen Werten und bei `MBM_TRUST_PROXY=1`; dort gehört die Adresse des Proxys hin. Vor unbekannten `MBM_…`-Variablen warnt
+  das Log nur.
+- **Zurück zu einer älteren Version:** Die neue Sperre für neuere Datenbanken wirkt erst ab dieser Version. Gehst du auf 0.13.0
+  oder älter zurück, warnt noch nichts: Spiel dafür vorher die Kopie `mbm.db.before-…` oder eine Sicherung zurück.
+- **Konten in anderer Währung:** Hast du schon ein solches Konto in MBM, wird es nicht mehr abgerufen; der Abruf nennt es.
+  Gelöscht wird nichts, der bisherige Saldo zählt aber weiter mit, als wäre er in Euro. Löse das Konto vom Bankzugang und
+  lösche es, oder löse es auf.
+- **Zeitzone der Images:** Sie ist jetzt `Europe/Berlin` statt UTC. Eine andere setzt du mit `TZ` in Compose, bei getrennten
+  Containern in jedem.
+- **FinTS-Adresse im eigenen Netz:** Nutzt du einen Bankzugang mit einer privaten Adresse, etwa für einen Banksimulator, setz
+  `MBM_FINTS_PRIVATE_ADDRESSES=1` beim Container mit dem FinTS-Konnektor. Echte Banken sind nicht betroffen.
+
+### Features
+
+* **apple:** Kategorie nur mit Recht zum Bearbeiten ändern ([6f484be](https://github.com/stefgo/my-banking-manager/commit/6f484bec61e95dcb13ad1487339f06faa0ebbe74))
+* **bankzugänge:** mehrere FinTS-Zugänge bei derselben Bank ([49a0bec](https://github.com/stefgo/my-banking-manager/commit/49a0bec09e28e3323a85286c94461144940645ee))
+* **benutzer:** Rechte im Web-Client vergeben und beachten ([07dc704](https://github.com/stefgo/my-banking-manager/commit/07dc70464950eec9ffaa77eab68cc3e59a9418e4))
+* **benutzer:** Rollen und Rechte je Konto auf dem Server ([ce210bf](https://github.com/stefgo/my-banking-manager/commit/ce210bfa967078cac6fb5e8f5e08c1afdf8d739f))
+* **docker:** Adresse des Ports wählbar, ohne Capabilities ([6266493](https://github.com/stefgo/my-banking-manager/commit/62664934a6ade8dd54d343f54ef990263615f08a))
+* **ios:** App für iPhone und iPad (Vorschau, Stufe 1) ([78f4068](https://github.com/stefgo/my-banking-manager/commit/78f40680ccb6061a0681d8079bcbdfe96a449508))
+* **ios:** App liest Antworten neuerer Server ([8cf24dc](https://github.com/stefgo/my-banking-manager/commit/8cf24dca04b5d80c1367294c4858b866c8d035a8))
+* **ios:** App und Server prüfen, ob sie zusammenpassen ([8aeea9a](https://github.com/stefgo/my-banking-manager/commit/8aeea9a83e4c798dacdbc0de1f831c5a938aa133))
+* **ios:** aufgelöste Konten ausblenden, Schalter im Profil ([24a7a57](https://github.com/stefgo/my-banking-manager/commit/24a7a5732671fda2d6d73e2a0bc51c0bd68584eb))
+* **ios:** Aufträge in der iPhone-App ([7b613ac](https://github.com/stefgo/my-banking-manager/commit/7b613ac5f111d8e138506aeaf4ef637b2e4173fe))
+* **ios:** Darstellung hell, dunkel oder wie System in der App wählen ([172cc33](https://github.com/stefgo/my-banking-manager/commit/172cc338b5fb8851ee990d64e7b1ca64dd57c9bc))
+* **ios:** Farben wie im Web-Client ([3af2111](https://github.com/stefgo/my-banking-manager/commit/3af2111eff3ed0ceb171d00278b551d7d3c58f75))
+* **ios:** Karten der Übersicht führen zu ihren Umsätzen ([6343f37](https://github.com/stefgo/my-banking-manager/commit/6343f3799ba9374c45e1696102f11f3b29730c2c))
+* **ios:** Kontenliste ohne „Alle Konten“, Gruppen als Abschnitte mit Pfad ([2ec3ca2](https://github.com/stefgo/my-banking-manager/commit/2ec3ca2c3543dde426c541e061aa84226053433e))
+* **ios:** Konto in seinen Umsätzen abrufen ([e0970e2](https://github.com/stefgo/my-banking-manager/commit/e0970e205f7be19906460261270e960020c01dc1))
+* **ios:** Passwort optional mit Face ID entsperren ([ade7b54](https://github.com/stefgo/my-banking-manager/commit/ade7b54b5f63ea6a2d9a1952327739a70366a67d))
+* **ios:** Saldobalken folgen dem Zeitraum und scrollen seitlich ([2a8af97](https://github.com/stefgo/my-banking-manager/commit/2a8af97172d3ac70d97bca5acb56ecb27b45b804))
+* **ios:** Saldoverlauf in den Umsätzen als Balken ([3a42ad4](https://github.com/stefgo/my-banking-manager/commit/3a42ad48274def6c1d5c0b238205a83fef693702))
+* **ios:** Tab „Umsätze“ entfernen ([66d877a](https://github.com/stefgo/my-banking-manager/commit/66d877ab6d3e8319a0088dfd13ef93eaef314220))
+* **ios:** Überweisen in der iPhone-App ([bc1c3a0](https://github.com/stefgo/my-banking-manager/commit/bc1c3a09c24811c382d4cd0cb213e94d76d1340d))
+* **kopplung:** QR-Code mit Einmalcode statt Geräte-Token ([25c61de](https://github.com/stefgo/my-banking-manager/commit/25c61de22b8d15b4920e28417a506708917aeb18))
+* Oberfläche von Web-Client und App überarbeiten ([31d0e2c](https://github.com/stefgo/my-banking-manager/commit/31d0e2c3996cf664629052dde91e40c6f1099516))
+* **server:** Sicherung im laufenden Betrieb ([ffb255e](https://github.com/stefgo/my-banking-manager/commit/ffb255e289315e15bc2d7a5e2f3e385d0d08924f))
+* **sicherheit:** Löschen von Konto und Bankzugang bestätigen ([4ec81a6](https://github.com/stefgo/my-banking-manager/commit/4ec81a6a098552b384f99befdb2c6211c111b524))
+* **sicherheit:** Styles nur mit Nonce je Auslieferung ([704f2f3](https://github.com/stefgo/my-banking-manager/commit/704f2f34a1570f166396fcc405c4468a6126ef94))
+* **sicherung:** täglich sichern, wenn nichts anderes eingestellt ist ([68a6ccd](https://github.com/stefgo/my-banking-manager/commit/68a6ccd3b93e86c87b46436b5898220550e262fa))
+* **übersicht:** Karten füllen frühere Lücken ([ed6280a](https://github.com/stefgo/my-banking-manager/commit/ed6280a0937c492158f77759963c7d59d13912cc))
+* **übersicht:** Termine mit Datumskachel, leisere Kartenüberschriften ([f99de79](https://github.com/stefgo/my-banking-manager/commit/f99de7915a76a0a55d1d0a83b5ea3610774980e0))
+* **überweisung:** Konto nach ausgeführter Überweisung abrufen ([6bcf58a](https://github.com/stefgo/my-banking-manager/commit/6bcf58a308de02d038640a6818234b2e66ddcc41))
+* **web:** vor dem Entfernen des letzten Passkeys warnen ([e3ae9e8](https://github.com/stefgo/my-banking-manager/commit/e3ae9e8f651d1070f18d8c4516a75b05daa76344))
+
+### Bug Fixes
+
+* **abruf:** nichts blockiert, fehlt oder zählt falsch ohne Hinweis ([1643964](https://github.com/stefgo/my-banking-manager/commit/1643964f5185387bc41576662a4337939b3c627b))
+* **abruf:** Salden über die Konto-ID zuordnen ([be34251](https://github.com/stefgo/my-banking-manager/commit/be34251e20971f3db7b832d917b2cb63736658d1))
+* **anmeldung:** begonnene TOTP-Einrichtung endet mit neuem Passwort ([2e6cd1f](https://github.com/stefgo/my-banking-manager/commit/2e6cd1ffd6ad8ba4b412b400e8c2adbdc4350004))
+* **anmeldung:** falsche Codes zählen je Konto über alle Adressen ([ef11d00](https://github.com/stefgo/my-banking-manager/commit/ef11d000e741a32792127cd43432b735b25ba6e1))
+* **anmeldung:** Fehlversuche am gesperrten Server hinterlassen eine Spur ([45d8ff9](https://github.com/stefgo/my-banking-manager/commit/45d8ff9bee18adab8ffc2e6c2fe17de31cded18f))
+* **anmeldung:** Grenze der Fehlversuche gilt auch parallel ([b8c9fb9](https://github.com/stefgo/my-banking-manager/commit/b8c9fb926107f16c0dd8e1edcbe75c0854372e10))
+* **anmeldung:** Passkeys gehen mit dem verlorenen Telefon ([661c20e](https://github.com/stefgo/my-banking-manager/commit/661c20eb0862e07556bbf83506c03b1349294906))
+* **anmeldung:** Untätigkeit zählt über Serversperre und Neustart hinweg ([0ecfa9e](https://github.com/stefgo/my-banking-manager/commit/0ecfa9ee37f7c0cfd573d89b2824c94dd66e85ab))
+* **anmeldung:** Versuche je Adresse begrenzen ([eab927a](https://github.com/stefgo/my-banking-manager/commit/eab927a7342a5b57209623fa0eb04771b7d7e58d))
+* **apple:** Bankdaten bei jeder Sperre aus dem Speicher nehmen ([8b21adf](https://github.com/stefgo/my-banking-manager/commit/8b21adfc9cfa7ede168eb0f4bc8912113d07c450))
+* **aufträge:** Beginn in der Ferne, dazu Herkunft, Beträge und CSV-Spalten ([e7ed776](https://github.com/stefgo/my-banking-manager/commit/e7ed776dcbf8f8ad7b86cf78590e0c203bacbb01))
+* **bankzugang:** abgelehnte gespeicherte PIN nicht erneut an die Bank senden ([de530cf](https://github.com/stefgo/my-banking-manager/commit/de530cfeb92d61320fbe5fd0e222334255d16653))
+* **bankzugänge:** Frist bei mehreren Freigaben nur noch beim Konto ([c5fad85](https://github.com/stefgo/my-banking-manager/commit/c5fad85fcc47b0387299fb2c76371c6970e8f2c4))
+* **benutzer:** Gegenbuchung in fremdem Konto nicht mitändern ([9ce0246](https://github.com/stefgo/my-banking-manager/commit/9ce024637467c976f8b3c7d9da5cef6b0181a3e9))
+* **datenbank:** Updates und Schlüsseldatei überstehen Abbruch und Stromausfall ([c39fed0](https://github.com/stefgo/my-banking-manager/commit/c39fed07c3fa65060db6c9d07923800d3ae2c327))
+* **deps:** semver über umzug auf 7.8.6 heben (GHSA-rfgr-cjwv-66j6) ([bf7122f](https://github.com/stefgo/my-banking-manager/commit/bf7122faba4f2e974fd3c241e363c51fa0251f6f))
+* **docker:** Images rechnen „heute“ in deutscher Zeit ([543479e](https://github.com/stefgo/my-banking-manager/commit/543479eca39b653ae09ba291e866f717688421a8))
+* **ios:** Absturz des Swift-Compilers 6.3 beim Bau umgangen ([511b9f1](https://github.com/stefgo/my-banking-manager/commit/511b9f1d495436f9aa8855a01013951a4c591db5))
+* **ios:** Achsen mit Datum und Beträgen im Saldodiagramm zeigen ([14c07b9](https://github.com/stefgo/my-banking-manager/commit/14c07b903fc18e489141b7627d78ee36a75461f3))
+* **ios:** Achsenbeschriftung im Saldodiagramm in den Farben des Web-Clients ([60d8862](https://github.com/stefgo/my-banking-manager/commit/60d8862fa472bd01da772b40ec969c8975ef43b7))
+* **ios:** Betrag in Umsatz- und Kontoliste in eigener Zeile ([67f5998](https://github.com/stefgo/my-banking-manager/commit/67f5998050b6fba0c05a81177bad910f4f3e4317))
+* **ios:** Datumskachel fester und dezenter ([a0e33b9](https://github.com/stefgo/my-banking-manager/commit/a0e33b98a44304cbda06c7d1dec64043642da277))
+* **ios:** Einstellungen der Übersichtskarten wie im Web-Client berücksichtigen ([2220aaa](https://github.com/stefgo/my-banking-manager/commit/2220aaa617118a381395e121038485fe64d271b9))
+* **ios:** Gruppenpfad in der Kontenliste nicht mehr abschneiden ([afb0394](https://github.com/stefgo/my-banking-manager/commit/afb0394fe0dd2f747d5bb54561b2f2e411750c67))
+* **ios:** IBAN als Untertitel unter dem Kontonamen ([4276109](https://github.com/stefgo/my-banking-manager/commit/427610908060af6e87d2b1cee11f79c9527a248b))
+* **ios:** IBAN unter dem Kontonamen statt unter dem Saldo ([c0da2e1](https://github.com/stefgo/my-banking-manager/commit/c0da2e12e8eed9186c9afdedce187d3b2db6c1d5))
+* **ios:** Karten „Demnächst“ und „Termine“ nicht mehr abschneiden ([49cd120](https://github.com/stefgo/my-banking-manager/commit/49cd120885dc3bf00f832dd7e48bf12df7ad5786))
+* **ios:** Konten in Untergruppen im Kontenbaum zeigen ([32254d0](https://github.com/stefgo/my-banking-manager/commit/32254d0ba0b20be692a8df72d48c38caab2391e7))
+* **ios:** Kontogruppen in der Übersicht zweizeilig zeigen ([2b4580b](https://github.com/stefgo/my-banking-manager/commit/2b4580bc55d677c092ee6e6414d4ac2df6555521))
+* **ios:** Kontogruppen so groß wie die Kontonamen ([8983551](https://github.com/stefgo/my-banking-manager/commit/89835513b3ea16a0343976d9e4e1874785207564))
+* **ios:** Name und Kategorie in der Umsatzliste nicht mehr abschneiden ([573cac1](https://github.com/stefgo/my-banking-manager/commit/573cac16bd17defd11b84ac310fe35e57b9a6071))
+* **ios:** Server-Adresse nach dem QR-Scan bestätigen ([47bada0](https://github.com/stefgo/my-banking-manager/commit/47bada03edec88414784ba6c26c9f76a10287c44))
+* **ios:** tiefsten Stand der Prognose nicht mehr auf der Saldokarte zeigen ([d188401](https://github.com/stefgo/my-banking-manager/commit/d18840114b30bc8342ee4581b3f43a53520e5de2))
+* **ios:** weniger Abstand über der Betragskarte in den Umsatzdetails ([416f3e4](https://github.com/stefgo/my-banking-manager/commit/416f3e49737fe9797faec73cb611b4547be6a0e5))
+* **ios:** Zeile „Kategorie“ in den Umsatzdetails nicht mehr übergroß ([299be14](https://github.com/stefgo/my-banking-manager/commit/299be145f95e119a494d5f341cbefb4ad82fcf94))
+* **ios:** Zeile „Verbindung“ in der Geräte-Ansicht so hoch wie die anderen ([37f84dd](https://github.com/stefgo/my-banking-manager/commit/37f84dde74f1a2e87e6334c7f03fd16b19074ed0))
+* **konfiguration:** falsche Einstellungen beim Start melden ([56bff46](https://github.com/stefgo/my-banking-manager/commit/56bff46118b5b477f5a057ab72107d2d81e78adc))
+* **konnektoren:** Bankantworten begrenzen, Adressen im eigenen Netz ablehnen ([8ae784a](https://github.com/stefgo/my-banking-manager/commit/8ae784abcacd1616f804549eb11df3767a6ac5e3))
+* **kopplung:** Warnung vor unverschlüsselter Verbindung ([504b46f](https://github.com/stefgo/my-banking-manager/commit/504b46f7c6a87057ef4b14266528ad11f4b509ba))
+* **log:** geheime Felder auf fünf Ebenen schwärzen ([4ac13d1](https://github.com/stefgo/my-banking-manager/commit/4ac13d10b8907a6d0c41644cb5f89cd23415911c))
+* **passkeys:** Anmeldung lässt sich nicht mehr für alle blockieren ([1f7bd9a](https://github.com/stefgo/my-banking-manager/commit/1f7bd9a40bbeee591ec4ce68bfde37163df8e6fa))
+* **server:** kleinere Anfragegrenze außer beim Import ([fbfb154](https://github.com/stefgo/my-banking-manager/commit/fbfb1548beb0c2ff48198122c9e4235a5052f26f))
+* **sicherheit:** Prüfung fremder Seiten gilt für jede Schreibweise der Adresse ([9391740](https://github.com/stefgo/my-banking-manager/commit/9391740b00ecd28cafef6758511061bcdeb07e24))
+* **sicherheit:** Schlüssel nach Gebrauch im Speicher überschreiben ([4a72562](https://github.com/stefgo/my-banking-manager/commit/4a7256275208618a835924f1cac6d40f84f16374))
+* **überweisen:** Befunde aus dem Review vor dem Release behoben ([09f80b9](https://github.com/stefgo/my-banking-manager/commit/09f80b97f0221ead50a50b31aeb93390c86a5dfc))
+* **überweisungen:** Ausgang nie zu früh als abgebrochen, abgelehnt oder gelöscht melden ([5880e0d](https://github.com/stefgo/my-banking-manager/commit/5880e0df10e6c135675f5cbc04b05dc61e3307b4))
+* **überweisung:** Schritte im Dialog bleiben beim Scrollen sichtbar ([ed27035](https://github.com/stefgo/my-banking-manager/commit/ed2703519ef9d5a334c604a6a819d52513770f04))
+* **web:** Ankreuzfeld in „Was MBM gelernt hat“ steht wieder neben dem Text ([3b87eed](https://github.com/stefgo/my-banking-manager/commit/3b87eedba7eb5f8ebe45dc3fb7ef320efc79ecc7))
+* **web:** App bleibt stehen, wenn der Server nicht erreichbar ist ([b3a4860](https://github.com/stefgo/my-banking-manager/commit/b3a48602c1ddaa1905715d8995cbab252ca4482e))
+* **web:** Symbole und Pfeile der Seitenleiste für Vorleseprogramme ([7154acf](https://github.com/stefgo/my-banking-manager/commit/7154acff0423453267ea9754b74f13ab4914d897))
+
+### Performance
+
+* **server:** Konten, Verlauf und Umsatzliste auch mit 100.000 Umsätzen schnell ([e2d574b](https://github.com/stefgo/my-banking-manager/commit/e2d574ba5f744be4ff2c40b1b13a93c6b3897b3b))
+
 ## [0.13.0](https://github.com/stefgo/my-banking-manager/compare/v0.12.1...v0.13.0) (2026-12-20)
 
 ### Neu
