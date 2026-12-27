@@ -730,6 +730,8 @@ export function fetchableLogins(db: Db, userId: number, web: boolean): LoginRow[
 
 /** What a fetch needs of an account of the login; undefined when the login does not have it. */
 export interface FetchTarget {
+    /** How the connector names the account in its answers. */
+    externalId: string | null;
     kind: string;
     currency: string;
     ref: ConnectorAccountRef;
@@ -741,11 +743,11 @@ export interface FetchTarget {
 export function fetchTarget(db: Db, loginId: number, accountId: number): FetchTarget | undefined {
     const row = db
         .prepare(
-            "SELECT a.kind, a.currency, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
+            "SELECT a.external_id, a.kind, a.currency, bla.account_ref, bla.allowed_operations, bc.valid_until AS consent_until FROM accounts a JOIN bank_login_accounts bla ON bla.account_id = a.id LEFT JOIN bank_consents bc ON bc.id = bla.consent_id WHERE a.id = ? AND bla.login_id = ?",
         )
-        .get(accountId, loginId) as { kind: string; currency: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
+        .get(accountId, loginId) as { external_id: string | null; kind: string; currency: string; account_ref: string; allowed_operations: string; consent_until: string | null } | undefined;
     if (!row) return undefined;
-    return { kind: row.kind, currency: row.currency, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
+    return { externalId: row.external_id, kind: row.kind, currency: row.currency, ref: JSON.parse(row.account_ref) as ConnectorAccountRef, caps: JSON.parse(row.allowed_operations) as ConnectorAccount["capabilities"], consentUntil: row.consent_until };
 }
 
 /** The bank no longer lists the account: since when, kept from the first time. */
