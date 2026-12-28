@@ -136,11 +136,12 @@ export function requireJob(bpd: BankParameters | null, id: string, versions: num
     return job;
 }
 
-export async function fetchBalance(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef): Promise<ConnectorBalance> {
+/** The balance of an account; null if the bank answers without one. */
+export async function fetchBalance(send: Send, state: FintsState, blz: string, account: ConnectorAccountRef): Promise<ConnectorBalance | null> {
     const job = requireJob(state.bpd, "HKSAL", SAL_VERSIONS);
     const m = await send([hksal(job.version, jobAccount(account, blz))]);
     const hisal = m.findAll("HISAL").map(parseHisal).find((b) => b !== null);
-    if (!hisal) throw new FintsNotSupportedError("Die Bank hat keinen Saldo geliefert.");
+    if (!hisal) return null;
     return { externalId: externalIdOf({ ...account, subAccount: account.subAccount ?? "" }), ...hisal };
 }
 

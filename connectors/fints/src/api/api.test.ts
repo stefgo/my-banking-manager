@@ -153,6 +153,13 @@ describe("connector API", () => {
         expect(bank!.received.at(-1)?.find("HKEND")).toBeDefined();
     });
 
+    it("leaves out an account the bank sends no balance for, and answers with the others", async () => {
+        await start({ sca: "none", noGiroBalance: true });
+        const l = login({ state: await setupLogin(), tanMethod: "946", tanMedium: "Mein Telefon" });
+        const balances = await callRoute("balances", { bank: bankRef, login: l, accounts: [{ accountNumber: "1234567", iban: SIM_GIRO_IBAN }, { accountNumber: SIM_CARD }] });
+        expect(balances.json.data.balances).toEqual([expect.objectContaining({ externalId: SIM_CARD, booked: -31250 })]);
+    });
+
     it("fetches balances, camt transactions over two pages and card transactions", async () => {
         await start({ sca: "none" });
         const state = await setupLogin();

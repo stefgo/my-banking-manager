@@ -267,6 +267,41 @@ describe("several approvals at one bank", () => {
         expect((await call("psd2Transactions", { bank, login: { ...credentials, state: both }, account: second })).status).toBe(200);
     });
 
+    it.each(["ASPSP_ERROR", "ASPSP_ACCOUNT_NOT_ACCESSIBLE"])("leaves out an account the bank refuses the balance of (%s)", async (code) => {
+        const both = await approve([1], await approve([0]));
+        eb.accounts[0]!.balanceError = code;
+        const balances = await call("psd2Balances", { bank, login: { ...credentials, state: both }, accounts: [first, second] });
+        expect(balances.json).toMatchObject({ status: "done", data: { balances: [{ externalId: second.accountNumber, booked: 5000 }] } });
+    });
+
+    it.each(["ASPSP_RATE_LIMIT_EXCEEDED", "EXPIRED_SESSION", "UNAUTHORIZED_ACCESS", "ASPSP_TIMEOUT"])("ends the fetch on an error of the whole login (%s)", async (code) => {
+        const both = await approve([1], await approve([0]));
+        eb.accounts[0]!.balanceError = code;
+        expect((await call("psd2Balances", { bank, login: { ...credentials, state: both }, accounts: [first, second] })).status).not.toBe(200);
+    });
+
+    it.each([["in one approval", false], ["in two approvals", true]])("tells accounts in several currencies under one IBAN apart, %s", async (_, apart) => {
+        const iban = "DE02120300000000202051";
+        // The one in dollars comes first
+        [["USD", "7.00"], ["EUR", "123.45"]].forEach(([currency, amount], i) => {
+            const a = eb.accounts[i]!;
+            a.account = { ...a.account, account_id: { iban }, all_account_ids: [], currency: currency! };
+            a.balances = [{ balance_amount: { currency: currency!, amount: amount! }, balance_type: "CLBD", reference_date: null }];
+        });
+        const login = { ...credentials, state: apart ? await approve([1], await approve([0])) : await approve() };
+        const accounts = await call("psd2Accounts", { bank, login });
+        expect((accounts.json.data as { accounts: { externalId: string; iban: string; currency: string }[] }).accounts.map((a) => [a.externalId, a.iban, a.currency])).toEqual([
+            [`${iban}-USD`, iban, "USD"],
+            [iban, iban, "EUR"],
+        ]);
+        const balances = await call("psd2Balances", { bank, login, accounts: [{ accountNumber: iban }] });
+        expect(balances.json).toMatchObject({ data: { balances: [{ externalId: iban, booked: 12345, currency: "EUR" }] } });
+        eb.calls.length = 0;
+        const txs = await call("psd2Transactions", { bank, login, account: { accountNumber: iban } });
+        // The bookings of the euro account: only the second one has a single booking
+        expect((txs.json.data as { transactions: unknown[] }).transactions).toHaveLength(1);
+    });
+
     it("answers with the accounts of the new approval only", async () => {
         const one = await approve([0]);
         await call("psd2Consent", { bank, login: credentials, redirectUrl: "https://localhost/bank-callback", state: "s".repeat(32) });

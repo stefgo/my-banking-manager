@@ -3,6 +3,7 @@ import {
     accountCurrency,
     bookingText,
     connectorAccount,
+    distinctIds,
     connectorBalance,
     connectorTransaction,
     connectorTransactions,
@@ -41,6 +42,16 @@ describe("distinctNames", () => {
     it("tells equal names apart by holder, or by the end of the account number for the same holder", () => {
         expect(distinctNames([one, two]).map((a) => a.name)).toEqual(["PayPal · Alex Beispiel", "PayPal · Kim Beispiel"]);
         expect(distinctNames([one, { ...two, owner: one.owner }]).map((a) => a.name)).toEqual(["PayPal ••0001", "PayPal ••0002"]);
+    });
+});
+
+describe("distinctIds", () => {
+    const of = (currency: string, externalId = "DE02120300000000202051") => ({ ...storedAccount(paypalAccount().account, "Testbank", true), currency, externalId });
+
+    it("adds the currency only where an account in euro has the same id", () => {
+        expect(distinctIds([of("USD"), of("EUR"), of("CHF")]).map((a) => a.externalId)).toEqual(["DE02120300000000202051-USD", "DE02120300000000202051", "DE02120300000000202051-CHF"]);
+        // An account in another currency taken over by an earlier version keeps its id
+        expect(distinctIds([of("USD"), of("EUR", "DE02500105170137075030")]).map((a) => a.externalId)).toEqual(["DE02120300000000202051", "DE02500105170137075030"]);
     });
 });
 

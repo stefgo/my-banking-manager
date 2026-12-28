@@ -14,3 +14,12 @@ Nothing inside an HTML comment is published.
 
 - **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
   Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
+
+### Behoben
+
+- **Ein fehlender Saldo hält die anderen Konten nicht mehr auf:** Liefert die Bank über FinTS oder Enable
+  Banking für ein Konto keinen Saldo, bekam bisher kein Konto dieser Anmeldung etwas Neues. Jetzt bleibt
+  nur bei diesem Konto der alte Saldo stehen, und das Ergebnis des Abrufs nennt es.
+- **Konten in mehreren Währungen unter einer IBAN (Enable Banking):** MBM hielt sie für ein Konto. Das
+  Eurokonto ließ sich dann nicht übernehmen oder blieb ohne Saldo. Jetzt werden sie unterschieden.
+  Schon übernommene Konten behalten ihre Kennung.

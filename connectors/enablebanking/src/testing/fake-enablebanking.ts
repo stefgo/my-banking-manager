@@ -17,6 +17,8 @@ export interface FakeAspsp {
 export interface FakeAccount {
     account: EbAccount;
     balances: EbBalance[];
+    /** The error code sent instead of the balances. */
+    balanceError?: string;
     transactions: EbTransaction[];
 }
 
@@ -226,6 +228,7 @@ export function fakeEnableBanking(o: FakeOptions) {
         if (accountPath && method === "GET") {
             const account = accountOf(decodeURIComponent(accountPath[1]!));
             if (account instanceof Response) return account;
+            if (accountPath[2] === "balances" && account.balanceError) return error(400, account.balanceError, "Balance refused");
             if (accountPath[2] === "balances") return json(200, { balances: account.balances });
             const from = url.searchParams.get("date_from");
             const all = account.transactions.filter((t) => !from || (t.booking_date ?? t.transaction_date ?? "") >= from);
