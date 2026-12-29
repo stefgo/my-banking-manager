@@ -572,10 +572,11 @@ aller Konten. Der erste Abruf eines Kontos reicht dort 365 Tage zurück.
 
 ### Freigabe beim Abruf
 
-Verlangt die Bank eine **Freigabe in ihrer App**, öffnet sich kein Dialog. Ein Hinweis bittet um die
-Freigabe, und der Knopf **Alle abrufen** unten links trägt einen Punkt, bis sie da ist. Gib den Abruf
-in der Banking-App frei, MBM macht dann von selbst weiter. Ein Klick auf den Knopf zeigt den Abruf
-mit dem Text der Bank; dort kannst du ihn auch abbrechen. Läuft die Freigabe ab oder lehnst du sie in
+Verlangt die Bank eine **Freigabe in ihrer App**, öffnet sich kein Dialog. Oben erscheint eine
+Meldung mit dem Text der Bank und bleibt über jeder Seite stehen, bis du freigibst oder die Zeit
+abläuft. Gib den Abruf in der Banking-App frei, MBM macht dann von selbst weiter. Mit **Abbrechen**
+beendest du den Abruf direkt in der Meldung. Solange er wartet, trägt der Knopf **Alle abrufen** unten
+links einen Punkt; ein Klick darauf zeigt den Abruf. Läuft die Freigabe ab oder lehnst du sie in
 der App ab, meldet das ein Hinweis, der stehen bleibt, bis du ihn schließt.
 
 Braucht die Bank eine **TAN zum Eintippen**, etwa aus einem TAN-Generator, öffnet sich der

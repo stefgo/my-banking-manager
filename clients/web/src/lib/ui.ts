@@ -358,4 +358,10 @@ export const ui = {
     },
 };
 
+/** For `onInteractOutside` of a dialog: a click on a message above it (e.g. its button) leaves the dialog open. */
+export function keepOpenForMessages(e: CustomEvent<{ originalEvent: Event }>): void {
+    const target = e.detail.originalEvent.target;
+    if (target instanceof Element && target.closest(".toasts")) e.preventDefault();
+}
+
 export type ConfirmSecretOptions = DistributiveOmit<Extract<Dialog, { kind: "confirmSecret" }>, "kind">;

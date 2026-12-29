@@ -14,7 +14,7 @@ import { openRuleForm, openRunRules } from "../lib/rules";
 import { copyText } from "../lib/clipboard";
 import { markTxs } from "../lib/unread";
 import { canPurge, confirmPurge, restoreTx } from "../lib/purge";
-import { getUi, ui, useUi } from "../lib/ui";
+import { keepOpenForMessages, getUi, ui, useUi } from "../lib/ui";
 import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { useShowTx } from "../lib/useShowTx";
 import { useConnections } from "../lib/bank";
@@ -168,7 +168,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     aria-describedby={undefined}
                     // As a panel: the focus stays in the list, and clicks beside it do not close it
                     onOpenAutoFocus={panel ? (e) => e.preventDefault() : undefined}
-                    onInteractOutside={panel ? (e) => e.preventDefault() : undefined}
+                    onInteractOutside={panel ? (e) => e.preventDefault() : keepOpenForMessages}
                 >
                     <div className="d-card">
                         <div className="d-top">

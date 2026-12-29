@@ -12,6 +12,9 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Freigabe in der App beim Abruf:** Wartet ein Abruf auf die Freigabe in der App deiner Bank, bleibt oben eine große
+  Meldung stehen, bis du freigibst oder die Zeit abläuft. Mit „Abbrechen“ beendest du den Abruf direkt dort. Bisher
+  verschwand der Hinweis nach wenigen Sekunden.
 - **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
   gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
   Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.
@@ -35,3 +38,5 @@ Nothing inside an HTML comment is published.
   ihrem Tag ein, überfällige am nächsten. „So entsteht die Prognose“ nennt sie einzeln als „vorgemerkt“.
 - **Tag vorgemerkter Umsätze:** Vorgemerkte Umsätze der Bank stehen jetzt unter dem Tag ihrer Wertstellung, wenn die
   Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
+- **Umsatzliste beim Scrollen:** Im hellen Design lief der Schatten der Karte als feine Linie links und rechts neben
+  Suche und Filtern vorbei. Jetzt verschwindet er mit der Karte dahinter.

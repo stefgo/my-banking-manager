@@ -4,7 +4,7 @@ import { Lock, LogOut, Settings, Wand2, X, type LucideIcon } from "lucide-react"
 import { Theme } from "@mbm/shared";
 import { saveSetting, useMe, useSettings } from "../lib/queries";
 import { THEME_LABELS } from "../lib/theme";
-import { ui } from "../lib/ui";
+import { keepOpenForMessages, ui } from "../lib/ui";
 import { Ic } from "../components/icons";
 import { lockServer, signOut } from "./session";
 
@@ -29,7 +29,7 @@ export function SettingsSheet() {
         <RDialog.Root open onOpenChange={(o) => !o && ui.close()}>
             <RDialog.Portal>
                 <RDialog.Overlay className="scrim" />
-                <RDialog.Content className="drawer sheet" aria-describedby={undefined}>
+                <RDialog.Content className="drawer sheet" aria-describedby={undefined} onInteractOutside={keepOpenForMessages}>
                     <div className="d-top">
                         <RDialog.Title className="label">Einstellungen</RDialog.Title>
                         <RDialog.Close className="icon-btn" aria-label="Schließen">

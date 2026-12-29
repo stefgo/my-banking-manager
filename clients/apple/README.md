@@ -60,8 +60,11 @@ mit:
 
 ```bash
 xcodebuild -project MBM.xcodeproj -scheme MBM -destination 'platform=iOS Simulator,name=iPhone 17' \
-    -skipPackagePluginValidation build
+    -derivedDataPath DerivedData -skipPackagePluginValidation build
 ```
+
+Immer in denselben Ordner bauen (`clients/apple/DerivedData`, von Git ignoriert): Ein leerer Ordner baut jedes Mal
+alles neu, auch die Pakete.
 
 Auf dem iPhone: Beim ersten Start fragt iOS nach dem Entwicklermodus (Einstellungen → Datenschutz &
 Sicherheit → Entwicklermodus). Danach unter Einstellungen → Allgemein → VPN & Geräteverwaltung deinem
@@ -108,7 +111,7 @@ Code dafür):
 - `MBM_EXECUTION` wählt zu `review` die Ausführung (`now`, `instant`, `date`, `standing`).
 
 ```bash
-xcrun simctl install booted <DerivedData>/Build/Products/Debug-iphonesimulator/MBM.app
+xcrun simctl install booted DerivedData/Build/Products/Debug-iphonesimulator/MBM.app
 SIMCTL_CHILD_MBM_PAIR='mbm://pair?…' SIMCTL_CHILD_MBM_TAB=accounts xcrun simctl launch booted local.mbm.ios
 ```
 

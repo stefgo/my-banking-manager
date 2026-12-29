@@ -7,7 +7,7 @@ import { useLocalSetting } from "../lib/localSettings";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { orderKey, orderRhythm, orderWrites, snapshotOfOrder } from "../lib/orders";
 import { useAccounts, useOrders } from "../lib/queries";
-import { getUi, ui, useUi } from "../lib/ui";
+import { keepOpenForMessages, getUi, ui, useUi } from "../lib/ui";
 import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { BigAmount, Button, DateChip } from "../components/common";
 import { Ic } from "../components/icons";
@@ -62,7 +62,7 @@ function Drawer({ orderKeyOpen, panel }: { orderKeyOpen: string; panel: boolean 
                     className={`drawer details ${panel ? "panel" : ""}`}
                     aria-describedby={undefined}
                     onOpenAutoFocus={panel ? (e) => e.preventDefault() : undefined}
-                    onInteractOutside={panel ? (e) => e.preventDefault() : undefined}
+                    onInteractOutside={panel ? (e) => e.preventDefault() : keepOpenForMessages}
                 >
                     <div className="d-card">
                         <div className="d-top">

@@ -112,6 +112,7 @@ npm run dev:server     # Server auf Port 3040
 npm run dev:web        # Web-Client auf Port 5173
 npm test               # Vitest: shared, server, web
 npm run typecheck && npm run lint
+npm run check          # Tests, Typprüfung und Lint gleichzeitig
 npm run screenshots    # Bilder der Dokumentation neu aufnehmen
 ```
 

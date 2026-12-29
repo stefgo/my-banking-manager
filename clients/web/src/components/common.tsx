@@ -5,7 +5,7 @@ import type { Account } from "@mbm/shared";
 import { fmt, fmtSigned, splitAmount } from "../lib/format";
 import { chipDate } from "../lib/orders";
 import { hasBalance, sumBooked } from "../lib/tree";
-import { ui, useUi } from "../lib/ui";
+import { keepOpenForMessages, ui, useUi } from "../lib/ui";
 import { badgeText, unreadLabel } from "../lib/unread";
 import { Ic } from "./icons";
 
@@ -110,7 +110,7 @@ export function Modal({
             <RDialog.Portal>
                 <div className="modal-wrap">
                     <RDialog.Overlay className="scrim" />
-                    <RDialog.Content className={`modal ${narrow ? "narrow" : wide ? "wide" : ""}`} aria-describedby={undefined}>
+                    <RDialog.Content className={`modal ${narrow ? "narrow" : wide ? "wide" : ""}`} aria-describedby={undefined} onInteractOutside={keepOpenForMessages}>
                         {labelOnly ? (
                             <>
                                 <RDialog.Title className="sr-only">{title}</RDialog.Title>
@@ -138,9 +138,10 @@ export function Modal({
 
 /**
  * Messages: they pause while pointer or focus is on them; errors stay until closed. `update`: the
- * server delivers a new web client; a notice above the messages offers to reload.
+ * server delivers a new web client; a notice above the messages offers to reload. `children`:
+ * further notices that stay, above the messages.
  */
-export function Toasts({ update, lost }: { update?: { onClose: () => void }; lost?: { onRetry: () => void } }) {
+export function Toasts({ update, lost, children }: { update?: { onClose: () => void }; lost?: { onRetry: () => void }; children?: ReactNode }) {
     const toasts = useUi((s) => s.toasts);
     return (
         <div className="toasts" aria-live="polite">
@@ -163,6 +164,7 @@ export function Toasts({ update, lost }: { update?: { onClose: () => void }; los
                     </button>
                 </div>
             )}
+            {children}
             {toasts.map((t) => (
                 <div
                     key={t.id}

@@ -8,14 +8,14 @@ import { FAST_KDF } from "../crypto/keystore.js";
 import { totpCode, totpStep } from "../crypto/secrets.js";
 import { checkFunding } from "./fundingCheck.js";
 import { recordTopics } from "./topicRecorder.js";
-import { Vault } from "../vault.js";
+import { TestVault } from "./testVault.js";
 
 /** A server on a fresh temporary data directory, never the files of a running installation. */
 export async function createTestApp(overrides: Partial<Config> = {}, appOptions: AppOptions = {}) {
     const dataDir = mkdtempSync(path.join(tmpdir(), "mbm-test-"));
     const config = testConfig({ dataDir, ...overrides });
     const logger = pino({ level: "silent" });
-    const vault = new Vault(config, logger, FAST_KDF);
+    const vault = new TestVault(config, logger, FAST_KDF);
     const { app, ctx } = await buildApp(config, vault, logger, appOptions);
     const writeTopics = recordTopics(app, ctx.events);
     const fundingFindings = checkFunding(app, vault);

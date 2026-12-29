@@ -6,6 +6,7 @@
 //   Passt nicht   the bank knows another name: tick the box, then approve
 //   TAN           a TAN to type (123456) instead of the approval in the app
 //   Wartet        the approval never comes: cancel it
+//   Dauert        the approval takes SLOW_APPROVAL_POLLS queries, so that a test surely sees it waiting
 //   Abgelehnt     the bank refuses after the approval
 //   Unbekannt     the answer of the bank gets lost
 //
@@ -17,6 +18,9 @@ import { startFakeConnector, type FakeConnector } from "../server/src/testing/fa
 /** Invented accounts of a bank code that does not exist. */
 export const GIRO_IBAN = "DE09123456780001234567";
 export const SAVINGS_IBAN = "DE25123456780007654321";
+
+/** At 50 ms a query (npm run test:apple) two seconds: a slow CI runner misses a shorter wait. */
+const SLOW_APPROVAL_POLLS = 40;
 
 const MONTH_DAYS = [...Array.from({ length: 30 }, (_, i) => i + 1), 99];
 const RHYTHM = { minDays: 1, maxDays: 9999, months: [1, 2, 3, 6, 12], monthDays: MONTH_DAYS, weeks: [], weekDays: [] };
@@ -153,7 +157,9 @@ export async function startFakeBank({ approvalPolls, orders: withOrders }: { app
     fc.on("operation", (_, id) => {
         const op = operations.get(id!);
         if (!op) return lost;
-        const waits = op.payment.payeeName === "Wartet" || op.payment.payeeName === "TAN" || ++op.polls < approvalPolls;
+        const { payeeName } = op.payment;
+        const needed = payeeName === "Dauert" ? SLOW_APPROVAL_POLLS : approvalPolls;
+        const waits = payeeName === "Wartet" || payeeName === "TAN" || ++op.polls < needed;
         return waits ? approval(id!, op) : finish(id!, op);
     });
     fc.on("confirmOperation", (_, id) => {
