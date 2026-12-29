@@ -24,6 +24,7 @@ import { TxDrawer } from "../pages/TxDrawer";
 import { OrderDrawer } from "../pages/OrderDrawer";
 import { TransferDrawer } from "../pages/TransferDrawer";
 import { Tip } from "../components/Tip";
+import { PageScrollbar } from "./PageScrollbar";
 
 export function Shell({ me }: { me: Me }) {
     useServerEvents(true);
@@ -99,6 +100,7 @@ export function Shell({ me }: { me: Me }) {
                 <main id="main" tabIndex={-1}>
                     <Outlet />
                 </main>
+                {panelOpen && wide && <PageScrollbar />}
             </div>
             <KeepRowInPlace inspector={panelOpen && wide} />
             <Tabbar path={path} />

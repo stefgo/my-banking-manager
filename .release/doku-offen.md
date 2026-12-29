@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Umsätze: Der Kopf zeigt den gebuchten Saldo, darunter „vorgemerkt“ statt „davon vorgemerkt“ (guide/umsaetze.md: Absatz zum Tagessaldo, „Betrag im Kopf“, „Am Handy“; guide/konten.md: Kontostand eines Bankkontos; Bilder der Umsatzliste; Konto hat neu `bookedBalance`, fixtures.ts ist ergänzt)
+- Details von Umsatz, Auftrag und Überweisung: Karte mit Abstand zum Rand, mindestens fensterhoch, Knöpfe an ihrem Ende, Scrollbalken der Liste daneben (Bild umsatz-details und alle weiteren Bilder mit offenen Details)

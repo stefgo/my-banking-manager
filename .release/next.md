@@ -12,6 +12,9 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
+  gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
+  Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.
 - **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
   Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
 
