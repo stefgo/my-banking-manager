@@ -43,3 +43,7 @@ Nothing inside an HTML comment is published.
   Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
 - **Umsatzliste beim Scrollen:** Im hellen Design lief der Schatten der Karte als feine Linie links und rechts neben
   Suche und Filtern vorbei. Jetzt verschwindet er mit der Karte dahinter.
+
+### Dependency updates
+
+- `fast-xml-parser` 5.12.1 → 5.12.2
