@@ -37,8 +37,7 @@ Am ersten Umsatz eines Tages steht der **Saldo** am Ende dieses Tages, solange d
 nur einen Zeitraum gewählt hast. Mit einer Suche, einer Kategorie, einer Richtung oder einer Auswertung ergeben die
 gefundenen Umsätze den Saldo nicht, deshalb entfällt er. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten. An Tagen mit
 mehreren Umsätzen steht am letzten die **Tagessumme**, etwa „Tag −82,40 €“. Tagessaldo und Tagessumme zählen nur
-gebuchte Umsätze, wie der Saldo im [Kopf](#betrag-im-kopf). Der Verlauf enthält auch die vorgemerkten und kann
-deshalb davon abweichen.
+gebuchte Umsätze, wie der Saldo im [Kopf](#betrag-im-kopf) und der [Verlauf](#verlauf).
 
 Bei einer Gruppe, bei „Alle Konten“ oder einer Kategorie nennt jeder Umsatz sein Konto mit Symbol. Zeigt die
 Liste nur ein einzelnes Konto, entfällt es.
@@ -79,9 +78,8 @@ Der Betrag im Kopf folgt der Suche und den Filtern:
 | Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Kontostand** bzw. **Saldo zum …** |
 
 Kontostand und Saldo im Kopf zählen nur gebuchte Umsätze. Gibt es vorgemerkte, stehen sie getrennt darunter, etwa
-„vorgemerkt −37,45 € · 1 Buchung“. Auch die Seitenleiste und die Karte „Kontogruppen“ der [Übersicht](uebersicht.md)
-zählen nur gebuchte. In der Karte „Saldo mit Verlauf“ und im [Verlauf](#verlauf) sind die vorgemerkten schon
-eingerechnet; dort kann der Betrag deshalb ein anderer sein.
+„vorgemerkt −37,45 € · 1 Buchung“. Auch die Seitenleiste, der [Verlauf](#verlauf) und die Salden der
+[Übersicht](uebersicht.md) zählen nur gebuchte. Die vorgemerkten rechnet die [Prognose](uebersicht.md#prognose) ein.
 
 Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. „Letzter
 Monat“ zeigt den Saldo zum Monatsletzten, „Vorjahr“ den zum 31. Dezember. Ein Zeitraum bis heute, etwa
@@ -254,9 +252,9 @@ einem Import kannst du dort auch [endgültig löschen](einstellungen.md#endgült
 !!! note "Der Kontostand bleibt der der Bank"
 
     Bei einem Bankkonto ändern Erfassen, Ändern und Löschen den Kontostand nicht, denn den meldet die
-    Bank. Es verschiebt nur den Saldoverlauf vor dem Umsatz. Ausgenommen sind vorgemerkte Umsätze der
-    Bank: Sie zählen in Seitenleiste, Übersicht und Verlauf zum Kontostand, bis die Bank sie bucht.
-    Löschst du einen, zählt er sofort nicht mehr. Bei einem Offline-Konto ändert sich der Kontostand wie erwartet.
+    Bank. Es verschiebt nur den Saldoverlauf vor dem Umsatz. Vorgemerkte Umsätze der Bank zählen
+    erst zum Kontostand, wenn die Bank sie bucht; bis dahin stehen sie im Kopf und in der Prognose. Löschst du
+    einen, fehlt er dort sofort. Bei einem Offline-Konto ändert sich der Kontostand wie erwartet.
 
 ## Umsätze verknüpfen
 
@@ -459,7 +457,7 @@ die Darstellung und gruppierst nach **T**ag, **M**onat, **Q**uartal oder **J**ah
 Linie je Tag:
 
 - **Balken** und **Linie** zeigen den Kontostand: je Tag den Stand am Abend, je Monat, Quartal oder
-  Jahr den Durchschnitt (Ø) der Tage. Vorgemerkte Umsätze zählen mit.
+  Jahr den Durchschnitt (Ø) der Tage. Vorgemerkte Umsätze zählen nicht mit.
 - **Eingänge und Ausgaben** zeigt je Zeitraum die Summe der Eingänge als grünen Balken nach oben
   und die Summe der Ausgaben als grauen Balken nach unten. Die Linie ist der Saldo des Zeitraums,
   also Eingänge minus Ausgaben. Gezählt wird wie bei der Karte „Eingänge und Ausgaben“ der

@@ -668,7 +668,7 @@ Kontoinhaber oder Ansprechpartner. Ob der Kopf der Umsätze sie zeigt, wählst d
 Konten und Kontogruppen haben in den Infos außerdem **Termine**: eine Bezeichnung, ein Datum und
 auf Wunsch einen Betrag, etwa „Zinsbindung endet“ oder „Jahresgebühr“. Statt eines festen Betrags
 kann ein Termin den **aktuellen Saldo** zeigen: Schalte dafür im Dialog **Infos** das
-Geldbörsen-Symbol neben dem Betrag ein. Angezeigt wird immer der Saldo von heute, wie ein Betrag; bei
+Geldbörsen-Symbol neben dem Betrag ein. Angezeigt wird immer der Saldo von heute ohne vorgemerkte Umsätze, wie ein Betrag; bei
 einer Gruppe die Summe ihrer offenen Konten samt Untergruppen. Termine stehen immer nach
 Datum sortiert, vergangene blass. Eine Bezeichnung darf mehrmals vorkommen, etwa „Zinszahlung“ zu
 jedem Quartal. Die kommenden Termine zeigt die Karte

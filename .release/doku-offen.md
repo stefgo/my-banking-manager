@@ -9,5 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-
-- Karten „Saldo mit Verlauf“ und „Termine“, Verlauf und Infos zeigen den gebuchten Saldo; die Prognose beginnt dort und zählt vorgemerkte Umsätze an ihrem Tag, im Dialog als „vorgemerkt“; iOS-App ebenso (guide/uebersicht.md Karten und Prognose, guide/umsaetze.md Tagessaldo, „Betrag im Kopf“ und Verlauf, guide/ios-app.md; Bilder uebersicht, umsaetze-verlauf, handy-uebersicht, karte-konten neu, fixtures.ts schon angepasst)
