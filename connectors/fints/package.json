@@ -29,7 +29,7 @@
   },
   "dependencies": {
     "@mbm/shared": "*",
-    "fast-xml-parser": "5.12.1",
+    "fast-xml-parser": "5.12.2",
     "fastify": "^5.12.8",
     "zod": "^4.6.7"
   }
