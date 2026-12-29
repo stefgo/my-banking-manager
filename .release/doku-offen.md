@@ -9,5 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-
-- Umsätze: Der Tagessaldo zählt nur gebuchte Umsätze, Kopf und Verlauf auch vorgemerkte (guide/umsaetze.md, Bild umsaetze; Antwort von /api/stats/series hat neu `booked`, fixtures.ts prüfen)
