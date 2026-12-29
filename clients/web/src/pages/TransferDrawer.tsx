@@ -9,7 +9,7 @@ import { dateText, dateTime, fmt } from "../lib/format";
 import { INSPECTOR_QUERY, useMedia } from "../lib/media";
 import { useAccounts, useAction, useTransfers } from "../lib/queries";
 import { executionText, isRunning, kindLabel, rhythmText, STATUS_LABEL, useStartTransfer, VOP_VIEW } from "../lib/transfer";
-import { getUi, ui, useUi } from "../lib/ui";
+import { keepOpenForMessages, getUi, ui, useUi } from "../lib/ui";
 import { GONE, useCloseWhenGone } from "../lib/useCloseWhenGone";
 import { useShowTx } from "../lib/useShowTx";
 import { BigAmount, Button } from "../components/common";
@@ -69,7 +69,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                     className={`drawer details ${panel ? "panel" : ""}`}
                     aria-describedby={undefined}
                     onOpenAutoFocus={panel ? (e) => e.preventDefault() : undefined}
-                    onInteractOutside={panel ? (e) => e.preventDefault() : undefined}
+                    onInteractOutside={panel ? (e) => e.preventDefault() : keepOpenForMessages}
                 >
                     <div className="d-card">
                         <div className="d-top">

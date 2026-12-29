@@ -58,10 +58,10 @@ describe("receiveSyncRuns", () => {
         queryClient.setQueryData(["sync"], [run({})]);
     });
 
-    it("lets an approval in the app wait in the background, with a toast", () => {
+    it("lets an approval in the app wait in the background, without a message that goes away", () => {
         receiveSyncRuns([run({ status: "approval", challenge: app })]);
         expect(currentDialog()).toBeNull();
-        expect(toasts()).toEqual([["info", "Testbank: Bitte in der App freigeben"]]);
+        expect(toasts()).toEqual([]);
     });
 
     it("opens the fetch panel for a TAN", () => {

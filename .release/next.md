@@ -12,6 +12,9 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Freigabe in der App beim Abruf:** Wartet ein Abruf auf die Freigabe in der App deiner Bank, bleibt oben eine große
+  Meldung stehen, bis du freigibst oder die Zeit abläuft. Mit „Abbrechen“ beendest du den Abruf direkt dort. Bisher
+  verschwand der Hinweis nach wenigen Sekunden.
 - **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
   gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
   Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.

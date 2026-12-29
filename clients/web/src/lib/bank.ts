@@ -49,11 +49,24 @@ export const useIsSyncing = (accountIds: number[]): boolean =>
 /** The run waits for an approval in the bank's app: nothing to type in MBM, so it waits in the background. */
 export const waitsInApp = (r: SyncRun | undefined): boolean => r?.status === "approval" && !!r.challenge?.decoupled;
 
+/** Cancels a fetch that waits for the approval in the bank's app; false when that failed. */
+export async function cancelApproval(run: SyncRun): Promise<boolean> {
+    try {
+        await call(routes.cancelSync, { params: { id: run.id } });
+    } catch (err) {
+        ui.toast(errorText(err), "error");
+        return false;
+    }
+    // The bank's app may still show the request
+    ui.toast(`${run.connectionName}: Abruf abgebrochen. Bitte die Anfrage in der App nicht mehr freigeben.`, "info");
+    return true;
+}
+
 /**
  * Takes the runs of a "sync" event. A run that needs a TAN or failed opens the fetch panel (or,
  * while another dialog is open, says so in a toast); a finished one that brought new bookings says
- * so in a toast. An approval in the bank's app opens nothing: a toast asks for it, the button
- * "Alle abrufen" shows a dot, and an approval that runs out or is refused there ends in a toast.
+ * so in a toast. An approval in the bank's app opens nothing: `ApprovalNotices` asks for it as long
+ * as it waits, and an approval that runs out or is refused there ends in a toast.
  */
 export function receiveSyncRuns(runs: SyncRun[]): void {
     const known = queryClient.getQueryData<SyncRun[]>(["sync"]);
@@ -66,8 +79,6 @@ export function receiveSyncRuns(runs: SyncRun[]): void {
     // Failed straight out of the wait for the app: the approval ran out or was refused there
     const approvalFailed = failed.filter((r) => waitsInApp(before.get(r.id)));
     const panelFailed = failed.filter((r) => !approvalFailed.includes(r));
-    // The open fetch panel shows the approval itself
-    if (currentDialog()?.kind !== "sync") for (const r of changed) if (waitsInApp(r)) ui.toast(`${r.connectionName}: Bitte in der App freigeben`, "info");
     for (const r of approvalFailed) ui.toast(`${r.connectionName}: ${r.message ?? "Die Freigabe in der App ist abgelaufen."}`, "error");
     if (changed.some((r) => r.status === "approval" && !waitsInApp(r)) || panelFailed.length > 0) {
         if (!currentDialog()) ui.open({ kind: "sync" });

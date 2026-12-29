@@ -7,6 +7,7 @@ import { markSessionLocked } from "../lib/socket";
 import { reconnect, useEventsLost } from "../lib/serverConnection";
 import { ui } from "../lib/ui";
 import { CenterScreen, StartScreen } from "../components/CenterScreen";
+import { ApprovalNotices } from "../components/ApprovalNotice";
 import { Button, Toasts } from "../components/common";
 import { TipProvider } from "../components/Tip";
 import { isOutdated, nothingTyped, OWN_BUILD } from "../lib/build";
@@ -80,7 +81,9 @@ export function Gate() {
         <TipProvider>
             <>
                 <Screen status={status} me={me} />
-                <Toasts update={update} lost={lost ? { onRetry: retry } : undefined} />
+                <Toasts update={update} lost={lost ? { onRetry: retry } : undefined}>
+                    {ready && me.data && !sessionLocked && <ApprovalNotices />}
+                </Toasts>
             </>
         </TipProvider>
     );

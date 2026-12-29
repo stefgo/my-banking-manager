@@ -1453,6 +1453,14 @@ html:has(.app.with-inspector)::-webkit-scrollbar { display: none; }
 .toast-x .ic, .toast.error .toast-x .ic { color: inherit; }
 .toast-x:hover { background: var(--surface-2); color: var(--fg); }
 .update-notice .btn { flex: none; }
+/* Waits for the user at the bank: larger than a message and in the color of what needs attention */
+.approval-notice { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; width: min(560px, calc(100vw - 32px)); padding: 16px; border-radius: var(--r-lg); background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); border: 2px solid var(--warn); box-shadow: var(--shadow); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
+.approval-notice b { font-size: var(--fs-6); font-weight: 600; }
+.approval-notice-ic { display: grid; place-items: center; width: 44px; height: 44px; border-radius: var(--r-md); background: var(--warn); color: var(--bg); }
+@media (max-width: 480px) {
+    .approval-notice { grid-template-columns: auto minmax(0, 1fr); }
+    .approval-notice .btn { grid-column: 1 / -1; justify-content: center; }
+}
 .bank-item { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 8px 6px; border-radius: var(--r-md); border: 0; background: transparent; text-align: left; width: 100%; color: inherit; }
 .bank-item:hover, .bank-item.on { background: var(--surface-2); }
 .bank-item b { display: block; font-weight: 500; }
