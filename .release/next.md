@@ -48,3 +48,7 @@ Nothing inside an HTML comment is published.
   Suche und Filtern vorbei. Jetzt verschwindet er mit der Karte dahinter.
 - **„So entsteht die Prognose“:** Ein Datum mit Jahreszahl passt jetzt in seine Spalte und läuft nicht mehr in den Namen
   der Zahlung.
+
+### Dependency updates
+
+- `fast-xml-parser` 5.12.1 → 5.12.2
