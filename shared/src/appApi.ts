@@ -12,4 +12,4 @@
  *
  * Both rise at most once per release, measured against the last release.
  */
-export const APP_API = { level: 1, min: 1 } as const;
+export const APP_API = { level: 2, min: 1 } as const;

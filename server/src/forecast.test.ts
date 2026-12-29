@@ -44,7 +44,7 @@ describe("GET /api/stats/forecast", () => {
         book(giro, "2026-11-16", -1000, "Markt", { status: "pending" });
         const f = await forecast();
         const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
-        expect(f.start).toEqual(points.at(-1));
+        expect(points.at(-1)).toMatchObject(f.start);
         expect(f.start).toEqual({ date: TODAY, balance: 99000 });
         expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 30 }, (_, i) => addDaysIso(TODAY, i + 1)));
         expect(f).toMatchObject({ asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
@@ -56,8 +56,8 @@ describe("GET /api/stats/forecast", () => {
         book(giro, "2026-11-18", -2500, "Miete");
         const f = await forecast();
         const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
-        expect(points.at(-2)).toEqual({ date: TODAY, balance: 100000 });
-        expect(f.start).toEqual(points.at(-1));
+        expect(points.at(-2)).toEqual({ date: TODAY, balance: 100000, booked: 100000 });
+        expect(points.at(-1)).toMatchObject(f.start);
         expect(f.start).toEqual({ date: "2026-11-18", balance: 97500 });
         expect(brief(f)).toEqual([]);
         // The forecast still ends 30 days after today

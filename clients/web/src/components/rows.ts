@@ -7,7 +7,7 @@ import { monthYearLong } from "../lib/format";
 export type DayMark = {
     day?: string;
     daySum?: number;
-    /** Balance at the end of the day, on its first booking. */
+    /** Booked balance at the end of the day, on its first booking. */
     balance?: number;
 };
 export type DayRow = DayMark & { key: string; tx: Transaction; inPending: boolean; /** First booked one below pending ones. */ booked: boolean; /** Right below the head of its block. */ top?: boolean };
