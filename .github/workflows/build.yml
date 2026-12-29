@@ -44,8 +44,10 @@ env:
     REGISTRY: ghcr.io
 
 jobs:
-    # Typecheck, lint and test before anything is built. Reuses ci.yml rather than restating the
-    # steps, so the gate cannot drift from the branch checks.
+    # Typecheck, lint and test, at the same time as the builds: `publish` waits for both, so no tag is
+    # set and nothing is signed unless they pass. Images of a failed run stay untagged in the registry
+    # until cleanup-packages.yml deletes them at night. Reuses ci.yml rather than restating the steps,
+    # so the gate cannot drift from the branch checks.
     verify:
         uses: ./.github/workflows/ci.yml
         permissions:
@@ -53,7 +55,6 @@ jobs:
 
     # The single source of the version string, the image names and whether this build is official.
     prepare:
-        needs: verify
         runs-on: ubuntu-latest
         # Computes strings from GITHUB_REF and GITHUB_SHA -- no checkout, no registry, no API.
         permissions: {}
@@ -447,7 +448,7 @@ jobs:
     # the smoke test leaves its digests untagged; the nightly Prune Registry run sweeps them.
     publish:
         name: Tag and publish
-        needs: [prepare, build, smoke, scan]
+        needs: [verify, prepare, build, smoke, scan]
         runs-on: ubuntu-latest
         permissions:
             contents: read
