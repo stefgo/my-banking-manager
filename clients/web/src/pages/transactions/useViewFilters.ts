@@ -4,7 +4,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../../lib/localSettings";
-import { cleanFilter, filterOf, filterPatch, isCategoryView, parseTxSearch, pinnedFilter, sameFilter, viewKeyOf, withFilter, withPin, type TxSearch, type TxViewKey } from "../../lib/search";
+import { cleanFilter, filterOf, filterPatch, isFreeView, parseTxSearch, pinnedFilter, sameFilter, viewKeyOf, viewKind, withFilter, withPin, type TxSearch, type TxViewKey } from "../../lib/search";
 import { ui } from "../../lib/ui";
 import { useAllNodes } from "../../lib/usePruneViews";
 
@@ -15,7 +15,9 @@ export function useViewFilters(search: TxSearch, viewKey: TxViewKey) {
 
     // Only a change in the filter bar is kept, never the filters an entry (rule, overview, link)
     // brings along. Pinned, the change goes to the pin and no view keeps it.
-    const setFilters = (patch: Partial<TxSearch>) => {
+    const setFilters = (change: Partial<TxSearch>) => {
+        // The free list stays one with an account filter, instead of turning into the view of that account
+        const patch: Partial<TxSearch> = isFreeView(search) ? { ...change, ctx: "all" } : change;
         const next = parseTxSearch({ ...search, ...patch } as Record<string, unknown>);
         if (pin) {
             writeLocalSetting("txPin", withPin(pin, next));
@@ -34,14 +36,14 @@ export function useViewFilters(search: TxSearch, viewKey: TxViewKey) {
     const restore = useEffectEvent((key: TxViewKey) => {
         if (key === keptView.current) return;
         keptView.current = key;
+        const kind = viewKind(search);
         if (pin) {
-            const catView = isCategoryView(search);
-            const f = pinnedFilter(pin, catView);
-            if (!sameFilter(filterOf(search), f)) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...filterPatch(f, catView) }), replace: true });
+            const f = pinnedFilter(pin, kind);
+            if (!sameFilter(filterOf(search), f)) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...filterPatch(f, kind) }), replace: true });
             return;
         }
         const stored = readLocalSetting("txFilters")[key];
-        if (!filterOf(search) && stored) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...stored }), replace: true });
+        if (!filterOf(search) && stored) void navigate({ to: "/transactions", search: (s) => ({ ...s, ...filterPatch(stored, kind) }), replace: true });
     });
     useEffect(() => restore(viewKey), [viewKey]);
 
@@ -52,8 +54,7 @@ export function useViewFilters(search: TxSearch, viewKey: TxViewKey) {
     const gone = !!clean && !!filter && (clean.cat !== filter.cat || clean.scope !== filter.scope);
     const dropGone = useEffectEvent(() => {
         if (!clean) return;
-        const patch: Partial<TxSearch> = isCategoryView(search) ? { scope: clean.scope } : { cat: clean.cat, ctx: undefined };
-        void navigate({ to: "/transactions", search: (s) => ({ ...s, ...patch }), replace: true });
+        void navigate({ to: "/transactions", search: (s) => ({ ...s, ...filterPatch(clean, viewKind(search)) }), replace: true });
     });
     useEffect(() => {
         if (gone) dropGone();

@@ -6,7 +6,7 @@ import { addDaysIso, isValidIsoDate, todayIso, TxRange, type AccountScope, type 
 import { dateText } from "../../lib/format";
 import { withDateRange, withoutDate } from "../../lib/dateQuery";
 import { fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
-import { catList, catParam, RANGE_LABELS, type TxSearch } from "../../lib/search";
+import { catList, catParam, RANGE_LABELS, type TxSearch, type TxViewKind } from "../../lib/search";
 import { useSuggest } from "../../lib/useSuggest";
 import { Button, Kbd, Modal, ModalFooter } from "../../components/common";
 import { Field } from "../../components/form";
@@ -102,13 +102,13 @@ export function SearchField({ q, onType, onReplace, error }: { q: string; onType
 }
 
 /**
- * The filters of the view. In the view of a category the accounts are a filter, else the
- * categories. A period of own choice is a date condition in the search (`q`), so it replaces the
+ * The filters of the view. In the view of a category the accounts are a filter, in that of an
+ * account the categories, in the free list both. A period of own choice is a date condition in the search (`q`), so it replaces the
  * range and shows in the same menu.
  */
 export function FilterBar({
     search,
-    catView,
+    kind,
     range,
     rangeSet,
     span,
@@ -120,7 +120,7 @@ export function FilterBar({
     onTogglePin,
 }: {
     search: TxSearch;
-    catView: boolean;
+    kind: TxViewKind;
     range: TxRange;
     rangeSet: boolean;
     span?: TxDateBounds;
@@ -141,11 +141,12 @@ export function FilterBar({
     return (
         <>
             <div className="filters" role="group" aria-label="Filter">
-                {catView ? (
+                {kind !== "account" && (
                     <Removable label="Kontofilter" onClear={search.scope !== "all" ? () => setFilters({ scope: undefined }) : undefined}>
                         <AccountFilter value={search.scope} onPick={(v) => setFilters({ scope: v === "all" ? undefined : v })} />
                     </Removable>
-                ) : (
+                )}
+                {kind !== "category" && (
                     <Removable label="Kategoriefilter" onClear={search.cat !== "all" ? () => setFilters({ cat: undefined }) : undefined}>
                         <CategoryFilter value={search.cat} onChange={(cat) => setFilters({ cat, ctx: undefined })} />
                     </Removable>
@@ -201,7 +202,7 @@ export function FilterBar({
     );
 }
 
-/** In the view of a category the accounts are the filter, several at once; the view stays. */
+/** Several accounts and groups at once; the view stays. */
 function AccountFilter({ value, onPick }: { value: AccountScope; onPick: (v: AccountScope) => void }) {
     return <ScopePicker value={value} onChange={onPick} icon={<Ic icon={Folder} size={15} />} />;
 }

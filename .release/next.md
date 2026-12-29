@@ -18,6 +18,9 @@ Nothing inside an HTML comment is published.
 - **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
   gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
   Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.
+- **Umsätze nach Konto und Kategorie filtern:** Öffnest du die Umsatzliste nicht über ein Konto oder eine Kategorie,
+  etwa über „Alle Umsätze“, eine Suche, eine Regel oder die Karten „Eingänge und Ausgaben“ und „Letzte Umsätze“,
+  stehen jetzt immer beide Filter in der Leiste. Bisher fehlte dort der Kontofilter.
 - **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
   Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
 

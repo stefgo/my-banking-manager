@@ -26,7 +26,7 @@ import {
     type TreeNode,
 } from "../lib/tree";
 import { addToScope } from "../lib/ruleScope";
-import { isCategoryView, type TxSearch } from "../lib/search";
+import { isCategoryView, viewKind, type TxSearch } from "../lib/search";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { can, useIsAdmin } from "../lib/rights";
 import { ui, useUi } from "../lib/ui";
@@ -166,9 +166,9 @@ function sidebarCategory(search: TxSearch): string {
     return isCategoryView(search) ? search.cat : "all";
 }
 
-/** The accounts picked in the sidebar; in the view of a category they are a filter and not marked. */
+/** The accounts picked in the sidebar; in the view of a category and in the free list they are a filter and not marked. */
 function sidebarScope(search: TxSearch): AccountScope {
-    return isCategoryView(search) ? "all" : search.scope;
+    return viewKind(search) === "account" ? search.scope : "all";
 }
 
 /** Picking an account clears the category and vice versa; each brings its own search and filters (see `txEntry`). */

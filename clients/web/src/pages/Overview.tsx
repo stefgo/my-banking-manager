@@ -486,7 +486,7 @@ function RecentCard({ card }: { card: Card }) {
                     card={card}
                     title={CARD_LABELS.recent}
                     extra={
-                        <button className="link" onClick={() => void open({ kind: "show", search: { scope: cfg.scope, cat: cfg.categoryId ? String(cfg.categoryId) : undefined, range: "all" } })}>
+                        <button className="link" onClick={() => void open({ kind: "show", search: { scope: cfg.scope, ctx: "all", cat: cfg.categoryId ? String(cfg.categoryId) : undefined, range: "all" } })}>
                             Alle Umsätze <Ic icon={ChevronRight} size={14} />
                         </button>
                     }
@@ -585,7 +585,7 @@ function CashflowCard({ card }: { card: Card }) {
     const open = useOpenTransactions();
     const wait = <span className="skel skel-sum" role="status" aria-label="Wird geladen" />;
     // The bookings the card adds up
-    const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, range: PERIOD_RANGES[cfg.period], stats: "reportable", dir }, q: sums?.query });
+    const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, ctx: "all", range: PERIOD_RANGES[cfg.period], stats: "reportable", dir }, q: sums?.query });
     return (
         <section className="panel" aria-label="Eingänge und Ausgaben">
             <CardHead

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { catList, catParam, cleanFilter, compactTxSearch, filterOf, filterPatch, isCategoryView, liftsPin, MAX_KEPT_VIEWS, parseTxSearch, pinnedFilter, pruneFilters, pruneViews, txEntry, txHome, TxView, txViewOf, viewExists, viewKeyOf, withFilter, withPin, type TxFilter, type TxFilters } from "./search";
+import { catList, catParam, cleanFilter, compactTxSearch, filterOf, filterPatch, isCategoryView, isFreeView, liftsPin, MAX_KEPT_VIEWS, parseTxSearch, pinnedFilter, pruneFilters, pruneViews, txEntry, txHome, TxView, txViewOf, viewExists, viewKeyOf, viewKind, withFilter, withPin, type TxFilter, type TxFilters } from "./search";
 
 describe("transaction filters in the URL", () => {
     it("falls back to defaults for anything unknown", () => {
@@ -126,13 +126,13 @@ describe("pinned search and filters", () => {
         expect(withPin(pin, accountView)).toEqual({ dir: "in", scope: "account:2" });
         const categoryView = parseTxSearch({ cat: "12", ctx: "cat", range: "all" });
         expect(withPin(pin, categoryView)).toEqual({ range: "all", cat: "5" });
-        expect(pinnedFilter({ cat: "5" }, true)).toBeUndefined();
-        expect(pinnedFilter({ scope: "account:2" }, false)).toBeUndefined();
+        expect(pinnedFilter({ cat: "5" }, "category")).toBeUndefined();
+        expect(pinnedFilter({ scope: "account:2" }, "account")).toBeUndefined();
     });
 
     it("puts exactly the pinned filters into the URL, clearing the others", () => {
-        expect(filterPatch({ cat: "5", dir: "out" }, false)).toEqual({ cat: "5", ctx: undefined, dir: "out", stats: undefined, range: undefined });
-        expect(filterPatch(undefined, true)).toEqual({ scope: undefined, dir: undefined, stats: undefined, range: undefined });
+        expect(filterPatch({ cat: "5", dir: "out" }, "account")).toEqual({ cat: "5", ctx: undefined, dir: "out", stats: undefined, range: undefined });
+        expect(filterPatch(undefined, "category")).toEqual({ scope: undefined, dir: undefined, stats: undefined, range: undefined });
     });
 
     it("ends with an entry that brings a search or filters of its own", () => {
@@ -142,6 +142,51 @@ describe("pinned search and filters", () => {
         expect(liftsPin({ kind: "show", search: { cat: "7", ctx: "cat" } })).toBe(false);
         expect(liftsPin({ kind: "account", scope: "account:1" })).toBe(false);
         expect(liftsPin({ kind: "category", cat: "7" })).toBe(false);
+    });
+});
+
+describe("free list", () => {
+    const free = parseTxSearch({ scope: "account:1", cat: "5", ctx: "all", dir: "in" });
+
+    it("is every list opened by neither an account nor a category", () => {
+        expect(isFreeView(parseTxSearch({}))).toBe(true);
+        expect(isFreeView(parseTxSearch({ cat: "5" }))).toBe(true);
+        expect(viewKind(free)).toBe("free");
+        // Bookmarks from before stay the view of their account
+        expect(viewKind(parseTxSearch({ scope: "account:1", cat: "5" }))).toBe("account");
+        expect(viewKind(parseTxSearch({ scope: "account:1", cat: "5", ctx: "cat" }))).toBe("category");
+    });
+
+    it("has both filters and is one view, whatever they are", () => {
+        expect(filterOf(free)).toEqual({ scope: "account:1", cat: "5", dir: "in" });
+        expect(viewKeyOf(free)).toBe("all");
+        expect(txViewOf(free)).toBeUndefined();
+    });
+
+    it("is marked in the URL only with an account filter", () => {
+        expect(compactTxSearch(free)).toEqual({ scope: "account:1", cat: "5", ctx: "all", dir: "in" });
+        expect(compactTxSearch({ ...free, scope: "all" })).toEqual({ cat: "5", dir: "in" });
+    });
+
+    it("brings back both kept filters", () => {
+        const kept: TxFilters = { all: { scope: "account:1", cat: "5" }, "account:1": { dir: "out" } };
+        expect(txEntry({ kind: "account", scope: "all" }, kept)).toEqual({ search: { scope: "account:1", cat: "5", ctx: "all" } });
+        expect(txEntry({ kind: "account", scope: "account:1" }, kept)).toEqual({ search: { scope: "account:1", dir: "out" } });
+    });
+
+    it("takes the account of a search or a card as its filter", () => {
+        expect(txEntry({ kind: "query", q: "rewe", scope: "account:1" })).toEqual({ search: { range: "all", scope: "account:1", ctx: "all" }, q: "rewe" });
+        expect(txEntry({ kind: "query", q: "rewe", scope: "all" })).toEqual({ search: { range: "all" }, q: "rewe" });
+        const card = { kind: "show" as const, search: { scope: "account:1" as const, ctx: "all" as const } };
+        expect(txEntry(card, { all: { dir: "in" } })).toEqual({ search: { scope: "account:1", ctx: "all" }, q: "" });
+        expect(liftsPin(card)).toBe(true);
+    });
+
+    it("shows and changes both pinned filters", () => {
+        const pin: TxFilter = { cat: "7", scope: "account:2" };
+        expect(txEntry({ kind: "account", scope: "all" }, {}, pin)).toEqual({ search: { scope: "account:2", cat: "7", ctx: "all" } });
+        expect(withPin(pin, free)).toEqual({ scope: "account:1", cat: "5", dir: "in" });
+        expect(withPin(pin, parseTxSearch({}))).toEqual({});
     });
 });
 
