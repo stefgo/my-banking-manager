@@ -585,7 +585,8 @@ aktualisiert wird. Liegt das Konto in einer zugeklappten Gruppe, steht das Symbo
 
 ### Abruf ohne Saldo
 
-Der Kontostand eines Bankkontos ist der neueste Saldo der Bank plus die vorgemerkten Umsätze. Liefert
+Der Kontostand eines Bankkontos ist der neueste Saldo der Bank plus die vorgemerkten Umsätze; im Kopf der
+Umsätze stehen die vorgemerkten [getrennt darunter](umsaetze.md#betrag-im-kopf). Liefert
 die Bank bei einem Abruf einmal keinen Saldo, etwa weil ihre Abfrage dafür fehlschlägt, bleibt der
 Saldo der vorige. Was der Abruf an gebuchten Umsätzen bringt, fehlt dann im Kontostand, auch ein
 vorgemerkter Umsatz, den die Bank inzwischen gebucht hat. Die Tagessalden davor liegen um denselben
