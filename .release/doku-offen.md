@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Seitenleiste und Karte „Kontogruppen“ der Übersicht zeigen den gebuchten Saldo ohne vorgemerkte Umsätze (guide/umsaetze.md „Betrag im Kopf“, guide/konten.md „Kontostand“, guide/uebersicht.md; Bilder mit Seitenleiste und Übersicht neu, fixtures.ts unverändert)
+- Vorgemerkte Umsätze der Bank stehen unter ihrer Wertstellung statt dem Buchungstag (guide/umsaetze.md, guide/konten.md Abschnitt VW Bank; keine Bilder, fixtures.ts unverändert)

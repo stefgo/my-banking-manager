@@ -508,7 +508,7 @@ Wertstellung der Buchung, damit sie nie als geändert erscheinen.
 | `import_id` | INTEGER | `→ imports SET NULL` | Der Import, aus dem der Datensatz stammt. |
 | `fingerprint` | TEXT |  | Erkennungsmerkmal, damit ein Abruf oder Import dieselbe Buchung nicht zweimal anlegt. Je Konto eindeutig; Doppel aus der Zeit vor 0012 tragen »‹fingerprint›~‹id›«. Bei Konten, deren Bank Umsätze nachträglich ändert (`restatesBookings`, PayPal), »r:‹Hash der bank_reference›«. Vorgemerkte Datensätze der Bank verlieren ihn zu Beginn jedes Abrufs. |
 | `status` | TEXT | `NOT NULL` `CHECK booked / pending` | Gebucht oder vorgemerkt. |
-| `booking_date` | TEXT | `NOT NULL` | Buchungstag, wie die Quelle ihn geliefert hat. |
+| `booking_date` | TEXT | `NOT NULL` | Buchungstag, wie die Quelle ihn geliefert hat; bei vorgemerkten Buchungen der Bank die Wertstellung, wenn sie eine nennt. |
 | `value_date` | TEXT |  | Wertstellung. |
 | `amount` | INTEGER | `NOT NULL` | Betrag in Cent, wie die Quelle ihn geliefert hat, in der Währung des Kontos (bis *0048* stand sie hier noch einmal). |
 | `counterparty_name` | TEXT | `NOT NULL` `DEFAULT ''` | Name der Gegenseite. |

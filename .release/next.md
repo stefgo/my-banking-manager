@@ -31,3 +31,5 @@ Nothing inside an HTML comment is published.
 - **Kontostand ohne vorgemerkte Umsätze:** Der Kopf der Umsätze, die Seitenleiste und die Karte „Kontogruppen“ der
   Übersicht zeigen jetzt den gebuchten Saldo, passend zum Tagessaldo. Im Kopf stehen die vorgemerkten Umsätze getrennt
   darunter. Die Saldo-Karte der Übersicht, Verlauf und Prognose zählen sie weiter mit.
+- **Tag vorgemerkter Umsätze:** Vorgemerkte Umsätze der Bank stehen jetzt unter dem Tag ihrer Wertstellung, wenn die
+  Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
