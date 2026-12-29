@@ -12,7 +12,7 @@ import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups,
 import { fundingHint } from "../../lib/funding";
 import { staleBalance, staleBalanceLabel, staleBalanceText } from "../../lib/staleBalance";
 import { useStartTransfer } from "../../lib/transfer";
-import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName, sumBalance } from "../../lib/tree";
+import { accountsInScope, categoryColor, categoryPath, categorySubtree, hasBalance, scopeName, sumBooked } from "../../lib/tree";
 import { dateText, dateTime, fmt, plural } from "../../lib/format";
 import { isCategoryView, viewKeyOf, type TxSearch } from "../../lib/search";
 import type { TxFigure } from "../../lib/txFigure";
@@ -26,7 +26,7 @@ import { usePeekHead } from "../../lib/usePeekHead";
 import { accountMenu, groupMenu, type MenuEntry } from "../../lib/menus";
 import { COMPACT_QUERY, useMedia } from "../../lib/media";
 import { useUnreadByAccount } from "../../lib/unread";
-import { Amt, BalanceAmt, BigAmount, Kbd, Parts } from "../../components/common";
+import { Amt, BigAmount, Kbd, Parts } from "../../components/common";
 import { ContextHead } from "../../components/ContextHead";
 import { Ic, Sym } from "../../components/icons";
 import { StylePicker } from "../../components/pickers";
@@ -229,7 +229,7 @@ export function ContextHeader({
                 ) : figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote) ? (
                     figure.cents !== undefined && <Amt cents={figure.cents} />
                 ) : (
-                    figure.kind !== "none" && (closedNote ?? <BalanceAmt accounts={ids} />)
+                    figure.kind !== "none" && (closedNote ?? (hasBalance(ids) && <Amt cents={sumBooked(ids)} />))
                 )}
             </HeadPeek>
             <ContextHead
@@ -328,7 +328,7 @@ export function ContextHeader({
                         figure.kind !== "none" && (
                             <>
                                 {(closedNote ?? hasBalance(ids)) && <span className={closedNote ? "label lead" : "label"}>{closedNote ?? (account ? "Kontostand" : "Saldo")}</span>}
-                                {hasBalance(ids) && <BigAmount cents={sumBalance(ids)} as="b" />}
+                                {hasBalance(ids) && <BigAmount cents={sumBooked(ids)} as="b" />}
                             </>
                         )
                     )
@@ -340,7 +340,7 @@ export function ContextHeader({
                         ) : (
                             figure.kind !== "none" && !(figure.kind === "balanceOn" && (figure.cents !== undefined || !closedNote)) && pendingN > 0 && (
                                 <small>
-                                    davon vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
+                                    vorgemerkt <Amt cents={pendingSum} signed /> · {plural(pendingN, "Buchung", "Buchungen")}
                                 </small>
                             )
                         )}
@@ -375,7 +375,7 @@ export function ContextHeader({
                             </button>
                         )}
                         {account && stale && (
-                            <button className="btn btn-sm stale-balance" title={staleBalanceText(account, stale)} onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
+                            <button className="btn btn-sm stale-balance" title={staleBalanceText(account, stale, account.bookedBalance)} onClick={() => ui.open({ kind: "bankBalance", accountId: account.id })}>
                                 <Ic icon={AlertTriangle} size={14} />
                                 {staleBalanceLabel(stale)}
                             </button>

@@ -15,9 +15,9 @@ export function staleBalanceLabel(b: AccountBankBalance): string {
     return `Saldo der Bank vom ${shortDay(b.day)} · seitdem ${plural(b.laterCount, "Umsatz", "Umsätze")}`;
 }
 
-/** What happened, what the balance would roughly be, and what sets it right. */
-export function staleBalanceText(account: Account, b: AccountBankBalance): string {
+/** What happened, what the balance would roughly be, and what sets it right; `balance` is the one shown beside it. */
+export function staleBalanceText(account: Account, b: AccountBankBalance, balance = account.balance): string {
     const came = b.laterCount === 1 ? `kam 1 Umsatz über ${fmtSigned(b.laterSum)}` : `kamen ${b.laterCount} Umsätze über zusammen ${fmtSigned(b.laterSum)}`;
-    const roughly = b.laterSum === 0 ? "Am Kontostand ändern sie zusammen nichts." : `Mit ${b.laterCount === 1 ? "ihm" : "ihnen"} wären es etwa ${fmt(account.balance + b.laterSum)}; die Tagessalden davor liegen um denselben Betrag daneben.`;
+    const roughly = b.laterSum === 0 ? "Am Kontostand ändern sie zusammen nichts." : `Mit ${b.laterCount === 1 ? "ihm" : "ihnen"} wären es etwa ${fmt(balance + b.laterSum)}; die Tagessalden davor liegen um denselben Betrag daneben.`;
     return `Beim letzten Abruf hat die Bank keinen Saldo geliefert. Der Kontostand beruht auf ihrem Saldo vom ${shortDay(b.day)}, seitdem ${came}. ${roughly} Der nächste Abruf mit Saldo gleicht das aus.`;
 }

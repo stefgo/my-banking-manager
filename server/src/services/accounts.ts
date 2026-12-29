@@ -216,12 +216,19 @@ export function requireCounterTarget(db: Db, id: number): AccountRow {
     return row;
 }
 
+/**
+ * The balance without pending bookings, for a row `b` of `account_balances`. It holds all pending ones,
+ * except next to a balance of the bank, which is only added the bank's own.
+ */
+const BOOKED_BALANCE = `b.balance - (SELECT COALESCE(SUM(bt.amount), 0) FROM transactions bt JOIN transaction_records br ON br.id = bt.record_id
+        WHERE bt.account_id = b.account_id AND bt.deleted_at IS NULL AND br.status = 'pending' AND (b.has_bank_balance = 0 OR br.source = 'bank'))`;
+
 // The balance is read, not kept (migration 0044): a bank account's is the newest balance of the bank
 // plus its pending bookings, an offline account's the opening balance plus its bookings. What the
 // bank booked after its newest balance (first seen later, by a fetch without a balance) is not in
 // it until a fetch brings a balance again; `later_*` counts it for the hint at the account.
 const ACCOUNT_SELECT = `
-    SELECT a.*, b.balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count, b.has_bank_balance AS bank,
+    SELECT a.*, b.balance, ${BOOKED_BALANCE} AS booked_balance, b.pending_sum, b.pending_count, b.transaction_count AS tx_count, b.has_bank_balance AS bank,
         COALESCE((SELECT fs.enabled FROM funding_settings fs WHERE fs.account_id = a.id), 1) AS funding_enabled,
         EXISTS (SELECT 1 FROM funding_decisions d WHERE d.account_id = a.id) AS has_decisions,
         p.day AS bp_day, p.fetched_at AS bp_fetched_at,
@@ -234,6 +241,7 @@ const ACCOUNT_SELECT = `
 
 type AccountSelectRow = AccountRow & {
     balance: number;
+    booked_balance: number;
     pending_sum: number;
     pending_count: number;
     tx_count: number;
@@ -264,6 +272,7 @@ const toAccount = (r: AccountSelectRow, access: AccessLevel, unproven = 0): Acco
     currency: r.currency,
     openingBalance: r.opening_balance,
     balance: r.balance,
+    bookedBalance: r.booked_balance,
     pendingSum: r.pending_sum,
     pendingCount: r.pending_count,
     transactionCount: r.tx_count,
@@ -391,12 +400,12 @@ export function balanceAt(db: Db, accountId: number, date: string): number {
     return row.balance - after;
 }
 
-/** Balance and closing day of accounts, for figures that need nothing else of them (`getAccount` also reconciles). */
-export const balancesOf = (db: Db, ids: number[]): { id: number; closedOn: string | null; balance: number }[] =>
+/** Balance (with and without pending bookings) and closing day of accounts, for figures that need nothing else of them (`getAccount` also reconciles). */
+export const balancesOf = (db: Db, ids: number[]): { id: number; closedOn: string | null; balance: number; booked: number }[] =>
     ids.length
         ? (db
-              .prepare(`SELECT a.id, a.closed_on AS closedOn, b.balance FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id IN (${ids.map(() => "?").join(",")})`)
-              .all(...ids) as { id: number; closedOn: string | null; balance: number }[])
+              .prepare(`SELECT a.id, a.closed_on AS closedOn, b.balance, ${BOOKED_BALANCE} AS booked FROM accounts a JOIN account_balances b ON b.account_id = a.id WHERE a.id IN (${ids.map(() => "?").join(",")})`)
+              .all(...ids) as { id: number; closedOn: string | null; balance: number; booked: number }[])
         : [];
 
 /** Whether an account has a balance of the bank: a bank account the bank sent a balance for. */

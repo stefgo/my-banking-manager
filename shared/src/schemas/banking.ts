@@ -131,6 +131,7 @@ export const Account = z.object({
     currency: z.string().describe("Currency of the account (ISO 4217): as the bank reports it, EUR for an offline account"),
     openingBalance: Cents.nullable().describe("Offline account: the balance before the first booking, as set by the user; null for a bank account, whose balance comes from the bank"),
     balance: Cents.describe("Current balance, pending bookings included"),
+    bookedBalance: Cents.describe("Current balance without pending bookings: of a bank account the newest balance of the bank"),
     pendingSum: Cents,
     pendingCount: z.number().int(),
     transactionCount: z.number().int(),

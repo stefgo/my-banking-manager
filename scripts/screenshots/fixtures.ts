@@ -836,6 +836,7 @@ export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
         currency: "EUR",
         openingBalance: s.connectionId === null ? s.start : null,
         balance: s.start + sumOf(own),
+        bookedBalance: s.start + sumOf(own) - sumOf(pending),
         pendingSum: sumOf(pending),
         pendingCount: pending.length,
         transactionCount: own.length,

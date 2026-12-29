@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- Umsätze: Der Kopf zeigt den gebuchten Saldo, darunter „vorgemerkt“ statt „davon vorgemerkt“ (guide/umsaetze.md: Absatz zum Tagessaldo, „Betrag im Kopf“, „Am Handy“; guide/konten.md: Kontostand eines Bankkontos; Bilder der Umsatzliste; Konto hat neu `bookedBalance`, fixtures.ts ist ergänzt)

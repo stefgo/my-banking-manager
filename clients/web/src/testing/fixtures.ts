@@ -26,6 +26,7 @@ export function account(over: Partial<Account> & Pick<Account, "id" | "name">): 
         currency: "EUR",
         openingBalance: 0,
         balance: 0,
+        bookedBalance: 0,
         pendingSum: 0,
         pendingCount: 0,
         transactionCount: 0,

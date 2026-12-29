@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, prunedTree, treeMembers, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, prunedTree, treeMembers, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance, sumBooked } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
 const account = (id: number, groupId: number | null, position: number, balance = 0): Account => ({
     id, kind: "other", connectionId: null, name: `A${id}`, icon: "wallet", color: "green", groupId, position, hidden: false, closedOn: null, iban: null, cardNumber: null, owner: null,
-    currency: "EUR", openingBalance: 0, balance, pendingSum: 0, pendingCount: 0, transactionCount: 0, createdAt: "", info: NO_INFO, acceptsCounters: true, unproven: 0, fundingActive: false, fetchedAt: null, bankBalance: null, access: "manage",
+    currency: "EUR", openingBalance: 0, balance, bookedBalance: balance, pendingSum: 0, pendingCount: 0, transactionCount: 0, createdAt: "", info: NO_INFO, acceptsCounters: true, unproven: 0, fundingActive: false, fetchedAt: null, bankBalance: null, access: "manage",
 });
 
 const groups = [group(1, null, 0, "Privat"), group(2, 1, 0, "Alltag"), group(3, null, 1)];
@@ -76,6 +76,12 @@ describe("balances", () => {
     it("sums open accounts only", () => {
         expect(sumBalance(accounts)).toBe(750);
         expect(sumBalance([closed(accounts[0]!), accounts[1]!])).toBe(200);
+    });
+
+    it("sums the booked balances of open accounts for the head", () => {
+        const pending = { ...accounts[0]!, bookedBalance: accounts[0]!.balance + 40 };
+        expect(sumBooked([pending, accounts[1]!])).toBe(740);
+        expect(sumBooked([closed(pending), accounts[1]!])).toBe(200);
     });
 
     it("has none without an open account, subgroups included", () => {
