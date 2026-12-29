@@ -43,3 +43,5 @@ Nothing inside an HTML comment is published.
   Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
 - **Umsatzliste beim Scrollen:** Im hellen Design lief der Schatten der Karte als feine Linie links und rechts neben
   Suche und Filtern vorbei. Jetzt verschwindet er mit der Karte dahinter.
+- **„So entsteht die Prognose“:** Ein Datum mit Jahreszahl passt jetzt in seine Spalte und läuft nicht mehr in den Namen
+  der Zahlung.
