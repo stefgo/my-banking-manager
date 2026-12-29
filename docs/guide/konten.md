@@ -505,7 +505,8 @@ Was die VW Bank liefert:
   die Gegenseite mit IBAN und die Ende-zu-Ende-Referenz übernimmt MBM wie bei FinTS.
 - **Vorgemerkte Umsätze:** Manche Gutschriften schreibt die VW Bank sofort gut, bucht sie aber erst
   zum nächsten Geschäftstag, etwa eine Echtzeitüberweisung am Wochenende. Solche Umsätze mit einem
-  Buchungstag in den nächsten 30 Tagen zeigt MBM gleich als vorgemerkt. Am Buchungstag werden sie
+  Buchungstag in den nächsten 30 Tagen zeigt MBM gleich als vorgemerkt, unter dem Tag ihrer Wertstellung.
+  Am Buchungstag werden sie
   gebucht und behalten Kategorie und eigene Texte.
 - **Saldo** aus der Kontenliste, mit dem Tag, für den die Bank ihn nennt. Er enthält die vorgemerkten
   Umsätze schon; MBM zählt sie nicht doppelt.
@@ -585,8 +586,8 @@ aktualisiert wird. Liegt das Konto in einer zugeklappten Gruppe, steht das Symbo
 
 ### Abruf ohne Saldo
 
-Der Kontostand eines Bankkontos ist der neueste Saldo der Bank plus die vorgemerkten Umsätze; im Kopf der
-Umsätze stehen die vorgemerkten [getrennt darunter](umsaetze.md#betrag-im-kopf). Liefert
+Der Kontostand eines Bankkontos ist der neueste Saldo der Bank. In der Seitenleiste und im Kopf der Umsätze steht
+er ohne die vorgemerkten Umsätze, der Kopf nennt sie [getrennt darunter](umsaetze.md#betrag-im-kopf). Liefert
 die Bank bei einem Abruf einmal keinen Saldo, etwa weil ihre Abfrage dafür fehlschlägt, bleibt der
 Saldo der vorige. Was der Abruf an gebuchten Umsätzen bringt, fehlt dann im Kontostand, auch ein
 vorgemerkter Umsatz, den die Bank inzwischen gebucht hat. Die Tagessalden davor liegen um denselben

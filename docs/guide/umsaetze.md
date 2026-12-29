@@ -22,6 +22,9 @@ an, und Scrollen blendet den Kopf wieder aus.
 
 *Die Umsätze eines Kontos. Vorgemerkte stehen oben, darunter die gebuchten nach Monaten, mit dem Tag am Rand, dem Saldo am Ende des Tages und der Tagessumme, wenn es mehrere sind.*
 
+Ein vorgemerkter Umsatz der Bank steht unter dem Tag seiner Wertstellung, wenn die Bank einen nennt, sonst unter dem
+Buchungstag. Ist er gebucht, gilt der Buchungstag.
+
 Bucht die Bank einen vorgemerkten Umsatz, bleibt er derselbe Umsatz: Kategorie, Verknüpfungen, die
 Herkunft der Zahlung und offene Details bleiben. Schickt die Bank einen vorgemerkten Umsatz nicht
 mehr, verschwindet er.
@@ -76,8 +79,9 @@ Der Betrag im Kopf folgt der Suche und den Filtern:
 | Suche, Kategorie, Richtung oder Auswertung mit Zeitraum | die **Summe** und Anzahl, klein darunter **Kontostand** bzw. **Saldo zum …** |
 
 Kontostand und Saldo im Kopf zählen nur gebuchte Umsätze. Gibt es vorgemerkte, stehen sie getrennt darunter, etwa
-„vorgemerkt −37,45 € · 1 Buchung“. In der Seitenleiste, der [Übersicht](uebersicht.md) und im [Verlauf](#verlauf)
-sind sie schon eingerechnet; dort kann der Betrag deshalb ein anderer sein.
+„vorgemerkt −37,45 € · 1 Buchung“. Auch die Seitenleiste und die Karte „Kontogruppen“ der [Übersicht](uebersicht.md)
+zählen nur gebuchte. In der Karte „Saldo mit Verlauf“ und im [Verlauf](#verlauf) sind die vorgemerkten schon
+eingerechnet; dort kann der Betrag deshalb ein anderer sein.
 
 Einen Zeitraum wählst du im Filter oder mit einem Datum in der Suche, etwa `datum:3.2026`. „Letzter
 Monat“ zeigt den Saldo zum Monatsletzten, „Vorjahr“ den zum 31. Dezember. Ein Zeitraum bis heute, etwa
