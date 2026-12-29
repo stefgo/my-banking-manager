@@ -9,4 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-- Umsätze: Liste ohne gewähltes Konto oder Kategorie hat Konto- und Kategoriefilter und merkt sich beide; auch Suchtreffer, Regeln und die Karten „Eingänge und Ausgaben“ und „Letzte Umsätze“ führen dorthin (guide/umsaetze.md: Mehrere Konten und Gruppen, Filter, Eigene Anzeige, Anpinnen; guide/uebersicht.md prüfen)
