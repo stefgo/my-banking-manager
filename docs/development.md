@@ -905,6 +905,14 @@ Web-Client und `scripts` (die Prüfung des Vertrags) aus. Die Swift-Tests laufen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
 
+`npm run check` startet Tests, Typprüfung und Lint gleichzeitig (`scripts/check.mjs`) und zeigt je Prüfung
+eine Zeile, bei einem Fehler die ganze Ausgabe.
+
+Eine Test-App spielt nicht jedes Mal alle Migrationen ein: `server/src/testing/testVault.ts` baut je
+Testdatei einmal eine leere, verschlüsselte Datenbank mit allen Migrationen, kopiert sie und stellt die
+Kopie auf den Schlüssel der Test-App um. Die Migrationen selbst prüfen `db/migrations` und die Tests mit
+dem echten `Vault`.
+
 Mit `MBM_RECORD_TOPICS=<Verzeichnis>` schreibt jede Test-App beim Schließen auf, welche Themen jede
 schreibende Route gemeldet hat (`server/src/testing/topicRecorder.ts`). Zwei solche Läufe vor und nach
 einem Umbau zeigen, ob eine Route ein Thema verloren hat.

@@ -53,6 +53,8 @@ interface Shot {
     /** A fixed viewport instead of one fitted to the content. */
     viewport?: { width: number; height: number };
     phone?: boolean;
+    /** Scrolls to the top right before the picture: a list that changes while it loads may keep a few pixels. */
+    fromTop?: boolean;
     /** Settings the app keeps in localStorage, without the prefix "mbm.", set before the page loads. */
     storage?: Record<string, unknown>;
     /** State the URL cannot carry (an open drawer or dialog); runs once the route has settled. */
@@ -102,7 +104,7 @@ const SHOTS: Shot[] = [
             await page.getByRole("button", { name: "Monat", exact: true }).click();
         },
     },
-    { name: "suche", route: `/transactions`, themes: ["dark"], prepare: (page) => search(page, "gegenseite:Frischemarkt betrag:>50") },
+    { name: "suche", route: `/transactions`, themes: ["dark"], fromTop: true, prepare: (page) => search(page, "gegenseite:Frischemarkt betrag:>50") },
     {
         // Search and filter pinned on the Girokonto, then the group "Alltag" picked in the sidebar
         name: "filter-angepinnt",
@@ -672,6 +674,10 @@ async function capture(browser: Browser, origin: string, shot: Shot, theme: Them
         await assertRendered(page, shot.route);
     }
     if (!shot.viewport && !shot.phone) await fitToContent(page);
+    if (shot.fromTop) {
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await page.waitForTimeout(300);
+    }
     const file = path.join(OUT, `${shot.name}-${theme}.png`);
     await page.screenshot({ path: file, animations: "disabled" });
     const { width, height } = page.viewportSize()!;
