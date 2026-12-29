@@ -36,6 +36,12 @@ eine Aufnahme auf jedem Checkout gleich und braucht keine echten Daten.
 dann mit Exit-Code 1. Die Bilder trotzdem ansehen: Eine Antwort kann zum Schema passen und
 inhaltlich falsch sein.
 
+## Vier Bilder gleichzeitig
+
+`capture.ts` nimmt vier Bilder gleichzeitig auf (`PARALLEL`), jedes in einem eigenen Browser-Kontext. Sie
+teilen nichts, deshalb hängt kein Bild von der Reihenfolge ab. Schlägt eines fehl, nennt der Lauf seinen
+Namen und bei einer Seite, die nicht zur Ruhe kommt, die offenen Anfragen.
+
 ## Gleiche Bilder bei jedem Lauf
 
 Zwei Läufe hintereinander erzeugen byte-gleiche PNGs. Dafür sorgen:

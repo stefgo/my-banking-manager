@@ -16,7 +16,7 @@ import { conflict, AppError } from "./errors.js";
 /** The first user of a fresh database; the key store is written before the database exists. */
 const FIRST_USER_ID = 1;
 
-interface Opened {
+export interface Opened {
     db: Db;
     cipher: FieldCipher;
     dataKey: Buffer;
@@ -34,7 +34,7 @@ export class Vault {
     private opened: Opened | null = null;
     private readonly keystore: KeyStore;
     private readonly keyFile: string;
-    private readonly dbFile: string;
+    protected readonly dbFile: string;
     private readonly dataDir: string;
     private readonly listeners = new Set<() => void>();
     private readonly openListeners = new Set<(db: Db) => void>();
@@ -149,7 +149,8 @@ export class Vault {
         }
     }
 
-    private async openWith(dataKey: Buffer): Promise<Opened> {
+    /** Overridden by the tests alone (testing/testVault.ts). */
+    protected async openWith(dataKey: Buffer): Promise<Opened> {
         const db = openDatabase(this.dbFile, dataKey);
         try {
             const { applied } = await migrate(db, undefined, (copy, file) => {

@@ -17,7 +17,7 @@ import path from "node:path";
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { chromium, type Browser, type Page } from "playwright";
+import { chromium, type Browser, type Page, type Request as PageRequest } from "playwright";
 import { routes, type ActivityRefKind, type RouteDef } from "@mbm/shared";
 import { serve } from "./serve.js";
 import * as fx from "./fixtures.js";
@@ -26,6 +26,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const WEB_ROOT = path.join(REPO, "clients/web/dist");
 const OUT = path.join(REPO, "docs/assets/screenshots");
 const PORT = 4183;
+/** Pictures taken at the same time, each in a context of its own. More gain little and strain a small machine. */
+const PARALLEL = 4;
 
 /** Wide enough for the sidebar, the overview's two columns and the detail drawer beside the list. */
 const WIDTH = 1440;
@@ -587,15 +589,30 @@ async function reportPolicyViolations(page: Page): Promise<void> {
 }
 
 function reportPageErrors(page: Page): void {
+    trackRequests(page);
     page.on("pageerror", (err) => problems.push(`page error: ${err.message}`));
     page.on("console", (msg) => {
         if (msg.type() === "error" && !msg.text().includes("status of 4")) problems.push(`console: ${msg.text()}`);
     });
 }
 
+/** The requests under way on each page, to name them when it does not come to rest. */
+const openRequests = new WeakMap<Page, Set<PageRequest>>();
+
+function trackRequests(page: Page): void {
+    const open = new Set<PageRequest>();
+    openRequests.set(page, open);
+    page.on("request", (r) => open.add(r));
+    page.on("requestfinished", (r) => open.delete(r));
+    page.on("requestfailed", (r) => open.delete(r));
+}
+
 /** Waits until the lazy routes have mounted and the entry transitions have run. */
 async function settle(page: Page): Promise<void> {
-    await page.waitForLoadState("networkidle");
+    await page.waitForLoadState("networkidle").catch((err: unknown) => {
+        const open = [...(openRequests.get(page) ?? [])].map((r) => `${r.method()} ${r.url()}`);
+        throw new Error(`${page.url()} never came to rest; open requests: ${open.join(", ") || "none"}`, { cause: err });
+    });
     await page.waitForTimeout(700);
 }
 
@@ -709,11 +726,22 @@ async function main(): Promise<void> {
     const browser = await chromium.launch();
     try {
         if (only.length === 0) await policyTour(browser, site.origin);
-        for (const phone of [false, true]) {
-            for (const shot of SHOTS.filter((s) => !!s.phone === phone && (only.length === 0 || only.includes(s.name)))) {
-                for (const theme of shot.themes ?? (["light", "dark"] as Theme[])) await capture(browser, site.origin, shot, theme);
+        const jobs = SHOTS.filter((s) => only.length === 0 || only.includes(s.name)).flatMap((shot) =>
+            (shot.themes ?? (["light", "dark"] as Theme[])).map((theme) => ({ shot, theme })),
+        );
+        const worker = async () => {
+            for (let job = jobs.shift(); job; job = jobs.shift()) {
+                try {
+                    await capture(browser, site.origin, job.shot, job.theme);
+                } catch (err) {
+                    jobs.length = 0; // the others finish their picture, none starts another
+                    throw new Error(`${job.shot.name}-${job.theme} failed`, { cause: err });
+                }
             }
-        }
+        };
+        const results = await Promise.allSettled(Array.from({ length: PARALLEL }, worker));
+        const failed = results.find((r) => r.status === "rejected");
+        if (failed) throw failed.reason;
     } finally {
         await browser.close();
         await site.close();

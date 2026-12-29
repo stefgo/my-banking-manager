@@ -154,7 +154,8 @@ describe("a session after the server was locked", () => {
         const create = () => pairDevice(t, api, secret);
         const [early, late] = [await create(), await create()];
         expect(await bearer(early)).toBe(200);
-        now += 11 * MINUTE + 1000;
+        // Counted from the creation, which has the time of the system: on a busy machine that is well after `now`
+        now = Date.now() + 11 * MINUTE + 1;
         expect(await bearer(late)).toBe(423);
     });
 });
