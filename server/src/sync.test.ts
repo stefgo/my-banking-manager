@@ -269,6 +269,29 @@ describe("a booking of the bank and its record", () => {
         expect(db().prepare("SELECT transaction_id AS id, active FROM funding_decision_members WHERE decision_id = ?").all(decision)).toEqual([{ id: pending!.id, active: 1 }]);
     });
 
+    it("puts a pending booking on its value date and a booked one on its booking day, as the same booking", () => {
+        const pending = kiosk({ bookingDate: "2026-11-15", valueDate: "2026-11-30" });
+        fetched([pending]);
+        const [first] = rowsOf("Kiosk");
+        expect(first).toMatchObject({ status: "pending", booking_date: "2026-11-30" });
+        fetched([pending]);
+        expect(rowsOf("Kiosk")).toEqual([expect.objectContaining({ id: first!.id, booking_date: "2026-11-30" })]);
+        // Booked more than 10 days before the value date: the value dates still match
+        fetched([kiosk({ status: "booked", bookingDate: "2026-11-16", valueDate: "2026-11-30" })]);
+        expect(rowsOf("Kiosk")).toEqual([expect.objectContaining({ id: first!.id, status: "booked", booking_date: "2026-11-16" })]);
+    });
+
+    it("moves a pending booking stored under its booking day to its value date, keeping its id", () => {
+        const pending = kiosk({ bookingDate: "2026-11-15", valueDate: "2026-11-30" });
+        fetched([pending]);
+        const [first] = rowsOf("Kiosk");
+        // As stored before
+        db().prepare("UPDATE transaction_records SET booking_date = '2026-11-15' WHERE id = ?").run(first!.record_id);
+        db().prepare("UPDATE transactions SET booking_date = '2026-11-15' WHERE id = ?").run(first!.id);
+        fetched([pending]);
+        expect(rowsOf("Kiosk")).toEqual([expect.objectContaining({ id: first!.id, booking_date: "2026-11-30" })]);
+    });
+
     it("lets a pending booking the bank no longer sends go with its record and its links; one MBM made of it stays as by hand", async () => {
         fetched([kiosk(), kiosk({ amount: -500, counterpartyName: "Bäcker" })]);
         const [gone] = rowsOf("Kiosk");

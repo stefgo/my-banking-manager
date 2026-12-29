@@ -143,13 +143,19 @@ export interface FetchOptions {
     incomplete?: boolean;
 }
 
+/**
+ * The day a booking of the bank counts for: a pending one has no final booking day, so its value date
+ * where the bank sends one. The fingerprint keeps the bank's booking day.
+ */
+const dayOf = (t: ConnectorTransaction): string => (t.status === "pending" && t.valueDate ? t.valueDate : t.bookingDate);
+
 /** The record of a booking the bank sent, as stored. */
 function bankRecord(t: ConnectorTransaction, fp: string, now: string): RecordInput {
     return {
         source: "bank",
         fingerprint: fp,
         status: t.status,
-        booking_date: t.bookingDate,
+        booking_date: dayOf(t),
         value_date: t.valueDate,
         amount: t.amount,
         counterparty_name: t.counterpartyName,
@@ -229,6 +235,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
         };
 
         // A pending booking that matches: same fingerprint, or same amount and counterparty within 10 days
+        // (by booking day or value date: a pending one is stored under its value date)
         const successorOf = (t: ConnectorTransaction, fp?: string): OldPending | undefined => {
             const exact = fp ? oldPending.find((p) => !usedPending.has(p.id) && p.fingerprint === fp) : undefined;
             const match =
@@ -237,7 +244,7 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                     (p) =>
                         !usedPending.has(p.id) &&
                         p.amount === t.amount &&
-                        daysBetween(p.booking_date, t.bookingDate) <= 10 &&
+                        [t.bookingDate, t.valueDate].some((day) => day !== null && daysBetween(p.booking_date, day) <= 10) &&
                         samePendingParty(p, t),
                 );
             if (match) usedPending.add(match.id);
