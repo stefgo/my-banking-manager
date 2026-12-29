@@ -62,8 +62,8 @@ fehlen hier.
 *Girokonto und Tagesgeld als Auswahl: ein Saldo für beide, bei jedem Umsatz das Konto.*
 
 Eine Auswahl erreichst du auch über eine Karte der [Übersicht](uebersicht.md#konten-einer-karte) und in der
-Ansicht einer Kategorie über den Kontofilter, der ebenfalls mehrere Konten und Gruppen nimmt. Am Handy geht es
-nur auf diesen beiden Wegen.
+Ansicht einer Kategorie oder in der [Liste ohne gewähltes Konto](#filter) über den Kontofilter, der ebenfalls
+mehrere Konten und Gruppen nimmt. Am Handy geht es nur auf diesen Wegen.
 
 ## Betrag im Kopf
 
@@ -409,6 +409,12 @@ stehen unter [Einstellungen → Gelöschte](einstellungen.md#gelöschte).
 Betrag und Diagramm im Kopf richten sich nach ihnen. In der Ansicht einer Kategorie wählst du statt der
 Kategorien das **Konto**.
 
+Hast du die Liste weder über ein Konto noch über eine Kategorie geöffnet, stehen **Konto** und **Kategorie** beide in
+der Leiste. Das ist so bei „Alle Umsätze“ in der Befehlspalette, bei den Treffern einer Suche oder Regel und bei den
+Karten „Eingänge und Ausgaben“ und „Letzte Umsätze“ der [Übersicht](uebersicht.md#die-karten). Gehört die Karte zu
+einem Konto, ist es als Kontofilter gesetzt. Der Kopf zeigt das gefilterte Konto; in der Seitenleiste ist nichts
+markiert.
+
 **Richtung** zählt wie die Karte „Eingänge und Ausgaben“: Wohin ein Umsatz gehört, sagt seine
 Kategorie ([Wie Kategorien zählen](kategorien-regeln.md#wie-kategorien-zählen)). Eine Erstattung in einer
 Kategorie, die als Ausgabe zählt, steht unter **Ausgaben**, eine Rückforderung in einer Einnahmen-Kategorie
@@ -424,7 +430,8 @@ Lastschriften samt Rückbuchung.
 Jedes Konto, jede Kontogruppe und jede Kategorie hat ihre eigene Anzeige: Suche, Filter, **Verlauf** mit
 Darstellung und Gruppierung und **Infos**. Was du in einer Ansicht änderst, ändert keine andere. „Alle
 Konten“, „Ohne Kategorie“ und jede [Auswahl](#mehrere-konten-und-gruppen) mehrerer Konten und Gruppen sind
-eigene Ansichten.
+eigene Ansichten. Zu „Alle Konten“ gehört jede Liste, die du weder über ein Konto noch über eine Kategorie geöffnet
+hast, auch mit gesetztem Kontofilter.
 
 Kommst du zurück, steht alles wie zuletzt. Filter, Verlauf und Infos merkt sich der Browser auch über das
 Neuladen hinaus. Den Suchtext, auch einen Zeitraum über „Benutzerdefiniert …“, behält er nur bis zum
@@ -441,7 +448,7 @@ Was du jetzt änderst, ändert die angepinnten Werte; die eigenen Werte der Ansi
 ![Suche „Frischemarkt“ und Filter „Ausgaben“, auf dem Girokonto angepinnt, in der Kontogruppe „Alltag“](../assets/screenshots/filter-angepinnt-dark.png)
 
 Der Kategoriefilter gilt in den Ansichten von Konten und Gruppen, der Kontofilter in denen von Kategorien.
-Beide bleiben angepinnt, auch wenn du zwischen den Arten wechselst.
+In der Liste ohne gewähltes Konto oder Kategorie gelten beide. Beide bleiben angepinnt, auch wenn du zwischen den Arten wechselst.
 
 Angepinnt steht die Stecknadel aufrecht, gefüllt und farbig. Ein weiterer Klick darauf löst Suche und Filter wieder. Die
 Ansicht, die du gerade siehst, behält sie als ihre eigenen; alle anderen zeigen wieder ihre eigenen Werte wie vor

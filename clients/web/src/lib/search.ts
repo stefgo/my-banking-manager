@@ -12,8 +12,11 @@ export interface TxSearch {
     /** "reportable": only bookings that count in figures (as on the overview), "internal": only the others. */
     stats: "all" | "reportable" | "internal";
     range?: TxRange;
-    /** Which header shows: the account node or the category node. */
-    ctx: "acc" | "cat";
+    /**
+     * What the list was opened by: an account ("acc") or a category ("cat"), which is then the view and
+     * no filter, or neither ("all": the free list, where both are filters; see `viewKind`).
+     */
+    ctx: "acc" | "cat" | "all";
     /** "none": no view picked yet; the page asks to pick one in the sidebar instead of a list. */
     view?: "none";
 }
@@ -37,7 +40,22 @@ export function isCategoryView(s: TxSearch): boolean {
 }
 
 /**
- * The view a search shows, as the key of everything that belongs to one view alone: "all", an
+ * The free list: opened by neither an account nor a category, so both are filters. Every list of all
+ * accounts is one; with an account filter `ctx` tells it from the view of that account.
+ */
+export function isFreeView(s: TxSearch): boolean {
+    return !isCategoryView(s) && (s.ctx === "all" || s.scope === "all");
+}
+
+/** The kind of view decides which filters it has: categories (account), accounts (category) or both (free). */
+export type TxViewKind = "account" | "category" | "free";
+
+export function viewKind(s: TxSearch): TxViewKind {
+    return isCategoryView(s) ? "category" : isFreeView(s) ? "free" : "account";
+}
+
+/**
+ * The view a search shows, as the key of everything that belongs to one view alone: "all" (the free list), an
  * account, a group, several of them (see `joinScope`) or a category ("category:none" is "Ohne Kategorie"). The filters, the search
  * text and the head of one view never change another one.
  */
@@ -45,7 +63,7 @@ export const TxViewKey = z.string().regex(/^(all|(account|group):\d+(,(account|g
 export type TxViewKey = z.infer<typeof TxViewKey>;
 
 export function viewKeyOf(s: TxSearch): TxViewKey {
-    return isCategoryView(s) ? `category:${s.cat}` : s.scope;
+    return isCategoryView(s) ? `category:${s.cat}` : isFreeView(s) ? "all" : s.scope;
 }
 
 export const DEFAULT_TX_SEARCH: TxSearch = { scope: "all", cat: "all", dir: "all", stats: "all", ctx: "acc" };
@@ -64,7 +82,7 @@ export function parseTxSearch(raw: Record<string, unknown>): TxSearch {
         dir: dir === "in" || dir === "out" ? dir : "all",
         stats: stats === "reportable" || stats === "internal" ? stats : "all",
         range: range.success ? range.data : undefined,
-        ctx: raw.ctx === "cat" ? "cat" : "acc",
+        ctx: raw.ctx === "cat" || raw.ctx === "all" ? raw.ctx : "acc",
         view: raw.view === "none" ? "none" : undefined,
     };
 }
@@ -78,6 +96,8 @@ export function compactTxSearch(s: Partial<TxSearch>): Partial<TxSearch> {
     if (s.stats && s.stats !== "all") out.stats = s.stats;
     if (s.range) out.range = s.range;
     if (s.ctx === "cat") out.ctx = "cat";
+    // Without an account filter the list is free anyway
+    if (s.ctx === "all" && out.scope) out.ctx = "all";
     if (s.view === "none") out.view = "none";
     return out;
 }
@@ -90,7 +110,8 @@ export function compactTxSearch(s: Partial<TxSearch>): Partial<TxSearch> {
  * - `show`: from outside the list (overview, settings, new account). The search of the view is
  *   cleared (or replaced by `q`), the list shows what was asked for, a view without filters its kept ones.
  * - `query`: with a search of its own (palette, rule). It replaces the search of "Alle Konten", and
- *   the list shows what that search looked through: all accounts, all dates, no other filters.
+ *   the list shows what that search looked through: all accounts (or `scope` as the account filter),
+ *   all dates, no other filters.
  */
 export type TxEntry =
     | { kind: "account"; scope: AccountScope }
@@ -108,7 +129,8 @@ export function txEntry(e: TxEntry, kept: TxFilters = {}, pin: TxFilter | null =
     const withKept = (s: Partial<TxSearch>) => {
         const full = parseTxSearch(s as Record<string, unknown>);
         if (filterOf(full)) return compactTxSearch(full);
-        return compactTxSearch({ ...full, ...(pin ? pinnedFilter(pin, isCategoryView(full)) : kept[viewKeyOf(full)]) });
+        const kind = viewKind(full);
+        return compactTxSearch({ ...full, ...filterPatch(pin ? pinnedFilter(pin, kind) : kept[viewKeyOf(full)], kind) });
     };
     switch (e.kind) {
         case "account":
@@ -118,7 +140,7 @@ export function txEntry(e: TxEntry, kept: TxFilters = {}, pin: TxFilter | null =
         case "show":
             return { search: withKept(e.search ?? {}), q: e.q ?? "" };
         case "query":
-            return { search: { range: "all", ...(e.scope ? { scope: e.scope } : {}) }, q: e.q.trim() };
+            return { search: { range: "all", ...(e.scope && e.scope !== "all" ? { scope: e.scope, ctx: "all" as const } : {}) }, q: e.q.trim() };
     }
 }
 
@@ -126,7 +148,7 @@ export function txEntry(e: TxEntry, kept: TxFilters = {}, pin: TxFilter | null =
 
 /**
  * A view the sidebar marks: an account, a group or a category ("category:none" is "Ohne
- * Kategorie"). "Umsätze" in the navigation returns to the last one shown; "Alle Konten" has no
+ * Kategorie"). "Umsätze" in the navigation returns to the last one shown; the free list has no
  * node in the sidebar and is never one.
  */
 export const TxView = z.string().regex(/^(account:\d+|group:\d+|category:(\d+|none))$/);
@@ -136,7 +158,7 @@ export type TxView = z.infer<typeof TxView>;
 export function txViewOf(s: TxSearch): TxView | undefined {
     if (s.view === "none") return undefined;
     if (isCategoryView(s)) return `category:${s.cat}`;
-    return s.scope === "all" ? undefined : s.scope;
+    return isFreeView(s) ? undefined : s.scope;
 }
 
 /** What exists to show; undefined while it is still loading. */
@@ -164,8 +186,8 @@ export function txHome(last: TxView | null, known: KnownNodes, kept: TxFilters =
 // ---------- Filters kept per view ----------
 
 /**
- * The filters this browser keeps per view: category (view of an account, a group or "all"), account
- * (view of a category), direction, statistics and range. Never the search text: it often
+ * The filters this browser keeps per view: category (view of an account or a group), account
+ * (view of a category), both of them (free list), direction, statistics and range. Never the search text: it often
  * holds bank data (counterparty, amount, IBAN).
  */
 export const TxFilter = z.object({
@@ -187,9 +209,9 @@ export type TxFilters = z.infer<typeof TxFilters>;
 /** The filters a search sets in its view, without what the view itself is; undefined when none is set. */
 export function filterOf(s: TxSearch): TxFilter | undefined {
     const f: TxFilter = {};
-    if (isCategoryView(s)) {
-        if (s.scope !== "all") f.scope = s.scope;
-    } else if (s.cat !== "all") f.cat = s.cat;
+    const kind = viewKind(s);
+    if (kind !== "account" && s.scope !== "all") f.scope = s.scope;
+    if (kind !== "category" && s.cat !== "all") f.cat = s.cat;
     if (s.dir !== "all") f.dir = s.dir;
     if (s.stats !== "all") f.stats = s.stats;
     if (s.range) f.range = s.range;
@@ -214,33 +236,33 @@ export function withFilter(all: TxFilters, view: TxViewKey, f: TxFilter | undefi
 // ---------- Pinned search and filters ----------
 
 // Pinned, search and filters hold in every view (`txPin`; null: nothing pinned). The category
-// filter applies in the views of accounts, groups and "all", the account filter in those of
-// categories; the pin keeps both. Its search text lives in memory only (`ui.pinnedSearch`).
+// filter applies in the views of accounts and groups, the account filter in those of categories,
+// both in the free list; the pin keeps both. Its search text lives in memory only (`ui.pinnedSearch`).
 
-/** The pinned filters a view shows: the category filter or the account filter, by its kind. */
-export function pinnedFilter(pin: TxFilter, catView: boolean): TxFilter | undefined {
+/** The pinned filters a view shows: the category filter, the account filter or both, by its kind. */
+export function pinnedFilter(pin: TxFilter, kind: TxViewKind): TxFilter | undefined {
     const f: TxFilter = {};
-    if (catView) {
-        if (pin.scope !== undefined) f.scope = pin.scope;
-    } else if (pin.cat !== undefined) f.cat = pin.cat;
+    if (kind !== "account" && pin.scope !== undefined) f.scope = pin.scope;
+    if (kind !== "category" && pin.cat !== undefined) f.cat = pin.cat;
     if (pin.dir !== undefined) f.dir = pin.dir;
     if (pin.stats !== undefined) f.stats = pin.stats;
     if (pin.range !== undefined) f.range = pin.range;
     return Object.keys(f).length ? f : undefined;
 }
 
-/** The pin after the filters of a view changed: the filter of the other kind of view stays. */
+/** The pin after the filters of a view changed: a filter this view does not have stays. */
 export function withPin(pin: TxFilter, s: TxSearch): TxFilter {
     const f: TxFilter = { ...filterOf(s) };
-    if (isCategoryView(s)) {
-        if (pin.cat !== undefined) f.cat = pin.cat;
-    } else if (pin.scope !== undefined) f.scope = pin.scope;
+    const kind = viewKind(s);
+    if (kind === "category" && pin.cat !== undefined) f.cat = pin.cat;
+    if (kind === "account" && pin.scope !== undefined) f.scope = pin.scope;
     return f;
 }
 
 /** What to put into the URL so that a view shows exactly these filters. */
-export function filterPatch(f: TxFilter | undefined, catView: boolean): Partial<TxSearch> {
-    const what: Partial<TxSearch> = catView ? { scope: f?.scope } : { cat: f?.cat, ctx: undefined };
+export function filterPatch(f: TxFilter | undefined, kind: TxViewKind): Partial<TxSearch> {
+    const what: Partial<TxSearch> =
+        kind === "category" ? { scope: f?.scope } : kind === "free" ? { scope: f?.scope, cat: f?.cat, ctx: "all" } : { cat: f?.cat, ctx: undefined };
     return { ...what, dir: f?.dir, stats: f?.stats, range: f?.range };
 }
 

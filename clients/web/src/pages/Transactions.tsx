@@ -6,7 +6,7 @@ import { useAccounts, useCategoryIndex, useGroups, useSeries, useTransactions } 
 import { readLocalSetting, writeLocalSetting } from "../lib/localSettings";
 import { accountsInScope, hasBalance } from "../lib/tree";
 import { truncatedText } from "../lib/format";
-import { isCategoryView, parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, type TxSearch } from "../lib/search";
+import { parseTxSearch, RANGE_LABELS, txViewOf, viewKeyOf, viewKind, type TxSearch } from "../lib/search";
 import { showsDayBalances, txFigure, txSelection } from "../lib/txFigure";
 import { ui } from "../lib/ui";
 import { Empty, Hint, Kbd, NoBankAccess } from "../components/common";
@@ -70,7 +70,8 @@ function TransactionList() {
     const accounts = accountsQuery.data ?? [];
     const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
-    const catView = isCategoryView(search);
+    const kind = viewKind(search);
+    const catView = kind === "category";
     // Filters, search text and head belong to the view shown; other views keep theirs
     const viewKey = viewKeyOf(search);
     const { pinned, setFilters, togglePin } = useViewFilters(search, viewKey);
@@ -133,18 +134,22 @@ function TransactionList() {
     // ---------- Search and filters ----------
 
     const rangeSet = !dateInSearch && range !== DEFAULT_RANGE;
-    const filtersSet = (catView ? search.scope !== "all" : search.cat !== "all") || search.dir !== "all" || search.stats !== "all" || rangeSet;
+    // An account or category is a filter unless it is the view itself
+    const scopeSet = kind !== "account" && search.scope !== "all";
+    const catSet = kind !== "category" && search.cat !== "all";
+    const filtersSet = scopeSet || catSet || search.dir !== "all" || search.stats !== "all" || rangeSet;
     // The search counts as soon as something is typed, also a period of own choice
     const searching = q.trim() !== "" || searchText.trim() !== "";
     // Back to the view alone: the account (or category) stays, search and filters go
     const resetAll = () => {
         if (searching) replaceSearch("");
-        if (filtersSet) setFilters({ ...(catView ? { scope: undefined } : { cat: undefined }), dir: undefined, stats: undefined, range: undefined });
+        if (filtersSet) setFilters({ ...(scopeSet && { scope: undefined }), ...(catSet && { cat: undefined }), dir: undefined, stats: undefined, range: undefined });
     };
     // What narrows the list, for the empty list
     const narrowedBy = [
         searching && "Suche",
-        catView ? search.scope !== "all" && "Konto" : search.cat !== "all" && "Kategorie",
+        scopeSet && "Konto",
+        catSet && "Kategorie",
         search.dir !== "all" && "Richtung",
         search.stats !== "all" && "Auswertung",
         !dateInSearch && listRange !== "all" && `Zeitraum „${RANGE_LABELS[range]}“`,
@@ -165,7 +170,7 @@ function TransactionList() {
                 <SearchField q={q} onType={setQ} onReplace={replaceSearch} error={parsed.ok ? null : parsed.error} />
                 <FilterBar
                     search={search}
-                    catView={catView}
+                    kind={kind}
                     range={range}
                     rangeSet={rangeSet}
                     span={span}
