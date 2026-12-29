@@ -30,7 +30,7 @@ jobs:
             # the manifest list carries the tag. A plain "delete untagged versions" would hollow
             # out the tagged images.
             - name: Delete unwanted versions
-              uses: dataaxiom/ghcr-cleanup-action@v1
+              uses: dataaxiom/ghcr-cleanup-action@ac45a8c04b1eb4b27974ca79a0a74f344c93664b # v1
               with:
                   # **A new image has to be added here by hand** (ci.yml checks it). The action
                   # touches only the packages it is named.
@@ -58,7 +58,7 @@ jobs:
                   dry-run: ${{ inputs.dry_run || false }}
 
             - name: Log in to the Container registry
-              uses: docker/login-action@v4
+              uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
               with:
                   registry: ghcr.io
                   username: ${{ github.actor }}
