@@ -62,7 +62,10 @@ Klick in der Karte zu den Umsätzen, zeigen sie [dieselbe Auswahl](umsaetze.md#m
 
 Von „Eingänge und Ausgaben“ kommst du mit dem [Filter](umsaetze.md#filter) **Auswertbar** in die Umsätze,
 damit die Summe dort zur Karte passt. Umsätze, die die Bank mit einem Datum nach heute bucht, etwa eine
-Überweisung von heute, zählen beide mit.
+Überweisung von heute, zählen beide mit. [Vorgemerkte Umsätze](umsaetze.md#betrag-im-kopf) mit einem Datum nach
+heute zählt die Karte nur bei „Dieser Monat“: „Letzte 30 Tage“, „Letzte 90 Tage“ und „Letzte 12 Monate“ blicken
+zurück und lassen sie weg. Gibt es solche Umsätze, öffnet der Klick die Liste mit einer passenden Suche, etwa
+`datum>=-30t NICHT (ist:vorgemerkt datum>heute)`.
 
 Bei „Kontogruppen“ bestimmst du unter **Auswahl**, welche Gruppen die Karte zeigt:
 

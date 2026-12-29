@@ -1173,7 +1173,8 @@ const sideOf = (t: Transaction): "in" | "out" | null => {
 export function cashflow(q: { scope: string; from: string; to: string }) {
     const ids = new Set(accountsInScope(q.scope));
     const rows = transactions.filter((t) => ids.has(t.accountId) && t.bookingDate >= q.from && t.bookingDate <= q.to && counts(t));
-    return { income: sumOf(rows.filter((t) => sideOf(t) === "in")), expenses: sumOf(rows.filter((t) => sideOf(t) === "out")), count: rows.length };
+    const sums = (list: Transaction[]) => ({ income: sumOf(list.filter((t) => sideOf(t) === "in")), expenses: sumOf(list.filter((t) => sideOf(t) === "out")), count: list.length });
+    return { ...sums(rows), pendingAhead: sums(rows.filter((t) => t.status === "pending" && t.bookingDate > TODAY)) };
 }
 
 /** Income and expenses per day over the days of the balance series, counted like the cashflow. */

@@ -88,14 +88,14 @@ export function compactTxSearch(s: Partial<TxSearch>): Partial<TxSearch> {
  * How the list is entered; every place that opens it says which kind it is:
  * - `account` / `category`: picked in the sidebar. The view shows its own search and kept filters.
  * - `show`: from outside the list (overview, settings, new account). The search of the view is
- *   cleared, the list shows what was asked for, a view without filters its kept ones.
+ *   cleared (or replaced by `q`), the list shows what was asked for, a view without filters its kept ones.
  * - `query`: with a search of its own (palette, rule). It replaces the search of "Alle Konten", and
  *   the list shows what that search looked through: all accounts, all dates, no other filters.
  */
 export type TxEntry =
     | { kind: "account"; scope: AccountScope }
     | { kind: "category"; cat: string }
-    | { kind: "show"; search?: Partial<TxSearch> }
+    | { kind: "show"; search?: Partial<TxSearch>; q?: string }
     | { kind: "query"; q: string; scope?: AccountScope };
 
 /**
@@ -116,7 +116,7 @@ export function txEntry(e: TxEntry, kept: TxFilters = {}, pin: TxFilter | null =
         case "category":
             return { search: withKept({ cat: e.cat, ctx: "cat" }) };
         case "show":
-            return { search: withKept(e.search ?? {}), q: "" };
+            return { search: withKept(e.search ?? {}), q: e.q ?? "" };
         case "query":
             return { search: { range: "all", ...(e.scope ? { scope: e.scope } : {}) }, q: e.q.trim() };
     }

@@ -10,7 +10,7 @@ struct TransactionsView: View {
     /** Period of the card that opened the list: for this list alone, the saved one stays as it is. */
     @State private var ownPeriod: ListPeriod?
     @State private var filter: BookingFilter
-    @State private var search = ""
+    @State private var search: String
     @State private var page: TransactionPage?
     @State private var points: [SeriesPoint] = []
     @State private var error: String?
@@ -22,6 +22,7 @@ struct TransactionsView: View {
         scope = target.scope
         _ownPeriod = State(initialValue: target.period)
         _filter = State(initialValue: target.filter)
+        _search = State(initialValue: target.search)
     }
 
     var body: some View {

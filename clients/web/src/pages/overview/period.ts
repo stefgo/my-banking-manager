@@ -46,3 +46,18 @@ export function periodBounds(p: Period, today = todayIso()): { from: string; to:
 export function changeBaseDay(days: number, today = todayIso()): string {
     return addDaysIso(today, -days);
 }
+
+type FlowSums = { income: number; expenses: number; count: number };
+
+/** Periods "Letzte …" look back: pending bookings dated after today do not belong to them. "Dieser Monat" keeps them. */
+const looksBack = (p: Period): boolean => p !== "month";
+
+/**
+ * The income and expenses a card shows for its period. `query` is the search with which the list shows the same
+ * bookings, only when some are left out; its date replaces the range filter, so it names the first day too.
+ */
+export function periodFlow(p: Period, flow: FlowSums & { pendingAhead: FlowSums }): { income: number; expenses: number; query?: string } {
+    const { income, expenses, pendingAhead: ahead } = flow;
+    if (!looksBack(p) || !ahead.count) return { income, expenses };
+    return { income: income - ahead.income, expenses: expenses - ahead.expenses, query: `datum>=-${p}t NICHT (ist:vorgemerkt datum>heute)` };
+}

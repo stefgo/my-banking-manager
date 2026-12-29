@@ -33,6 +33,14 @@ public enum ListPeriod: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    /** "Letzter …": pending bookings dated after today do not belong to it. */
+    package var looksBack: Bool {
+        switch self {
+        case .lastMonth, .days30, .days90, .year: true
+        case .month, .all: false
+        }
+    }
+
     /** Over twelve months and more, the balance chart shows months instead of days. */
     package var grouping: SeriesGrouping {
         switch self {
@@ -93,10 +101,13 @@ public struct BookingsTarget: Hashable, Sendable {
     package let scope: AccountScope
     package let period: ListPeriod?
     package let filter: BookingFilter
+    /** Search the list starts with, in the search syntax of the web client. */
+    package let search: String
 
-    public init(scope: AccountScope, period: ListPeriod? = nil, filter: BookingFilter = BookingFilter()) {
+    public init(scope: AccountScope, period: ListPeriod? = nil, filter: BookingFilter = BookingFilter(), search: String = "") {
         self.scope = scope
         self.period = period
         self.filter = filter
+        self.search = search
     }
 }

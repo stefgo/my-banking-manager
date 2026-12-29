@@ -91,7 +91,9 @@ Zukunft, zeigt der Kopf keinen Betrag. `NICHT datum:…` zählt als Suche, nicht
     Eine Überweisung von heute bucht die Bank oft erst mit dem Datum von morgen, ihr Kontostand enthält
     sie aber schon. Ein Zeitraum bis heute zeigt solche Umsätze mit, in der Liste mit ihrem Tagessaldo, im
     Verlauf und in „Eingänge und Ausgaben“. Ein Zeitraum, der ausdrücklich heute endet, etwa
-    `datum<=9.12.2026`, lässt sie weg und zeigt den Saldo zum Ende des Tages.
+    `datum<=9.12.2026`, lässt sie weg und zeigt den Saldo zum Ende des Tages. Sind sie erst vorgemerkt, zählt
+    die Karte „Eingänge und Ausgaben“ der [Übersicht](uebersicht.md#die-karten) sie nur bei „Dieser Monat“, nicht
+    bei „Letzte 30 Tage“, „Letzte 90 Tage“ und „Letzte 12 Monate“.
 
 Hat ein Abruf keinen Saldo der Bank gebracht, steht neben den Knöpfen im Kopf **„Saldo der Bank vom … ·
 seitdem … Umsätze“**: Der Kontostand beruht auf einem älteren Saldo (siehe [Abruf ohne

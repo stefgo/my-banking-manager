@@ -10681,10 +10681,31 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                  pendingAhead:
+                    type: object
+                    properties:
+                      income:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      expenses:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      count:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                    required:
+                      - income
+                      - expenses
+                      - count
+                    description: The part of the sums above from pending bookings dated after today; a period that looks back leaves it out
                 required:
                   - income
                   - expenses
                   - count
+                  - pendingAhead
         default:
           description: Error
           content:

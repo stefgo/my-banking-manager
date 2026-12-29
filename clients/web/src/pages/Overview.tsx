@@ -24,7 +24,7 @@ import { SkeletonCard } from "../components/Skeleton";
 import { Loaded, LoadFailed } from "../components/Loaded";
 import { MenuButton } from "../components/menu";
 import type { MenuEntry } from "../lib/menus";
-import { changeBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, type Period } from "./overview/period";
+import { changeBaseDay, PERIOD_LABELS, PERIOD_LINKS, PERIOD_RANGES, periodBounds, periodFlow, type Period } from "./overview/period";
 import { dragSize, FULL_GRID_QUERY, pxToRows, rowsToPx, sizeLabel, spanOfSix, unitSpan } from "./overview/grid";
 import { Tip } from "../components/Tip";
 
@@ -580,11 +580,12 @@ function CashflowCard({ card }: { card: Card }) {
     const cfg = card.config as { scope: AccountScope; period: Period };
     const { from, to } = periodBounds(cfg.period);
     const flow = useCashflow(cfg.scope, from, to);
+    const sums = flow.data && periodFlow(cfg.period, flow.data);
     const { label } = useScopeLabel(cfg.scope);
     const open = useOpenTransactions();
     const wait = <span className="skel skel-sum" role="status" aria-label="Wird geladen" />;
     // The bookings the card adds up
-    const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, range: PERIOD_RANGES[cfg.period], stats: "reportable", dir } });
+    const show = (dir?: "in" | "out") => void open({ kind: "show", search: { scope: cfg.scope, range: PERIOD_RANGES[cfg.period], stats: "reportable", dir }, q: sums?.query });
     return (
         <section className="panel" aria-label="Eingänge und Ausgaben">
             <CardHead
@@ -597,20 +598,20 @@ function CashflowCard({ card }: { card: Card }) {
                 }
             />
             <div className="card-body">
-                {flow.isError && !flow.data ? (
+                {flow.isError && !sums ? (
                     <LoadFailed what="Summen" of={[flow]} compact />
                 ) : (
                     <div className="io">
                         <button title="Eingänge anzeigen" onClick={() => show("in")}>
                             <span className="io-ic in"><Ic icon={ArrowDownLeft} size={17} /></span>
                             <span className="muted small">Eingänge</span>
-                            {flow.data ? <Amt cents={flow.data.income} signed as="b" /> : wait}
+                            {sums ? <Amt cents={sums.income} signed as="b" /> : wait}
                         </button>
                         <button title="Ausgaben anzeigen" onClick={() => show("out")}>
                             <span className="io-ic"><Ic icon={ArrowUpRight} size={17} /></span>
                             <span className="muted small">Ausgaben</span>
                             {/* Refunds in categories of expenses may outweigh them: then the sign shows it */}
-                            {flow.data ? <Amt cents={flow.data.expenses} signed={flow.data.expenses > 0} as="b" /> : wait}
+                            {sums ? <Amt cents={sums.expenses} signed={sums.expenses > 0} as="b" /> : wait}
                         </button>
                     </div>
                 )}

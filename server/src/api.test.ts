@@ -1325,6 +1325,24 @@ describe("transaction search", () => {
         expect(await stats("categories", today)).toEqual({ sums: [{ categoryId: null, amount: -2500, count: 1 }] });
     });
 
+    it("names the pending bookings after today apart from the others of a period", async () => {
+        const { api } = await setUpSignedIn(t);
+        const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
+        const today = todayIso();
+        const book = async (days: number, amount: number, status: "booked" | "pending") =>
+            expect((await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: addDaysIso(today, days), amount, counterpartyName: "X", status })).status).toBe(200);
+        await book(0, -100, "pending");
+        await book(1, -2000, "booked");
+        await book(2, -30000, "pending");
+        await book(3, 400000, "pending");
+        const flow = async (to: string) => (await api("GET", `/api/stats/cashflow?scope=account:${cash.id}&from=${addDaysIso(today, -29)}&to=${to}`)).body;
+        expect(await flow(today)).toEqual({ income: 400000, expenses: -32100, count: 4, pendingAhead: { income: 400000, expenses: -30000, count: 2 } });
+        expect(await flow(addDaysIso(today, -1))).toEqual({ income: 0, expenses: 0, count: 0, pendingAhead: { income: 0, expenses: 0, count: 0 } });
+        // The search the card opens the list with finds the rest
+        const q = encodeURIComponent("datum>=-30t NICHT (ist:vorgemerkt datum>heute)");
+        expect((await api("GET", `/api/transactions?scope=account:${cash.id}&stats=reportable&q=${q}`)).body).toMatchObject({ total: -2100, count: 2 });
+    });
+
     it("closes an offline account and opens it again", async () => {
         const { api } = await setUpSignedIn(t);
         const cash = (await api<Account>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body;
@@ -1605,7 +1623,7 @@ describe("split bookings", () => {
     it("counts each share in its category and the booking once", async () => {
         const { api, a, b } = await setUpSplit();
         const q = "scope=all&from=2026-02-01&to=2026-02-28";
-        expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -1000, count: 2 });
+        expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -1000, count: 2, pendingAhead: { income: 0, expenses: 0, count: 0 } });
         const sums = (await api<{ sums: { categoryId: number | null; amount: number; count: number }[] }>("GET", `/api/stats/categories?${q}`)).body.sums;
         expect(sums.sort((x, y) => (x.categoryId ?? 0) - (y.categoryId ?? 0))).toEqual([
             { categoryId: null, amount: 500, count: 1 },
@@ -1614,7 +1632,7 @@ describe("split bookings", () => {
         ]);
         // A share in an excluded category does not count, the other one does
         t.vault.database.prepare("UPDATE categories SET flow = 'none' WHERE id = ?").run(b);
-        expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -300, count: 2 });
+        expect((await api("GET", `/api/stats/cashflow?${q}`)).body).toEqual({ income: 500, expenses: -300, count: 2, pendingAhead: { income: 0, expenses: 0, count: 0 } });
     });
 
     it("lists the bookings that count in figures, or only the others", async () => {

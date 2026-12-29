@@ -134,9 +134,9 @@ export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days:
  * `filter` narrows them like the list: only the shares in the picked categories (which then count even if excluded),
  * or only the shares on one side. Its arguments follow those of `ids`, `from` and `to`.
  */
-function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: FlowFilter = {}): { sql: string; args: number[] } {
+function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: FlowFilter = {}): { sql: string; args: (number | string)[] } {
     const where: string[] = [];
-    const args: number[] = [];
+    const args: (number | string)[] = [];
     if (filter.category && filter.category !== "all") {
         const picked = pickedCategories(db, filter.category);
         const parts: string[] = [];
@@ -146,6 +146,10 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
         args.push(...picked.ids);
     } else {
         where.push(reportableShare(db));
+    }
+    if (filter.pendingAfter) {
+        where.push("t.booking_date > ? AND (SELECT r.status FROM transaction_records r WHERE r.id = t.record_id) = 'pending'");
+        args.push(filter.pendingAfter);
     }
     const side = shareSide(db);
     if (filter.dir === "in" || filter.dir === "out") where.push(`${side} = '${filter.dir}'`);
@@ -167,16 +171,26 @@ function flowQuery(db: Db, ids: number[], select: string, tail = "", filter: Flo
 export interface FlowFilter {
     category?: string;
     dir?: "all" | "in" | "out";
+    /** Only pending bookings dated after this day. */
+    pendingAfter?: string;
 }
 
 /** The last day of a period of the figures: one that ends today runs on to the newest booking, as the list does. */
 const statsEnd = (db: Db, ids: number[], to: string, today: string): string => (to === today ? lastDay(db, ids, today) : to);
 
-export function cashflow(db: Db, viewer: Viewer, scope: AccountScope, from: string, to: string, today = todayIso()): { income: number; expenses: number; count: number } {
+type FlowSums = { income: number; expenses: number; count: number };
+
+/** Income and expenses of a period; `pendingAhead` is the part of them from pending bookings dated after today. */
+export function cashflow(db: Db, viewer: Viewer, scope: AccountScope, from: string, to: string, today = todayIso()): FlowSums & { pendingAhead: FlowSums } {
     const ids = accountsInScope(db, viewer, scope);
-    if (!ids.length) return { income: 0, expenses: 0, count: 0 };
-    const q = flowQuery(db, ids, "count(DISTINCT t.id) AS count");
-    return db.prepare(q.sql).get(...ids, from, statsEnd(db, ids, to, today), ...q.args) as { income: number; expenses: number; count: number };
+    const none: FlowSums = { income: 0, expenses: 0, count: 0 };
+    if (!ids.length) return { ...none, pendingAhead: none };
+    const end = statsEnd(db, ids, to, today);
+    const sums = (filter?: FlowFilter) => {
+        const q = flowQuery(db, ids, "count(DISTINCT t.id) AS count", "", filter);
+        return db.prepare(q.sql).get(...ids, from, end, ...q.args) as FlowSums;
+    };
+    return { ...sums(), pendingAhead: end > today ? sums({ pendingAfter: today }) : none };
 }
 
 /** Income and expenses per day over the days of the balance series, as the cashflow counts them or narrowed by `filter`; every day has a point. */
