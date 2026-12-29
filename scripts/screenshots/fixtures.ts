@@ -1326,13 +1326,14 @@ export function forecast(q: { scope: string }) {
         today: TODAY,
         accounts: ids.map((id) => {
             const dates = bookings.filter((t) => t.accountId === id).map((t) => t.bookingDate).sort();
-            return { id, balance: startOf(id) + sumOf(bookings.filter((t) => t.accountId === id && t.bookingDate <= TODAY)), asOf: TODAY, first: dates[0] ?? null };
+            return { id, balance: startOf(id) + sumOf(bookings.filter((t) => t.accountId === id && t.status === "booked" && t.bookingDate <= TODAY)), asOf: TODAY, first: dates[0] ?? null };
         }),
         bookings: bookings.map((t) => ({
             id: t.id,
             accountId: t.accountId,
             date: t.bookingDate,
             amount: t.amount,
+            pending: t.status === "pending",
             key: seriesKey({ creditorId: t.creditorId, mandateId: t.mandateId, iban: t.counterpartyIban, name: t.counterpartyName }),
             iban: t.counterpartyIban,
             name: t.counterpartyName,

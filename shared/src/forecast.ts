@@ -28,6 +28,8 @@ export interface ForecastBooking {
     accountId: number;
     date: string;
     amount: number;
+    /** Not in the balances of the accounts yet: it counts on its day, or on the first day of the forecast if that has passed. */
+    pending?: boolean;
     /** What tells the payments of one contract from others, see `seriesKey`; "" if nothing does. */
     key: string;
     iban: string | null;
@@ -38,7 +40,7 @@ export interface ForecastBooking {
 
 export interface ForecastAccount {
     id: number;
-    /** At the end of the day the forecast starts: with the bookings up to `start`, without those dated later. */
+    /** At the end of the day the forecast starts: with the bookings up to `start`, without those dated later and without pending ones. */
     balance: number;
     /** Up to which day the bookings are known. */
     asOf: string;
@@ -46,7 +48,7 @@ export interface ForecastAccount {
     first: string | null;
 }
 
-export type KnownSource = "booking" | "scheduled" | "standing" | "transfer";
+export type KnownSource = "booking" | "pending" | "scheduled" | "standing" | "transfer";
 
 /** A payment that is certain: its date already on a banking day, the amount with its sign. */
 export interface ForecastKnown {
@@ -64,7 +66,7 @@ export interface ForecastInput {
     today: string;
     /**
      * The day the forecast starts, when the newest booking is dated after today: the bank books a transfer of today
-     * often for tomorrow, and its balance holds it already. The bookings up to it are in the balances of the accounts.
+     * often for tomorrow, and its balance holds it already. The booked bookings up to it are in the balances of the accounts.
      */
     start?: string;
     accounts: readonly ForecastAccount[];
@@ -455,7 +457,12 @@ export function forecast(input: ForecastInput, options: ForecastOptions = {}): F
         const day = toDay(b.date);
         if (day <= today) continue;
         taken.push({ ...b, day });
-        if (day > first && day <= end) items.push({ accountId: b.accountId, date: b.date, amount: b.amount, name: b.name, source: "booking" });
+        if (!b.pending && day > first && day <= end) items.push({ accountId: b.accountId, date: b.date, amount: b.amount, name: b.name, source: "booking" });
+    }
+    // Every pending one, transfers between the accounts as well: the other side may be booked and in a balance already
+    for (const b of input.bookings) {
+        const day = Math.max(toDay(b.date), next);
+        if (b.pending && ids.has(b.accountId) && day <= end) items.push({ accountId: b.accountId, date: toIso(day), amount: b.amount, name: b.name, source: "pending" });
     }
     const recent = bookings.filter((b) => toDay(b.date) >= today - 30).map((b) => ({ b, day: toDay(b.date) }));
     const used = new Set<number>();

@@ -11,13 +11,13 @@ zusammenstellt.
 
 | Karte | Zeigt |
 |---|---|
-| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, die Änderung über den Zeitraum des Verlaufs („seit 30 Tagen“ oder „seit 90 Tagen“, ab dem Saldo am Ende des Tags davor) und den Verlauf über 30 oder 90 Tage, bis zum letzten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die [Prognose](#prognose) der nächsten 30 Tage; sie beginnt, wo der Verlauf endet. Eine Linie „Heute“ markiert den heutigen Tag, die Fläche der Prognose ist blasser als die des Verlaufs. Oben rechts wechselst du zwischen **30 Tage** und **90 Tage**. |
+| **Saldo mit Verlauf** | Saldo eines Kontos, einer Gruppe, einer [Auswahl](#konten-einer-karte) oder aller Konten, ohne [vorgemerkte Umsätze](umsaetze.md#betrag-im-kopf), die Änderung über den Zeitraum des Verlaufs („seit 30 Tagen“ oder „seit 90 Tagen“, ab dem Saldo am Ende des Tags davor) und den Verlauf über 30 oder 90 Tage, bis zum letzten gebuchten Umsatz, auch wenn die Bank ihn erst für morgen bucht. Die gestrichelte Linie ist die [Prognose](#prognose) der nächsten 30 Tage; sie beginnt, wo der Verlauf endet. Eine Linie „Heute“ markiert den heutigen Tag, die Fläche der Prognose ist blasser als die des Verlaufs. Oben rechts wechselst du zwischen **30 Tage** und **90 Tage**. |
 | **Kontogruppen** | Die Kontogruppen mit ihren Summen, ohne [vorgemerkte Umsätze](umsaetze.md#betrag-im-kopf), bis zu vier Ebenen tief. Unter einer Gruppe stehen die Symbole ihrer Konten oder, wenn sie Untergruppen hat, die Zahl der Konten. |
 | **Letzte Umsätze** | Die neuesten Umsätze, auf Wunsch nur eines Kontos, einer Kategorie oder nur vorgemerkte. Der Tag steht am Rand neben seinem ersten Umsatz, das Konto mit Symbol unter dem Namen; bei mehreren Umsätzen an einem Tag steht am letzten die Summe des Tages. Ein Klick öffnet die Details; sie schließen sich, sobald der Umsatz nicht mehr in der Karte steht. |
 | **Eingänge und Ausgaben** | Summen im Monat, Vormonat, in 30 oder 90 Tagen oder in den letzten 12 Monaten (365 Tage bis heute, wie der Filter „12 Monate“ unter Umsätze), ohne Umbuchungen zwischen eigenen Konten und ohne [zurückgegebene Lastschriften](umsaetze.md#details-eines-umsatzes). Eine Erstattung in einer Kategorie, die [als Ausgabe zählt](kategorien-regeln.md#wie-kategorien-zählen), senkt die Ausgaben, statt als Eingang zu zählen; übersteigen die Erstattungen die Ausgaben, steht dort ein Plus. Ein Klick auf einen Betrag oder auf den Verweis unten, etwa **Umsätze des Monats** oder **Umsätze der 30 Tage**, zeigt, was darin steckt. |
 | **Demnächst** | Die nächsten Termine der Dauer- und Terminaufträge, jeder mit seinem Tag als Kalenderblatt. Bis zu 14 Tage im Voraus steht dabei, wie lange es noch dauert, etwa „in 5 Tagen“. Geht ein Auftrag auf ein eigenes Konto, steht es hinter ⇆. |
 | **Kategorie im Monat** | Die Summe einer Kategorie im gewählten Zeitraum, ohne zurückgegebene Lastschriften. Ein Klick darauf zeigt die Umsätze der Kategorie in diesem Zeitraum. |
-| **Termine** | Die kommenden [Termine](konten.md#konten-ordnen) aus den Infos der Konten und Kontogruppen, standardmäßig die nächsten 90 Tage. Für eine Gruppe zählen auch ihre Untergruppen und deren Konten, aufgelöste Konten nicht. Auch hier steht bis zu 14 Tage im Voraus, wie lange es noch dauert. Ein Termin mit Saldo zeigt den Saldo von heute. Ein Klick auf einen Termin zeigt die Umsätze des Kontos oder der Gruppe mit aufgeklappten Infos. |
+| **Termine** | Die kommenden [Termine](konten.md#konten-ordnen) aus den Infos der Konten und Kontogruppen, standardmäßig die nächsten 90 Tage. Für eine Gruppe zählen auch ihre Untergruppen und deren Konten, aufgelöste Konten nicht. Auch hier steht bis zu 14 Tage im Voraus, wie lange es noch dauert. Ein Termin mit Saldo zeigt den Saldo von heute, ohne vorgemerkte Umsätze. Ein Klick auf einen Termin zeigt die Umsätze des Kontos oder der Gruppe mit aufgeklappten Infos. |
 
 [Aufgelöste Konten](konten.md#konto-auflösen) zählen in keinem Saldo mit. Ohne ein offenes Konto
 zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
@@ -26,11 +26,14 @@ zeigen „Saldo mit Verlauf“ und „Kontogruppen“ keinen Betrag.
 
 Hakst du in den Einstellungen von „Saldo mit Verlauf“ **Prognose** an, zeigt die gestrichelte Linie den
 erwarteten Saldo der nächsten 30 Tage. Unter dem Diagramm steht der tiefste Stand mit Datum. Ein Klick darauf
-oder **So entsteht die Prognose** im Menü `…` der Karte zeigt, woraus sie sich zusammensetzt:
+oder **So entsteht die Prognose** im Menü `…` der Karte zeigt, woraus sie sich zusammensetzt.
+Sie beginnt beim gebuchten Saldo von heute. Dazu kommen:
 
 - **Feste Zahlungen** an ihrem Tag: Umsätze, die die Bank schon für später gebucht hat, mit MBM gesendete
   Überweisungen, Terminüberweisungen und Daueraufträge, dazu Zahlungen, die jeden Monat kommen, etwa Gehalt,
   Miete oder Abos. Diese erkennt MBM an Mandat, IBAN oder Namen, an ihrem Tag und ihrem Betrag.
+- **Vorgemerkte Umsätze** am Tag ihrer Wertstellung. Ist der Tag schon da oder vorbei, zählen sie am nächsten Tag. Sie
+  stehen unter „Feste Zahlungen“ als „vorgemerkt“.
 - **Alles andere** als Betrag je Tag, getrennt nach Eingängen und Ausgaben: je zur Hälfte das Mittel der
   letzten 12 Monate und die gleichen 30 Tage des Vorjahrs, mit der Steigerung eines Jahres. Ein einzelner
   Umsatz über einem durchschnittlichen Monat, etwa ein Autokauf, zählt nicht mit.

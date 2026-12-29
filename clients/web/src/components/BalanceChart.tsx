@@ -127,7 +127,8 @@ function BalanceSeriesChart({
     const animate = drawnKey !== drawKey && !reducedMotion();
     const id = useId().replace(/:/g, "");
     const points = useMemo<ChartPoint[]>(() => {
-        const past = series.data?.points ?? [];
+        // The booked balance, as beside the chart; the forecast adds the pending bookings
+        const past = (series.data?.points ?? []).map((p) => ({ date: p.date, balance: p.booked }));
         if (group && group !== "day") return groupSeries(past, group).map((g) => ({ date: g.date, balance: g.balance, group: g }));
         const last = past.at(-1);
         // Only a forecast that starts where the line ends: after a fetch one of the two may be newer

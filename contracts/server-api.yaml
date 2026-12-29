@@ -10388,7 +10388,7 @@ paths:
                     required:
                       - date
                       - balance
-                    description: The balance today the forecast starts from, without bookings dated later
+                    description: The balance today the forecast starts from, without bookings dated later and without pending ones
                   points:
                     type: array
                     items:
@@ -10422,11 +10422,12 @@ paths:
                         name:
                           type: string
                         source:
-                          description: "booking: dated later; transfer: sent with MBM and not booked yet; series: comes every month"
+                          description: "booking: dated later; pending: not booked yet, on its day or the first one ahead; transfer: sent with MBM and not booked yet; series: comes every month"
                           anyOf:
                             - type: string
                               enum:
                                 - booking
+                                - pending
                                 - transfer
                                 - scheduled
                                 - standing

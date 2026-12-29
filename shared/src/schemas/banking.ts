@@ -595,7 +595,7 @@ export const SeriesResponse = z.object({
 
 export const ForecastQuery = z.object({ scope: AccountScope.default("all") });
 export const ForecastResponse = z.object({
-    start: SeriesPoint.describe("The balance today the forecast starts from, without bookings dated later"),
+    start: SeriesPoint.describe("The balance today the forecast starts from, without bookings dated later and without pending ones"),
     points: z.array(SeriesPoint).describe("One per day after today. Empty without an open account"),
     items: z
         .array(
@@ -604,7 +604,7 @@ export const ForecastResponse = z.object({
                 date: IsoDate,
                 amount: Cents,
                 name: z.string(),
-                source: z.enum(["booking", "transfer", "scheduled", "standing", "series"]).describe("booking: dated later; transfer: sent with MBM and not booked yet; series: comes every month"),
+                source: z.enum(["booking", "pending", "transfer", "scheduled", "standing", "series"]).describe("booking: dated later; pending: not booked yet, on its day or the first one ahead; transfer: sent with MBM and not booked yet; series: comes every month"),
             }),
         )
         .describe("Payments on their day"),

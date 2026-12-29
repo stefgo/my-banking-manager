@@ -30,6 +30,7 @@ export const lowestAmount = (f: ForecastResponse): string => (lowestToday(f) ? f
 
 export const SOURCE_LABELS: Record<ForecastResponse["items"][number]["source"], string> = {
     booking: "schon gebucht",
+    pending: "vorgemerkt",
     transfer: "gesendete Überweisung",
     scheduled: "Terminüberweisung",
     standing: "Dauerauftrag",

@@ -28,8 +28,10 @@ Nothing inside an HTML comment is published.
   Schon übernommene Konten behalten ihre Kennung.
 - **Tagessaldo in der Umsatzliste:** Er zählte vorgemerkte Umsätze mit, die Tagessumme daneben aber nicht. Beide
   passten dann nicht zusammen. Jetzt zählt der Tagessaldo nur gebuchte Umsätze.
-- **Kontostand ohne vorgemerkte Umsätze:** Der Kopf der Umsätze, die Seitenleiste und die Karte „Kontogruppen“ der
-  Übersicht zeigen jetzt den gebuchten Saldo, passend zum Tagessaldo. Im Kopf stehen die vorgemerkten Umsätze getrennt
-  darunter. Die Saldo-Karte der Übersicht, Verlauf und Prognose zählen sie weiter mit.
+- **Kontostand ohne vorgemerkte Umsätze:** Der Kopf der Umsätze, der Verlauf, die Seitenleiste, die Karten der
+  Übersicht und die iOS-App zeigen jetzt den gebuchten Saldo, passend zum Tagessaldo. Im Kopf stehen die vorgemerkten
+  Umsätze getrennt darunter.
+- **Prognose mit vorgemerkten Umsätzen:** Sie beginnt beim gebuchten Saldo von heute und rechnet vorgemerkte Umsätze an
+  ihrem Tag ein, überfällige am nächsten. „So entsteht die Prognose“ nennt sie einzeln als „vorgemerkt“.
 - **Tag vorgemerkter Umsätze:** Vorgemerkte Umsätze der Bank stehen jetzt unter dem Tag ihrer Wertstellung, wenn die
   Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.

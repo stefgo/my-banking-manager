@@ -18,7 +18,7 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { accountFilter, type Viewer } from "./access.js";
-import { accountsInScope, balanceAt } from "./accounts.js";
+import { accountsInScope, balancesOf } from "./accounts.js";
 import { knownRuns, normIban, ownIbans } from "./orders.js";
 import { readBookings } from "./bookingview.js";
 import { live, notReturned } from "./bookingsql.js";
@@ -29,7 +29,9 @@ const LOOK_BACK_DAYS = 14;
 /** A transfer sent before so many days is booked, or will not be. */
 const TRANSFER_DAYS = 5;
 
-function loadAccounts(db: Db, ids: number[], today: string, start: string): ForecastAccount[] {
+function loadAccounts(db: Db, ids: number[], today: string): ForecastAccount[] {
+    // The start is the day of the newest booked booking or later, so the booked balance is that of the start
+    const booked = new Map(balancesOf(db, ids).map((a) => [a.id, a.booked]));
     const rows = db
         .prepare(
             `SELECT a.id, a.connection_id, s.transactions_fetched_at AS fetched, (SELECT MIN(t.booking_date) FROM transactions t WHERE t.account_id = a.id AND ${live("t")}) AS first
@@ -39,16 +41,16 @@ function loadAccounts(db: Db, ids: number[], today: string, start: string): Fore
     return rows.map((r) => {
         // Offline accounts are kept by hand and count as up to date
         const fetched = r.connection_id === null || r.fetched === null ? today : toIsoDate(new Date(r.fetched));
-        return { id: r.id, balance: balanceAt(db, r.id, start), asOf: fetched < today ? fetched : today, first: r.first };
+        return { id: r.id, balance: booked.get(r.id) ?? 0, asOf: fetched < today ? fetched : today, first: r.first };
     });
 }
 
 function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, from: string): ForecastBooking[] {
-    const rows = readBookings<{ edited: string | null }>(
+    const rows = readBookings<{ edited: string | null; heldPending: number }>(
         db,
         {
-            columns: "e.value AS edited",
-            joins: "LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'",
+            columns: "e.value AS edited, (t.status = 'pending' AND (b.has_bank_balance = 0 OR t.source = 'bank')) AS heldPending",
+            joins: "JOIN account_balances b ON b.account_id = t.account_id LEFT JOIN transaction_edits e ON e.transaction_id = t.id AND e.field = 'counterparty'",
             where: `t.account_id IN (${ids.map(() => "?").join(",")}) AND t.booking_date >= ? AND ${live("t")} AND ${notReturned("t")} AND t.source <> 'adjustment'`,
             order: "t.booking_date, t.id",
         },
@@ -57,7 +59,8 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
     );
     // A settled booking and its settling booking (same account) change nothing together
     return rows
-        .filter((b) => settlementOf(b) === null)
+        // Beside a balance of the bank, a pending booking by hand or from a file never counts (view account_balances)
+        .filter((b) => settlementOf(b) === null && (b.status === "booked" || b.heldPending === 1))
         .map((b) => {
             const iban = b.counterpartyIban ? normIban(b.counterpartyIban) : null;
             const name = b.ultimateParty || b.counterpartyName;
@@ -66,6 +69,7 @@ function loadBookings(db: Db, ids: number[], own: ReadonlyMap<string, number>, f
                 accountId: b.accountId,
                 date: b.bookingDate,
                 amount: b.amount,
+                pending: b.status === "pending",
                 // The bank's name: a rule may have renamed only some of the payments
                 key: seriesKey({ creditorId: b.creditorId, mandateId: b.mandateId, iban, name }),
                 iban,
@@ -98,9 +102,9 @@ function sentTransfers(db: Db, viewer: Viewer, own: ReadonlyMap<string, number>,
 
 export function forecastInput(db: Db, viewer: Viewer, scope: AccountScope, today = todayIso()): ForecastInput {
     const inScope = accountsInScope(db, viewer, scope);
-    // Where the balance series ends: the forecast goes on from there
-    const start = lastDay(db, inScope, today);
-    const accounts = inScope.length ? loadAccounts(db, inScope, today, start) : [];
+    // Where the balance series ends: the forecast goes on from there, with the pending bookings to come
+    const start = lastDay(db, inScope, today, true);
+    const accounts = inScope.length ? loadAccounts(db, inScope, today) : [];
     if (accounts.length === 0) return { today, accounts: [], bookings: [], known: [] };
     const own = ownIbans(db);
     return {

@@ -106,7 +106,7 @@ describe("coming dates", () => {
     const d = (key: string, date: string, balance = false): InfoDate => ({ key, date, amount: null, balance });
     const group = (id: number, parentId: number | null, dates: InfoDate[]): AccountGroup => ({ id, parentId, name: `G${id}`, icon: "folder", color: "neutral", position: id, info: { attributes: [], notes: "", dates } });
     const account = (id: number, groupId: number | null, dates: InfoDate[], closedOn: string | null = null, balance = 0) =>
-        ({ id, groupId, name: `A${id}`, closedOn, balance, info: { attributes: [], notes: "", dates } }) as unknown as Account;
+        ({ id, groupId, name: `A${id}`, closedOn, balance: balance - 700, bookedBalance: balance, info: { attributes: [], notes: "", dates } }) as unknown as Account;
     const groups = [group(1, null, [d("G1", "2026-12-10")]), group(2, 1, [d("G2", "2026-12-05")]), group(3, null, [d("G3", "2026-12-06")])];
     const accounts = [
         account(10, 2, [d("A10 vorbei", "2026-12-03"), d("A10", "2026-12-05"), d("A10 später", "2027-03-01")]),
@@ -132,7 +132,7 @@ describe("coming dates", () => {
         expect(keys(comingDates("group:2,account:11", groups, accounts, "2026-12-04", 30, 10))).toEqual(["A11", "G2", "A10"]);
     });
 
-    it("shows the balance of today in place of an amount: of the account, or of the open accounts of the group and its subgroups", () => {
+    it("shows the balance of today, without pending bookings, in place of an amount: of the account, or of the open accounts of the group and its subgroups", () => {
         const fixed: InfoDate = { key: "Rate", date: "2026-12-05", amount: -5000, balance: false };
         const gs = [group(1, null, [d("G1", "2026-12-05", true)]), group(2, 1, []), group(3, null, [d("G3", "2026-12-05", true)])];
         const as = [

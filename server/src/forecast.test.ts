@@ -43,11 +43,48 @@ describe("GET /api/stats/forecast", () => {
         const giro = await account("Giro");
         book(giro, "2026-11-16", -1000, "Markt", { status: "pending" });
         const f = await forecast();
-        const { points } = (await api<{ points: { date: string; balance: number }[] }>("GET", "/api/stats/series?days=30")).body;
-        expect(points.at(-1)).toMatchObject(f.start);
-        expect(f.start).toEqual({ date: TODAY, balance: 99000 });
+        const { points } = (await api<{ points: { date: string; booked: number }[] }>("GET", "/api/stats/series?days=30")).body;
+        expect(points.at(-1)).toMatchObject({ date: f.start.date, booked: f.start.balance });
+        // The balance of today is the booked one; what is pending since yesterday comes on the next day
+        expect(f.start).toEqual({ date: TODAY, balance: 100000 });
+        expect(brief(f)).toEqual(["2026-11-18 -1000 Markt pending"]);
+        expect(f.points[0]).toEqual({ date: "2026-11-18", balance: 99000 });
         expect(f.points.map((p) => p.date)).toEqual(Array.from({ length: 30 }, (_, i) => addDaysIso(TODAY, i + 1)));
         expect(f).toMatchObject({ asOf: null, rest: { perDay: 0, total: 0, missing: [giro] } });
+    });
+
+    it("counts a pending booking on its later day and starts today all the same", async () => {
+        const giro = await account("Giro");
+        book(giro, "2026-11-20", -2500, "Miete", { status: "pending" });
+        const f = await forecast();
+        const { points } = (await api<{ points: { date: string; booked: number }[] }>("GET", "/api/stats/series?days=30")).body;
+        expect(points.at(-1)).toMatchObject({ date: TODAY, booked: 100000 });
+        expect(f.start).toEqual({ date: TODAY, balance: 100000 });
+        expect(brief(f)).toEqual(["2026-11-20 -2500 Miete pending"]);
+        expect(f.points.slice(0, 3).map((p) => p.balance)).toEqual([100000, 100000, 97500]);
+        expect(f.points.at(-1)!.balance).toBe(97500);
+    });
+
+    it("counts pending bookings of the bank only, beside a balance of the bank", async () => {
+        const giro = await account("Giro");
+        makeBankAccount(db(), giro);
+        setBankBalance(db(), giro, 100000, TODAY);
+        book(giro, "2026-11-16", -1000, "Bank", { status: "pending", source: "bank" });
+        book(giro, "2026-11-16", -700, "Datei", { status: "pending" });
+        const f = await forecast();
+        expect(f.start.balance).toBe(100000);
+        expect(brief(f)).toEqual(["2026-11-18 -1000 Bank pending"]);
+    });
+
+    it("counts the pending side of a transfer whose other side is booked", async () => {
+        const giro = await account("Giro");
+        const cash = await account("Bargeld");
+        const from = book(giro, "2026-11-16", -20000, "Automat", { status: "pending" });
+        const to = book(cash, "2026-11-16", 20000, "Giro", { source: "manual" });
+        insertCounterLink(db(), { fromId: from, toId: to, created: false, origin: "user", ruleId: null });
+        const f = await forecast();
+        expect(f.start.balance).toBe(220000);
+        expect(f.points.at(-1)!.balance).toBe(200000);
     });
 
     it("starts after a booking dated later, with it in the balance, as the series does", async () => {

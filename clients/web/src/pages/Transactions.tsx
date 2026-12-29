@@ -102,7 +102,7 @@ function TransactionList() {
     const items = useMemo(() => list.data?.items ?? [], [list.data]);
     const order = useMemo(() => listOrder(items), [items]);
     // Booked balance at the end of each day, to match the booked bookings below it (pending ones stand in
-    // their own block); same request as the daily balance chart, which counts pending ones too
+    // their own block); same request as the daily balance chart
     const series = useSeries(search.scope, 90, listRange, span);
     const balances = useMemo(() => new Map(series.data?.points.map((p) => [p.date, p.booked])), [series.data]);
     useListedTx(list);
@@ -119,7 +119,12 @@ function TransactionList() {
     const seriesPoints = series.data?.points;
     // With a sum in the head the chart shows the bookings it adds up
     const listed = useMemo(
-        () => (shownFigure.kind === "sum" ? { items, from: seriesPoints?.[0]?.date, to: seriesPoints?.at(-1)?.date } : undefined),
+        () => {
+            if (shownFigure.kind !== "sum") return undefined;
+            // The series ends with the newest booked booking; a pending one may be dated later
+            const last = seriesPoints?.at(-1)?.date;
+            return { items, from: seriesPoints?.[0]?.date, to: last && items.reduce((d, t) => (t.bookingDate > d ? t.bookingDate : d), last) };
+        },
         [shownFigure.kind, items, seriesPoints],
     );
     const listView = JSON.stringify([search.scope, search.cat, validQ, search.dir, search.stats, listRange]);
