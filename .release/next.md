@@ -52,3 +52,5 @@ Nothing inside an HTML comment is published.
 ### Dependency updates
 
 - `fast-xml-parser` 5.12.1 → 5.12.2
+- `@fontsource-variable/geist` 5.3.1 → 6.0.0
+- `@fontsource-variable/geist-mono` 5.3.1 → 6.0.0
