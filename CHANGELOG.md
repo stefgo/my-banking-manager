@@ -1,3 +1,71 @@
+## [0.15.0](https://github.com/stefgo/my-banking-manager/compare/v0.14.0...v0.15.0) (2026-12-29)
+
+### Verbessert
+
+- **Freigabe in der App beim Abruf:** Wartet ein Abruf auf die Freigabe in der App deiner Bank, bleibt oben eine große
+  Meldung stehen, bis du freigibst oder die Zeit abläuft. Mit „Abbrechen“ beendest du den Abruf direkt dort. Bisher
+  verschwand der Hinweis nach wenigen Sekunden.
+- **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
+  gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
+  Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.
+- **Umsätze nach Konto und Kategorie filtern:** Öffnest du die Umsatzliste nicht über ein Konto oder eine Kategorie,
+  etwa über „Alle Umsätze“, eine Suche, eine Regel oder die Karten „Eingänge und Ausgaben“ und „Letzte Umsätze“,
+  stehen jetzt immer beide Filter in der Leiste. Bisher fehlte dort der Kontofilter.
+- **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
+  Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
+
+### Behoben
+
+- **Ein fehlender Saldo hält die anderen Konten nicht mehr auf:** Liefert die Bank über FinTS oder Enable
+  Banking für ein Konto keinen Saldo, bekam bisher kein Konto dieser Anmeldung etwas Neues. Jetzt bleibt
+  nur bei diesem Konto der alte Saldo stehen, und das Ergebnis des Abrufs nennt es.
+- **Konten in mehreren Währungen unter einer IBAN (Enable Banking):** MBM hielt sie für ein Konto. Das
+  Eurokonto ließ sich dann nicht übernehmen oder blieb ohne Saldo. Jetzt werden sie unterschieden.
+  Schon übernommene Konten behalten ihre Kennung.
+- **Tagessaldo in der Umsatzliste:** Er zählte vorgemerkte Umsätze mit, die Tagessumme daneben aber nicht. Beide
+  passten dann nicht zusammen. Jetzt zählt der Tagessaldo nur gebuchte Umsätze.
+- **Kontostand ohne vorgemerkte Umsätze:** Der Kopf der Umsätze, der Verlauf, die Seitenleiste, die Karten der
+  Übersicht und die iOS-App zeigen jetzt den gebuchten Saldo, passend zum Tagessaldo. Im Kopf stehen die vorgemerkten
+  Umsätze getrennt darunter.
+- **Prognose mit vorgemerkten Umsätzen:** Sie beginnt beim gebuchten Saldo von heute und rechnet vorgemerkte Umsätze an
+  ihrem Tag ein, überfällige am nächsten. „So entsteht die Prognose“ nennt sie einzeln als „vorgemerkt“.
+- **Eingänge und Ausgaben in der Übersicht:** „Letzte 30 Tage“, „Letzte 90 Tage“ und „Letzte 12 Monate“ zählen
+  vorgemerkte Umsätze mit einem Datum nach heute nicht mehr mit, im Browser und in der iOS-App. „Dieser Monat“ zählt
+  sie weiter.
+- **Tag vorgemerkter Umsätze:** Vorgemerkte Umsätze der Bank stehen jetzt unter dem Tag ihrer Wertstellung, wenn die
+  Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
+- **Umsatzliste beim Scrollen:** Im hellen Design lief der Schatten der Karte als feine Linie links und rechts neben
+  Suche und Filtern vorbei. Jetzt verschwindet er mit der Karte dahinter.
+- **„So entsteht die Prognose“:** Ein Datum mit Jahreszahl passt jetzt in seine Spalte und läuft nicht mehr in den Namen
+  der Zahlung.
+
+### Dependency updates
+
+- `fast-xml-parser` 5.12.1 → 5.12.2
+- `@fontsource-variable/geist` 5.3.1 → 6.0.0
+- `@fontsource-variable/geist-mono` 5.3.1 → 6.0.0
+
+### Features
+
+* **abruf:** Freigabe in der App bleibt als Meldung stehen und lässt sich abbrechen ([ca4f34f](https://github.com/stefgo/my-banking-manager/commit/ca4f34f41cb881a73aaad47ab1e889ef09009d56))
+* **umsätze:** Konto- und Kategoriefilter in der Liste ohne gewähltes Konto ([4b4d022](https://github.com/stefgo/my-banking-manager/commit/4b4d0225c6365e6c00d300170a5c71d5b4888cd5))
+
+### Bug Fixes
+
+* **abruf:** Konto ohne Saldo hält die anderen nicht mehr auf ([fbc7dfa](https://github.com/stefgo/my-banking-manager/commit/fbc7dfa658837b48ec7e8b557b321e7af18dd3fb))
+* **deps:** update dependency fast-xml-parser to v5.12.2 ([#13](https://github.com/stefgo/my-banking-manager/issues/13)) ([85a1d02](https://github.com/stefgo/my-banking-manager/commit/85a1d026655c603a9a4f44fec4f52c5627dad900))
+* **deps:** update fontsource monorepo to v6 ([#14](https://github.com/stefgo/my-banking-manager/issues/14)) ([f32fd28](https://github.com/stefgo/my-banking-manager/commit/f32fd28419553d18143014966915335355adcd18))
+* **docker:** npm aus den Images entfernt ([29a2624](https://github.com/stefgo/my-banking-manager/commit/29a26246130c77d51090b6345fd92e0974d3d07e))
+* **übersicht:** „Letzte …“ ohne künftige vorgemerkte Umsätze ([30ec495](https://github.com/stefgo/my-banking-manager/commit/30ec49510cbcfb74ff3dd2eea46284e8e8bc4b4c))
+* **übersicht:** Datum mit Jahreszahl passt in „So entsteht die Prognose“ ([66518a5](https://github.com/stefgo/my-banking-manager/commit/66518a51f3892104d3e73e22f56e7be946f0d483))
+* **übersicht:** Saldo heute ohne vorgemerkte Umsätze, Prognose mit ihnen ([15bbdf2](https://github.com/stefgo/my-banking-manager/commit/15bbdf2b8d02f42917293e276e1c40a745467b20))
+* **umsätze:** Kartenschatten läuft beim Scrollen nicht neben den Filtern vorbei ([9d13af9](https://github.com/stefgo/my-banking-manager/commit/9d13af9f56b87c0f42858978fae4d032caf22813))
+* **umsätze:** Kontostand im Kopf ohne vorgemerkte Umsätze ([91a42d2](https://github.com/stefgo/my-banking-manager/commit/91a42d25ce8c69bdeab5cb069fdbdb0e005a705d))
+* **umsätze:** Tagessaldo ohne vorgemerkte Umsätze ([948dd29](https://github.com/stefgo/my-banking-manager/commit/948dd298aa4ebeff3ec64a3f1b80e187ace1647c))
+* **umsätze:** Vorgemerkte Umsätze unter ihrer Wertstellung ([351673b](https://github.com/stefgo/my-banking-manager/commit/351673b36afda15bcdd7e6487f10f4d62c024da7))
+* **web:** Details als Karte, Scrollbalken neben der Liste ([ab325ad](https://github.com/stefgo/my-banking-manager/commit/ab325ad4c409df332892505803861ae661cbc803))
+* **web:** Seitenleiste und Kontogruppen ohne vorgemerkte Umsätze ([5c0a5ee](https://github.com/stefgo/my-banking-manager/commit/5c0a5ee81672e3faee518938b8bff09ad242c0b1))
+
 ## [0.14.0](https://github.com/stefgo/my-banking-manager/compare/v0.13.0...v0.14.0) (2026-12-27)
 
 ### Neu
