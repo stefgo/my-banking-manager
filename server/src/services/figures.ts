@@ -17,15 +17,16 @@ type SeriesSpan = { from?: string; to?: string };
 /**
  * The last day of figures that end now: today, or the newest booking of `ids` when the bank dated it later. A transfer
  * made today is often booked for tomorrow, yet the balance of the bank holds it already. A closed account counts only
- * before the day it was closed.
+ * before the day it was closed. `bookedOnly`: pending bookings do not count, as for the balance of today: one with a
+ * later value date is not in it.
  */
-export function lastDay(db: Db, ids: number[], today = todayIso()): string {
+export function lastDay(db: Db, ids: number[], today = todayIso(), bookedOnly = false): string {
     if (!ids.length) return today;
     const newest = (
         db
             .prepare(
-                `SELECT MAX(t.booking_date) AS d FROM transactions t JOIN accounts a ON a.id = t.account_id
-                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND ${live("t")} AND (a.closed_on IS NULL OR t.booking_date < a.closed_on)`,
+                `SELECT MAX(t.booking_date) AS d FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN transaction_records r ON r.id = t.record_id
+                 WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND ${live("t")} AND (a.closed_on IS NULL OR t.booking_date < a.closed_on)${bookedOnly ? " AND r.status = 'booked'" : ""}`,
             )
             .get(...ids) as { d: string | null }
     ).d;
@@ -35,16 +36,16 @@ export function lastDay(db: Db, ids: number[], today = todayIso()): string {
 /**
  * First and last day of a series: the last `days` days, the days of `range` ("all" from the first booking) or a span
  * from the search (open start from the first booking, at most 730 days). What ends today runs on to the newest
- * booking (`lastDay`), so that its last day has the balance of the bank. Undefined when the span is empty.
+ * booking (`lastDay`, with `bookedOnly` the newest booked one), so that its last day has the balance of the bank. Undefined when the span is empty.
  */
-function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | undefined, today: string, span?: SeriesSpan): { from: string; to: string } | undefined {
+function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | undefined, today: string, span?: SeriesSpan, bookedOnly = false): { from: string; to: string } | undefined {
     const firstBooking = () => {
         const first = ids.length
             ? (db.prepare(`SELECT MIN(booking_date) AS d FROM transactions WHERE account_id IN (${ids.map(() => "?").join(",")}) AND ${live()}`).get(...ids) as { d: string | null }).d
             : null;
         return first && first < today ? first : addDaysIso(today, -29);
     };
-    const last = lastDay(db, ids, today);
+    const last = lastDay(db, ids, today, bookedOnly);
     if (span && (span.from || span.to)) {
         const to = span.to && span.to < last ? span.to : last;
         let from = span.from ?? firstBooking();
@@ -68,7 +69,7 @@ type DayBalance = { balance: number; booked: number };
  */
 export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): ({ date: string } & DayBalance)[] {
     const ids = accountsInScope(db, viewer, scope);
-    const bounds = seriesBounds(db, ids, days, range, today, span);
+    const bounds = seriesBounds(db, ids, days, range, today, span, true);
     if (!bounds) return [];
     const accounts = balancesOf(db, ids);
     const closed = accounts.filter((a) => a.closedOn !== null);

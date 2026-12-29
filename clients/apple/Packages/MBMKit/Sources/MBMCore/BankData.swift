@@ -270,7 +270,7 @@ public final class BankData {
         AccountTree.name(of: scope, groups: groups, accounts: accounts)
     }
 
-    /** Sum of the balances; a closed account counts 0 (web client: sumBalance). */
+    /** Sum of the balances; a closed account counts 0 (web client: sumBooked). */
     package func balance(of scope: AccountScope) -> Int {
         AccountTree.sumBalance(accounts(in: scope))
     }

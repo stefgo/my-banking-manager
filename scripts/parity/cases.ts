@@ -19,7 +19,7 @@ import {
     rhythmText, STATUS_LABEL, VOP_VIEW, needsSecondConfirm, type TransferForm,
 } from "../../clients/web/src/lib/transfer";
 import { changeableOf, changedFields, defaultRhythm, formOf } from "../../clients/web/src/lib/transferForm";
-import { accountsInScope, groupRows, groupSubtree, hasBalance, scopeName, sumBalance, type GroupCardConfig } from "../../clients/web/src/lib/tree";
+import { accountsInScope, groupRows, groupSubtree, hasBalance, scopeName, sumBooked, type GroupCardConfig } from "../../clients/web/src/lib/tree";
 import { forecastFlags } from "../../clients/web/src/pages/overview/forecast";
 import { periodBounds, type Period } from "../../clients/web/src/pages/overview/period";
 
@@ -143,7 +143,7 @@ const ACCOUNTS: { id: number; groupId: number | null; name: string; balance: num
 ];
 
 const groups = GROUPS.map((g) => ({ ...g, info: { dates: g.dates } })) as unknown as AccountGroup[];
-const accounts = ACCOUNTS.map((a) => ({ ...a, position: 0, closedOn: a.closed ? "2026-01-01" : null, info: { dates: a.dates } })) as unknown as Account[];
+const accounts = ACCOUNTS.map((a) => ({ ...a, bookedBalance: a.balance, position: 0, closedOn: a.closed ? "2026-01-01" : null, info: { dates: a.dates } })) as unknown as Account[];
 
 const SCOPES = ["all", "group:1", "group:2", "group:3", "group:4", "group:5", "group:6", "account:11", "account:14", "group:3,account:15", "group:5,account:16,group:2", "group:99", "account:99"];
 const CONFIGS: GroupCardConfig[] = [
@@ -175,7 +175,7 @@ const tree = {
     subtrees: GROUPS.map((g) => ({ id: g.id, ids: groupSubtree(groups, g.id) })),
     scopes: SCOPES.map((scope) => {
         const accs = accountsInScope(scope, groups, accounts);
-        return { scope, accountIds: accs.map((a) => a.id), sum: sumBalance(accs), hasBalance: hasBalance(accs), name: scopeName(scope, groups, accounts) };
+        return { scope, accountIds: accs.map((a) => a.id), sum: sumBooked(accs), hasBalance: hasBalance(accs), name: scopeName(scope, groups, accounts) };
     }),
     groupRows: CONFIGS.map((config) => ({
         config,

@@ -4,7 +4,7 @@ import { ArrowDown, ArrowDownLeft, ArrowDownRight, ArrowUp, ArrowUpRight, Check,
 import { CARD_LABELS, clampCardSize, routes, todayIso, type Account, type AccountScope, type Card, type Transaction } from "@mbm/shared";
 import { call } from "../lib/api";
 import { setCardsInCache, useAccounts, useAction, useCashflow, useCategoryIndex, useCategorySums, useForecast, useGroups, useProfile, useSeries, useTransactions, useUpcomingOrders } from "../lib/queries";
-import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, MAX_INDENT, scopeName, subtreeHasNone, sumBalance, type GroupCardConfig } from "../lib/tree";
+import { accountsInScope, categorySubtree, childRows, groupRows, hasBalance, MAX_INDENT, scopeName, subtreeHasNone, sumBooked, type GroupCardConfig } from "../lib/tree";
 import { dateText, plural } from "../lib/format";
 import { forecastFlags, lowestAmount, lowestLabel } from "./overview/forecast";
 import { getUi, ui, useUi } from "../lib/ui";
@@ -385,7 +385,7 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     const { label, ids } = useScopeLabel(cfg.scope);
     const sources = [useAccounts(), useGroups()];
     const loaded = sources.every((q) => q.data !== undefined);
-    const total = sumBalance(ids);
+    const total = sumBooked(ids);
     // Closed accounts alone, or none at all, have no balance
     const balance = hasBalance(ids);
     const forecast = useForecast(cfg.scope, cfg.forecast && balance).data;
@@ -396,7 +396,7 @@ function BalanceCard({ card, fixed }: { card: Card; fixed: boolean }) {
     // span the days do not count; a fixed value keeps one key per day.
     const baseDay = changeBaseDay(cfg.days);
     const base = useSeries(cfg.scope, 30, undefined, { from: baseDay, to: baseDay }).data?.points.find((p) => p.date === baseDay);
-    const delta = base ? total - base.balance : null;
+    const delta = base ? total - base.booked : null;
     const action = useAction();
     const open = useOpenTransactions();
     const setDays = (days: 30 | 90) => {

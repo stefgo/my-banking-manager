@@ -2,7 +2,7 @@
 // and categories: the rows of the edit dialog, what goes back to the server, and the coming dates.
 
 import { addDaysIso, centsToInput, isClosed, isValidIsoDate, parseAmount, scopeParts, type Account, type AccountGroup, type AccountScope, type Info, type InfoDate } from "@mbm/shared";
-import { accountsInScope, groupSubtree, hasBalance, sumBalance } from "./tree";
+import { accountsInScope, groupSubtree, hasBalance, sumBooked } from "./tree";
 
 export type InfoTarget = "account" | "group" | "category";
 
@@ -130,13 +130,13 @@ export interface ComingDate extends InfoDate {
 }
 
 /**
- * The current balance of an account or a group, the one dates with `balance` show: that of the
+ * The current balance of an account or a group without pending bookings, the one dates with `balance` show: that of the
  * account, or the sum of the open accounts of the group and its subgroups; null for a closed account
  * and a group without an open account.
  */
 export function currentBalance(owner: { kind: "account" | "group"; id: number }, groups: AccountGroup[], accounts: Account[]): number | null {
     const of = owner.kind === "account" ? accounts.filter((a) => a.id === owner.id) : accountsInScope(`group:${owner.id}`, groups, accounts);
-    return hasBalance(of) ? sumBalance(of) : null;
+    return hasBalance(of) ? sumBooked(of) : null;
 }
 
 /** What a date shows: its amount, the balance given, or nothing. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup, Category } from "@mbm/shared";
-import { accountTree, accountsInScope, accountsInTreeOrder, prunedTree, treeMembers, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBalance, sumBooked } from "./tree";
+import { accountTree, accountsInScope, accountsInTreeOrder, prunedTree, treeMembers, categoryColor, categoryPath, categorySubtree, childRows, dropPosition, groupRows, hasBalance, indexCategories, inScope, isChosen, isInSubtree, scopeName, subtreeHasNone, sumBooked } from "./tree";
 
 const NO_INFO = { attributes: [], notes: "", dates: [] };
 const group = (id: number, parentId: number | null, position: number, name = `G${id}`): AccountGroup => ({ id, parentId, name, icon: "folder", color: "neutral", position, info: NO_INFO });
@@ -74,8 +74,8 @@ describe("balances", () => {
     const closed = (a: Account): Account => ({ ...a, closedOn: "2026-11-01" });
 
     it("sums open accounts only", () => {
-        expect(sumBalance(accounts)).toBe(750);
-        expect(sumBalance([closed(accounts[0]!), accounts[1]!])).toBe(200);
+        expect(sumBooked(accounts)).toBe(750);
+        expect(sumBooked([closed(accounts[0]!), accounts[1]!])).toBe(200);
     });
 
     it("sums the booked balances of open accounts for the head", () => {
