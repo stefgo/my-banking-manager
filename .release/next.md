@@ -36,6 +36,9 @@ Nothing inside an HTML comment is published.
   Umsätze getrennt darunter.
 - **Prognose mit vorgemerkten Umsätzen:** Sie beginnt beim gebuchten Saldo von heute und rechnet vorgemerkte Umsätze an
   ihrem Tag ein, überfällige am nächsten. „So entsteht die Prognose“ nennt sie einzeln als „vorgemerkt“.
+- **Eingänge und Ausgaben in der Übersicht:** „Letzte 30 Tage“, „Letzte 90 Tage“ und „Letzte 12 Monate“ zählen
+  vorgemerkte Umsätze mit einem Datum nach heute nicht mehr mit, im Browser und in der iOS-App. „Dieser Monat“ zählt
+  sie weiter.
 - **Tag vorgemerkter Umsätze:** Vorgemerkte Umsätze der Bank stehen jetzt unter dem Tag ihrer Wertstellung, wenn die
   Bank einen nennt. Sind sie gebucht, gilt der Buchungstag. Schon vorhandene stellt der nächste Abruf um.
 - **Umsatzliste beim Scrollen:** Im hellen Design lief der Schatten der Karte als feine Linie links und rechts neben

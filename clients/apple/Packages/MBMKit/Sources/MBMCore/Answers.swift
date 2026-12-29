@@ -120,7 +120,9 @@ extension Forecast {
 }
 
 extension Cashflow {
-    init(_ c: Operations.Cashflow.Output.Ok.Body.JsonPayload) { self.init(income: c.income, expenses: c.expenses) }
+    init(_ c: Operations.Cashflow.Output.Ok.Body.JsonPayload) { 
+        self.init(income: c.income, expenses: c.expenses, aheadIncome: c.pendingAhead.income, aheadExpenses: c.pendingAhead.expenses, aheadCount: c.pendingAhead.count)
+    }
 }
 
 extension CategorySum {

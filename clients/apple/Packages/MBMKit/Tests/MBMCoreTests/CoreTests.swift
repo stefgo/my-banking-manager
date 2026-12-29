@@ -362,6 +362,13 @@ struct ListPeriodTests {
         #expect(["month", "lastMonth", "30", "90", "365"].map { ListPeriod(card: $0) } == [.month, .lastMonth, .days30, .days90, .year])
         #expect(ListPeriod(card: nil) == .month)
     }
+
+    @Test func pendingAheadOnlyThisMonth() {
+        let flow = Cashflow(income: 5_000, expenses: -3_000, aheadIncome: 1_000, aheadExpenses: -500, aheadCount: 2)
+        #expect(flow.shown(for: .month) == (5_000, -3_000, ""))
+        #expect(flow.shown(for: .days30) == (4_000, -2_500, "NICHT (ist:vorgemerkt datum>heute)"))
+        #expect(Cashflow(income: 5_000, expenses: -3_000).shown(for: .year) == (5_000, -3_000, ""))
+    }
 }
 
 @Suite("Sum of a category")

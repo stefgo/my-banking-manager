@@ -644,6 +644,9 @@ export const CashflowResponse = z.object({
     income: Cents,
     expenses: Cents.describe("Negative or zero"),
     count: z.number().int(),
+    pendingAhead: z
+        .object({ income: Cents, expenses: Cents, count: z.number().int() })
+        .describe("The part of the sums above from pending bookings dated after today; a period that looks back leaves it out"),
 });
 export const CategorySumsResponse = z.object({
     sums: z.array(z.object({ categoryId: Id.nullable(), amount: Cents, count: z.number().int() })),

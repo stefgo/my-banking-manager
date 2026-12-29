@@ -471,7 +471,9 @@ private struct CashflowCard: View {
 
     var body: some View {
         let days = period.figureDays()
-        CardLoader(key: "cashflow:\(scope.query):\(days.from):\(days.to)", load: { try await $0.cashflow(scope: scope, from: days.from, to: days.to) }) { flow in
+        CardLoader(key: "cashflow:\(scope.query):\(days.from):\(days.to)", load: { try await $0.cashflow(scope: scope, from: days.from, to: days.to) }) { all in
+            let flow = all.shown(for: period)
+            let target = narrowed(search: flow.search)
             VStack(alignment: .leading, spacing: 8) {
                 BookingsLink(target: target) {
                     Text(period.label).font(.subheadline).foregroundStyle(Palette.muted)
@@ -479,8 +481,8 @@ private struct CashflowCard: View {
                 }
                 // Side by side while both amounts fit
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 16) { figures(flow.income, flow.expenses) }
-                    VStack(alignment: .leading, spacing: 10) { figures(flow.income, flow.expenses) }
+                    HStack(spacing: 16) { figures(flow.income, flow.expenses, target) }
+                    VStack(alignment: .leading, spacing: 10) { figures(flow.income, flow.expenses, target) }
                 }
                 Divider()
                 BookingsLink(target: target) {
@@ -491,9 +493,9 @@ private struct CashflowCard: View {
         }
     }
 
-    @ViewBuilder private func figures(_ income: Int, _ expenses: Int) -> some View {
-        BookingsLink(target: narrowed(to: .income)) { figure("Eingänge", AmountText(cents: income, signed: true)) }
-        BookingsLink(target: narrowed(to: .expenses)) { figure("Ausgaben", AmountText(cents: expenses)) }
+    @ViewBuilder private func figures(_ income: Int, _ expenses: Int, _ target: BookingsTarget?) -> some View {
+        BookingsLink(target: narrowed(target, to: .income)) { figure("Eingänge", AmountText(cents: income, signed: true)) }
+        BookingsLink(target: narrowed(target, to: .expenses)) { figure("Ausgaben", AmountText(cents: expenses)) }
     }
 
     private func figure(_ label: String, _ amount: AmountText) -> some View {
@@ -505,12 +507,16 @@ private struct CashflowCard: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func narrowed(to direction: BookingFilter.Direction) -> BookingsTarget? {
+    private func narrowed(_ target: BookingsTarget?, to direction: BookingFilter.Direction) -> BookingsTarget? {
         target.map { target in
             var filter = target.filter
             filter.direction = direction
-            return BookingsTarget(scope: target.scope, period: target.period, filter: filter)
+            return BookingsTarget(scope: target.scope, period: target.period, filter: filter, search: target.search)
         }
+    }
+
+    private func narrowed(search: String) -> BookingsTarget? {
+        target.map { BookingsTarget(scope: $0.scope, period: $0.period, filter: $0.filter, search: search) }
     }
 }
 

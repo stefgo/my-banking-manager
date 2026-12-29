@@ -52,7 +52,7 @@ Konten.
 |---|---|---|
 | **Saldo mit Verlauf** | die Karte | die Umsätze der Karte |
 | **Kategorie im Monat** | die Karte | die Umsätze der Kategorie und ihrer Unterkategorien im Zeitraum der Karte |
-| **Eingänge und Ausgaben** | den Titel oder **Saldo** | die Umsätze im Zeitraum der Karte, die in Auswertungen zählen (Filter **Auswertbar**) |
+| **Eingänge und Ausgaben** | den Titel oder **Saldo** | die Umsätze im Zeitraum der Karte, die in Auswertungen zählen (Filter **Auswertbar**); bei „Letzte …“ ohne vorgemerkte Umsätze mit einem Datum nach heute |
 | | **Eingänge** oder **Ausgaben** | davon nur die Eingänge oder nur die Ausgaben |
 | **Letzte Umsätze** | den Titel | alle Umsätze ohne Grenze beim Zeitraum, mit den Filtern der Karte |
 | | einen Umsatz | seine Details |

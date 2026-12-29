@@ -233,6 +233,19 @@ package struct SeriesPoint: Hashable, Sendable {
 package struct Cashflow: Equatable, Sendable {
     package let income: Int
     package let expenses: Int
+    /** The part of both from pending bookings dated after today. */
+    package var aheadIncome = 0
+    package var aheadExpenses = 0
+    package var aheadCount = 0
+
+    /**
+     What a card shows for its period (web client: periodFlow): "Letzte …" looks back and leaves pending
+     bookings after today out. `search` finds the same bookings in the list, only when some are left out.
+     */
+    package func shown(for period: ListPeriod) -> (income: Int, expenses: Int, search: String) {
+        guard period.looksBack, aheadCount > 0 else { return (income, expenses, "") }
+        return (income - aheadIncome, expenses - aheadExpenses, "NICHT (ist:vorgemerkt datum>heute)")
+    }
 }
 
 package struct CategorySum: Hashable, Sendable {
