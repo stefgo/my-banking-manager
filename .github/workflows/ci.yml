@@ -38,8 +38,9 @@ concurrency:
     cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 
 jobs:
+    # The two jobs run side by side; a caller waits for both.
     verify:
-        name: Typecheck, lint and test
+        name: Build, typecheck, lint and contracts
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -110,11 +111,6 @@ jobs:
             - name: Lint
               run: npm run lint
 
-            # Vitest for shared, server, connectors and web client: temporary data directories, never a real
-            # bank.
-            - name: Test
-              run: npm test
-
             # contracts/server-api.yaml must match shared/src/api.ts and the schemas.
             - name: OpenAPI file up to date
               run: npm run contracts:check
@@ -129,3 +125,36 @@ jobs:
             # shared/src/appApi.ts says they do not.
             - name: Contract still serves the apps
               run: npm run contracts:compat
+
+    # On a runner of its own: the tests take longer than all the other checks together. They need no
+    # build, the workspaces resolve to their sources.
+    test:
+        name: Test
+        runs-on: ubuntu-latest
+        permissions:
+            contents: read
+
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@v7
+
+            - name: Set up Node
+              uses: actions/setup-node@v7
+              with:
+                  # .nvmrc matches the node:26 base image of the Dockerfiles.
+                  node-version-file: .nvmrc
+                  cache: npm
+
+            # The npm of a Node release changes with its updates, and npm versions do not always
+            # agree about optional peers in the lockfile. packageManager in package.json is the
+            # single source of the version.
+            - name: Pin npm
+              run: npm i -g "npm@$(node -p "require('./package.json').packageManager.split('@')[1]")"
+
+            - name: Install dependencies
+              run: npm ci
+
+            # Vitest for shared, server, connectors and web client: temporary data directories, never a real
+            # bank.
+            - name: Test
+              run: npm test

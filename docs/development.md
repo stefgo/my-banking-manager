@@ -1024,9 +1024,9 @@ Requests.
 
 | Workflow | Wann | Was |
 |---|---|---|
-| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `parity:check`, `contracts:compat`; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
+| `ci.yml` „Check Code“ | Push auf Themen-Branches, Pull Requests; von den anderen aufgerufen | build, typecheck, lint, test, `contracts:check`, `parity:check`, `contracts:compat`, die Tests in einem eigenen Job daneben; Commit-Nachrichten (nur PR); deckt `cleanup-packages.yml` alle Images ab? |
 | `apple.yml` „Check Apple Client“ | Push auf `main`/`dev` und Pull Requests mit Änderungen an `clients/apple`, `contracts/server-api.yaml` oder dem Testserver; von Hand | auf `xcode-27` (macOS 27, Xcode 27): MBMCore-Tests gegen den Testserver, Bau der iOS-App ohne Signatur; nicht in der Kette der Releases |
-| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen, dann alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan, erst dann Tags und Signatur |
+| `build.yml` „Build Images“ | Push auf `main`/`dev` (nicht bei reinen `.md`-Änderungen), Versions-Tag, von Hand | Prüfungen und gleichzeitig alle fünf Images je Architektur auf eigenem Runner (amd64, arm64 nativ), Push nur per Digest, Smoke-Test und Schwachstellen-Scan; erst wenn alles bestanden ist, Tags und Signatur. Images eines gescheiterten Laufs bleiben ohne Tag, bis `cleanup-packages.yml` sie löscht |
 | `release.yml` „Create Release“ | nur von Hand im Actions-Tab | Release von `main` oder Beta von `dev` (siehe unten) |
 | `audit.yml` „Audit Dependencies“ | montags, von Hand | `npm audit` über die ganze Lock-Datei, auch indirekte Pakete; hält keinen Build und kein Release auf |
 | `cleanup-packages.yml` „Prune Registry“ | nachts, von Hand (Standard: Probelauf) | löscht alte, unmarkierte Images in ghcr.io, prüft die geschützten Tags |
