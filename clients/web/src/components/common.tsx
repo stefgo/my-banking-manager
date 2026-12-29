@@ -4,7 +4,7 @@ import { AlertTriangle, Check, Info, Landmark, Plus, Search, X, type LucideIcon 
 import type { Account } from "@mbm/shared";
 import { fmt, fmtSigned, splitAmount } from "../lib/format";
 import { chipDate } from "../lib/orders";
-import { hasBalance, sumBalance } from "../lib/tree";
+import { hasBalance, sumBooked } from "../lib/tree";
 import { ui, useUi } from "../lib/ui";
 import { badgeText, unreadLabel } from "../lib/unread";
 import { Ic } from "./icons";
@@ -56,9 +56,9 @@ export function Amt({ cents, signed = false, className = "", as: As = "span" }: 
     return <As className={`amt ${signed && cents > 0 ? "pos" : ""} ${className}`}>{signed ? fmtSigned(cents) : fmt(cents)}</As>;
 }
 
-/** The balance of an account or of several together; nothing without an open account. */
+/** The balance of an account or of several together, without pending bookings; nothing without an open account. */
 export function BalanceAmt({ accounts, className, as }: { accounts: Account[]; className?: string; as?: "span" | "b" }) {
-    return hasBalance(accounts) ? <Amt cents={sumBalance(accounts)} className={className} as={as} /> : null;
+    return hasBalance(accounts) ? <Amt cents={sumBooked(accounts)} className={className} as={as} /> : null;
 }
 
 /** The amount a card, head or dialog is about, its cents smaller; `signed` with a plus and income green. */

@@ -72,7 +72,7 @@ export function accountsInScope(scope: AccountScope, groups: AccountGroup[], acc
 /** Sum of the balances; closed accounts do not count. */
 export const sumBalance = (accounts: Account[]): number => accounts.reduce((s, a) => s + (isClosed(a) ? 0 : a.balance), 0);
 
-/** Sum of the balances without pending bookings, for the head of the transactions; closed accounts do not count. */
+/** Sum of the balances without pending bookings, for the head of the transactions, the account tree and the card of account groups; closed accounts do not count. */
 export const sumBooked = (accounts: Account[]): number => accounts.reduce((s, a) => s + (isClosed(a) ? 0 : a.bookedBalance), 0);
 
 /** Whether the accounts have a balance to show: with closed accounts alone, or none at all, there is none. */

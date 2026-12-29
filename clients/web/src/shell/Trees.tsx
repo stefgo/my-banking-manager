@@ -115,7 +115,7 @@ function targetIndex(n: DragNode, parentId: number | null, index: number, pos: "
 function StaleMark({ account }: { account: Account }) {
     const stale = staleBalance(account);
     if (!stale) return null;
-    const label = staleBalanceText(account, stale);
+    const label = staleBalanceText(account, stale, account.bookedBalance);
     return (
         <span className="tr-stale" title={label}>
             <Ic icon={AlertTriangle} size={13} />
