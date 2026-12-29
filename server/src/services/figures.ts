@@ -62,20 +62,6 @@ function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | unde
 type DayBalance = { balance: number; booked: number };
 
 /**
- * What the balances of `ids` hold of pending bookings: all of them, except next to a balance of the bank,
- * which is only added the bank's own (view `account_balances`).
- */
-function pendingInBalance(db: Db, ids: number[]): Map<number, number> {
-    const rows = db
-        .prepare(
-            `SELECT t.account_id AS id, SUM(t.amount) AS s FROM transactions t JOIN transaction_records r ON r.id = t.record_id JOIN account_balances b ON b.account_id = t.account_id
-             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND ${live("t")} AND r.status = 'pending' AND (b.has_bank_balance = 0 OR r.source = 'bank') GROUP BY t.account_id`,
-        )
-        .all(...ids) as { id: number; s: number }[];
-    return new Map(rows.map((r) => [r.id, r.s]));
-}
-
-/**
  * Daily end-of-day balance over the last `days` days, or over `range` when given, with and without
  * pending bookings. A closed account counts until the day before it was closed; with closed accounts
  * alone the series ends there.
@@ -92,13 +78,12 @@ export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days:
         const last = addDaysIso(closed.map((a) => a.closedOn!).sort().at(-1)!, -1);
         if (last < to) to = last;
     }
-    const pending = pendingInBalance(db, ids);
     let balance = 0;
     let booked = 0;
     for (const a of accounts) {
         if (a.closedOn !== null) continue;
         balance += a.balance;
-        booked += a.balance - (pending.get(a.id) ?? 0);
+        booked += a.booked;
     }
     // Bookings after a day lower the balance of that day when going backwards
     const deltas = new Map<string, DayBalance>();
@@ -122,7 +107,7 @@ export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days:
         const after = db
             .prepare(`SELECT ${amounts} FROM transactions t JOIN transaction_records r ON r.id = t.record_id WHERE t.account_id = ? AND ${live("t")} AND t.booking_date >= ?`)
             .get(a.id, a.closedOn!) as DayBalance;
-        addDelta(a.closedOn!, { balance: after.balance - a.balance, booked: after.booked - (a.balance - (pending.get(a.id) ?? 0)) });
+        addDelta(a.closedOn!, { balance: after.balance - a.balance, booked: after.booked - a.booked });
     }
     for (const [d, s] of deltas) {
         if (d <= to) continue;

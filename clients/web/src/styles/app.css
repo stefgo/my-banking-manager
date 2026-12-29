@@ -1247,17 +1247,48 @@ a.mini { text-decoration: none; }
     padding: calc(env(safe-area-inset-top, 0px) + 20px) max(22px, env(safe-area-inset-right, 0px)) calc(env(safe-area-inset-bottom, 0px) + 24px) 22px;
     display: grid; align-content: start; gap: 18px; animation: slideIn 0.24s cubic-bezier(.2,.8,.2,1);
 }
-/* From 1280px the details are a panel beside the list: no scrim, the page makes room */
-:root { --insp-w: min(420px, 32vw); }
+/* Details of a booking, an order or a transfer: at least as high as the room there is, the buttons at the end; all of it scrolls */
+.drawer.details { display: block; }
+.d-card { display: flex; flex-direction: column; gap: 18px; min-height: 100%; }
+.d-card > * { flex: none; }
+.d-card > .d-actions { margin-top: auto; }
+.d-card > .d-actions:empty { display: none; }
+/* From 1280px the details are a card beside the list, as far from the window's edges as the page: no scrim, the page makes room */
+:root { --insp-w: calc(min(420px, 32vw) + var(--app-edge)); }
 /* The page stays centred while the panel fits into the free space on the right; otherwise it moves only as far as needed */
 .app.with-inspector {
-    margin-left: max(0px, min((100% - var(--app-max, 1460px)) / 2, 100% - var(--app-max, 1460px) - var(--insp-w)));
+    --insp-ml: max(0px, min((100% - var(--app-max, 1460px)) / 2, 100% - var(--app-max, 1460px) - var(--insp-w)));
+    margin-left: var(--insp-ml);
     margin-right: var(--insp-w);
 }
-.drawer.panel { width: var(--insp-w); box-shadow: none; z-index: 30; }
+/* The panel itself is only the column that scrolls, over the full height: without the corners of .panel, which would cut the card at the window's edge; its scrollbar has the margin on the right */
+.drawer.panel { width: var(--insp-w); padding: var(--app-edge) 0; border: 0; border-radius: 0; background: none; box-shadow: none; scrollbar-width: thin; z-index: 30; }
+.drawer.panel > .d-card {
+    width: calc(var(--insp-w) - var(--app-edge)); min-height: calc(100dvh - 2 * var(--app-edge)); padding: 20px 22px;
+    background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--r-lg); box-shadow: var(--card-shadow);
+}
+/* The page's scrollbar stands beside the list then, not right of the panel (PageScrollbar) */
+html:has(.app.with-inspector) { scrollbar-width: none; }
+html:has(.app.with-inspector)::-webkit-scrollbar { display: none; }
+/* In the page's margin on the right, 16px wide */
+.page-scroll {
+    position: fixed; z-index: 6; top: var(--app-edge); bottom: var(--app-edge); width: 10px;
+    right: calc(max(var(--insp-w), 100% - var(--insp-ml) - var(--app-max, 1460px)) + 3px);
+    overflow-x: hidden; overflow-y: auto; outline: none;
+}
+/* The bar leaves no width beside it, and without any the browser would not count the length */
+.page-scroll > div { width: 1px; }
+.page-scroll::-webkit-scrollbar { width: 10px; }
+.page-scroll::-webkit-scrollbar-track { background: transparent; }
+.page-scroll::-webkit-scrollbar-thumb { min-height: 40px; border: 2px solid transparent; border-radius: var(--r-full); background: var(--faint) content-box; }
+.page-scroll::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+@supports not selector(::-webkit-scrollbar) {
+    .page-scroll { scrollbar-width: thin; scrollbar-color: var(--faint) transparent; }
+}
 /* The selection bar stays centred in the space left of the panel */
 .app.with-inspector .bulk { left: calc((100% - var(--insp-w)) / 2); max-width: calc(100% - var(--insp-w) - 32px); }
-.drawer.panel:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.drawer.panel:focus-visible { outline: none; }
+.drawer.panel:focus-visible > .d-card { outline: 2px solid var(--focus); outline-offset: -2px; }
 .d-top { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 /* "Mehr" on the phone: a sheet from below */
 .drawer.sheet { gap: 14px; }

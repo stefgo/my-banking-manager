@@ -39,6 +39,24 @@ function bankAccount(): number {
     return id;
 }
 
+describe("booked balance of an account", () => {
+    const accountOf = async (id: number) => (await api<{ id: number; balance: number; bookedBalance: number }[]>("GET", "/api/accounts")).body.find((a) => a.id === id)!;
+
+    it("is the balance of the bank, also next to a pending booking by hand, which the balance never held", async () => {
+        const id = bankAccount();
+        expect(await accountOf(id)).toMatchObject({ balance: 63000, bookedBalance: 93000 });
+        await api("POST", `/api/accounts/${id}/transactions`, { bookingDate: day(1), amount: -700, counterpartyName: "C", status: "pending" });
+        expect(await accountOf(id)).toMatchObject({ balance: 63000, bookedBalance: 93000, pendingSum: -30700 });
+        expect((await series(id)).at(-1)).toEqual({ date: today, balance: 63000, booked: 93000 });
+    });
+
+    it("leaves out the pending bookings of an offline account", async () => {
+        const id = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld", openingBalance: 10000 })).body.id;
+        await api("POST", `/api/accounts/${id}/transactions`, { bookingDate: day(1), amount: -500, counterpartyName: "B", status: "pending" });
+        expect(await accountOf(id)).toMatchObject({ balance: 9500, bookedBalance: 10000 });
+    });
+});
+
 describe("balance of each day", () => {
     it("leaves pending bookings of the bank out of the booked balance", async () => {
         expect(both(await series(bankAccount()))).toEqual([

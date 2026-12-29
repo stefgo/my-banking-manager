@@ -198,6 +198,11 @@ components:
           minimum: -9007199254740991
           maximum: 9007199254740991
           description: Current balance, pending bookings included
+        bookedBalance:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+          description: "Current balance without pending bookings: of a bank account the newest balance of the bank"
         pendingSum:
           type: integer
           minimum: -9007199254740991
@@ -340,6 +345,7 @@ components:
         - currency
         - openingBalance
         - balance
+        - bookedBalance
         - pendingSum
         - pendingCount
         - transactionCount

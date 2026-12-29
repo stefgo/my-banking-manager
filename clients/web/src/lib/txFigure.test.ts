@@ -59,8 +59,8 @@ describe("txSelection", () => {
 describe("txFigure", () => {
     const list = { total: -1234, count: 3 };
     const points = [
-        { date: "2026-10-30", balance: 100 },
-        { date: "2026-10-31", balance: 250 },
+        { date: "2026-10-30", booked: 100 },
+        { date: "2026-10-31", booked: 250 },
     ];
     const october = { end: "2026-10-31" };
 
@@ -83,7 +83,7 @@ describe("txFigure", () => {
         expect(txFigure({ selection: { narrowed: false, period: now }, list, points, hasAccounts: true })).toEqual({ kind: "balance" });
         expect(txFigure({ selection: { narrowed: false, period: { from: "2026-12-01", ...now } }, list, points: [], hasAccounts: true })).toEqual({ kind: "none" });
         // Beside the sum: the series may run past today, to a booking the bank dated later
-        const later = [...points, { date: TODAY, balance: 300 }, { date: "2026-11-30", balance: 280 }];
+        const later = [...points, { date: TODAY, booked: 300 }, { date: "2026-11-30", booked: 280 }];
         expect(txFigure({ selection: { narrowed: true, period: now }, list, points: later, hasAccounts: true })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: { date: TODAY, cents: 280, open: true } });
         // A series that ends before today belongs to closed accounts
         expect(txFigure({ selection: { narrowed: true, period: now }, list, points, hasAccounts: true })).toEqual({ kind: "sum", cents: -1234, count: 3, balance: { date: TODAY, cents: undefined, open: true } });

@@ -66,87 +66,89 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
             <RDialog.Portal>
                 {!panel && <RDialog.Overlay className="scrim" />}
                 <RDialog.Content
-                    className={`drawer ${panel ? "panel" : ""}`}
+                    className={`drawer details ${panel ? "panel" : ""}`}
                     aria-describedby={undefined}
                     onOpenAutoFocus={panel ? (e) => e.preventDefault() : undefined}
                     onInteractOutside={panel ? (e) => e.preventDefault() : undefined}
                 >
-                    <div className="d-top">
-                        <span className="label">{kindLabel(t)}</span>
-                        <RDialog.Close className="icon-btn" aria-label="Schließen">
-                            <Ic icon={X} />
-                        </RDialog.Close>
-                    </div>
-                    <div className="d-hero">
-                        <div className="d-head">
-                            <div>
-                                <RDialog.Title asChild>
-                                    <h2>{t.payeeName}</h2>
-                                </RDialog.Title>
-                                <small>{[dateText(localDate(t.createdAt)), account?.name].filter(Boolean).join(" · ")}</small>
-                            </div>
+                    <div className="d-card">
+                        <div className="d-top">
+                            <span className="label">{kindLabel(t)}</span>
+                            <RDialog.Close className="icon-btn" aria-label="Schließen">
+                                <Ic icon={X} />
+                            </RDialog.Close>
                         </div>
-                        <BigAmount cents={-t.amount} className={`d-amount ${t.action === "delete" ? "faint" : ""}`} />
-                        <Status tone={statusToneOf(t)}>{STATUS_LABEL[t.status]}</Status>
-                    </div>
-                    <dl className="d-list">
-                        {t.remittance && row("Verwendungszweck", t.remittance)}
-                        {row("Von Konto", account?.name ?? "")}
-                        {row(
-                            "IBAN",
-                            <>
-                                <span className="mono iban">{groupIban(t.payeeIban)}</span>
-                                <Tip label="Kopieren">
-                                    <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(t.payeeIban)}>
-                                        <Ic icon={Copy} size={14} />
-                                    </button>
-                                </Tip>
-                            </>,
-                        )}
-                        {t.payeeBic && row("BIC", <span className="mono">{t.payeeBic}</span>)}
-                        {t.execution !== "now" && row("Ausführung", executionText(t))}
-                        {t.action === "change" && t.previous && t.previous.amount !== t.amount && row("Betrag vorher", fmt(-t.previous.amount))}
-                        {t.action === "change" && t.previous?.recurrence && t.recurrence && rhythmText(t.previous.recurrence) !== rhythmText(t.recurrence) && row("Turnus vorher", rhythmText(t.previous.recurrence))}
-                        {t.action === "change" && t.previous?.executionDate && t.previous.executionDate !== t.executionDate && row("Ausführung vorher", executionText({ ...t, executionDate: t.previous.executionDate }))}
-                        {row("Empfängerprüfung", vop ? `${vop.title}${t.vop?.payeeName ? ` (Bank kennt „${t.vop.payeeName}“)` : ""}` : "keine")}
-                        {row("Gestartet", `${dateTime(t.createdAt)} von ${t.createdByName}`)}
-                        {t.finishedAt && row("Abgeschlossen", dateTime(t.finishedAt))}
-                        {t.execution !== "standing" && t.action === "create" && row("Buchung", t.transactionId ? "angekommen" : t.status === "executed" || t.status === "unknown" ? "noch nicht abgerufen" : "keine")}
-                    </dl>
-                    <section className="d-quiet" aria-labelledby="transfer-bank">
-                        <h3 id="transfer-bank">Angaben der Bank</h3>
+                        <div className="d-hero">
+                            <div className="d-head">
+                                <div>
+                                    <RDialog.Title asChild>
+                                        <h2>{t.payeeName}</h2>
+                                    </RDialog.Title>
+                                    <small>{[dateText(localDate(t.createdAt)), account?.name].filter(Boolean).join(" · ")}</small>
+                                </div>
+                            </div>
+                            <BigAmount cents={-t.amount} className={`d-amount ${t.action === "delete" ? "faint" : ""}`} />
+                            <Status tone={statusToneOf(t)}>{STATUS_LABEL[t.status]}</Status>
+                        </div>
                         <dl className="d-list">
-                            {t.bankMessage && row("Meldung", t.bankMessage)}
-                            {t.bankReference && row("Referenz", <span className="mono">{t.bankReference}</span>)}
-                            {t.bankOrderId && row("Auftragsnummer", <span className="mono">{t.bankOrderId}</span>)}
-                            {row("End-to-End-ID", <span className="mono">{t.endToEndId}</span>)}
+                            {t.remittance && row("Verwendungszweck", t.remittance)}
+                            {row("Von Konto", account?.name ?? "")}
+                            {row(
+                                "IBAN",
+                                <>
+                                    <span className="mono iban">{groupIban(t.payeeIban)}</span>
+                                    <Tip label="Kopieren">
+                                        <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(t.payeeIban)}>
+                                            <Ic icon={Copy} size={14} />
+                                        </button>
+                                    </Tip>
+                                </>,
+                            )}
+                            {t.payeeBic && row("BIC", <span className="mono">{t.payeeBic}</span>)}
+                            {t.execution !== "now" && row("Ausführung", executionText(t))}
+                            {t.action === "change" && t.previous && t.previous.amount !== t.amount && row("Betrag vorher", fmt(-t.previous.amount))}
+                            {t.action === "change" && t.previous?.recurrence && t.recurrence && rhythmText(t.previous.recurrence) !== rhythmText(t.recurrence) && row("Turnus vorher", rhythmText(t.previous.recurrence))}
+                            {t.action === "change" && t.previous?.executionDate && t.previous.executionDate !== t.executionDate && row("Ausführung vorher", executionText({ ...t, executionDate: t.previous.executionDate }))}
+                            {row("Empfängerprüfung", vop ? `${vop.title}${t.vop?.payeeName ? ` (Bank kennt „${t.vop.payeeName}“)` : ""}` : "keine")}
+                            {row("Gestartet", `${dateTime(t.createdAt)} von ${t.createdByName}`)}
+                            {t.finishedAt && row("Abgeschlossen", dateTime(t.finishedAt))}
+                            {t.execution !== "standing" && t.action === "create" && row("Buchung", t.transactionId ? "angekommen" : t.status === "executed" || t.status === "unknown" ? "noch nicht abgerufen" : "keine")}
                         </dl>
-                    </section>
-                    <div className="d-actions">
-                        {t.action !== "delete" && can(account, "edit") && (
-                            <Button
-                                icon={Send}
-                                onClick={() => start({ accountId: t.accountId, payeeName: t.payeeName, payeeIban: t.payeeIban, payeeBic: t.payeeBic, amount: t.amount, remittance: t.remittance, instant: t.instant })}
-                            >
-                                Erneut überweisen
-                            </Button>
-                        )}
-                        {t.transactionId && (
-                            <Button
-                                icon={List}
-                                onClick={() => {
-                                    close();
-                                    showTx({ id: t.transactionId, accountId: t.accountId });
-                                }}
-                            >
-                                Buchung zeigen
-                            </Button>
-                        )}
-                        {!isRunning(t.status) && can(account, "edit") && (
-                            <Button className="btn-danger" icon={Trash2} onClick={remove}>
-                                Aus Verlauf löschen
-                            </Button>
-                        )}
+                        <section className="d-quiet" aria-labelledby="transfer-bank">
+                            <h3 id="transfer-bank">Angaben der Bank</h3>
+                            <dl className="d-list">
+                                {t.bankMessage && row("Meldung", t.bankMessage)}
+                                {t.bankReference && row("Referenz", <span className="mono">{t.bankReference}</span>)}
+                                {t.bankOrderId && row("Auftragsnummer", <span className="mono">{t.bankOrderId}</span>)}
+                                {row("End-to-End-ID", <span className="mono">{t.endToEndId}</span>)}
+                            </dl>
+                        </section>
+                        <div className="d-actions">
+                            {t.action !== "delete" && can(account, "edit") && (
+                                <Button
+                                    icon={Send}
+                                    onClick={() => start({ accountId: t.accountId, payeeName: t.payeeName, payeeIban: t.payeeIban, payeeBic: t.payeeBic, amount: t.amount, remittance: t.remittance, instant: t.instant })}
+                                >
+                                    Erneut überweisen
+                                </Button>
+                            )}
+                            {t.transactionId && (
+                                <Button
+                                    icon={List}
+                                    onClick={() => {
+                                        close();
+                                        showTx({ id: t.transactionId, accountId: t.accountId });
+                                    }}
+                                >
+                                    Buchung zeigen
+                                </Button>
+                            )}
+                            {!isRunning(t.status) && can(account, "edit") && (
+                                <Button className="btn-danger" icon={Trash2} onClick={remove}>
+                                    Aus Verlauf löschen
+                                </Button>
+                            )}
+                        </div>
                     </div>
                 </RDialog.Content>
             </RDialog.Portal>

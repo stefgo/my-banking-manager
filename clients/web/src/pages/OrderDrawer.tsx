@@ -59,71 +59,73 @@ function Drawer({ orderKeyOpen, panel }: { orderKeyOpen: string; panel: boolean 
             <RDialog.Portal>
                 {!panel && <RDialog.Overlay className="scrim" />}
                 <RDialog.Content
-                    className={`drawer ${panel ? "panel" : ""}`}
+                    className={`drawer details ${panel ? "panel" : ""}`}
                     aria-describedby={undefined}
                     onOpenAutoFocus={panel ? (e) => e.preventDefault() : undefined}
                     onInteractOutside={panel ? (e) => e.preventDefault() : undefined}
                 >
-                    <div className="d-top">
-                        <span className="label">{order.kind === "standing" ? "Dauerauftrag" : "Terminüberweisung"}</span>
-                        <RDialog.Close className="icon-btn" aria-label="Schließen">
-                            <Ic icon={X} />
-                        </RDialog.Close>
-                    </div>
-                    <div className="d-hero">
-                        <div className="d-head">
-                            <DateChip date={order.nextDate} />
-                            <div>
-                                <RDialog.Title asChild>
-                                    <h2>
-                                        {order.payeeName || "Auftrag"}
-                                        {order.nextDate === null && <span className="pill">beendet</span>}
-                                    </h2>
-                                </RDialog.Title>
-                                <small>{[orderRhythm(order), account?.name].filter(Boolean).join(" · ")}</small>
+                    <div className="d-card">
+                        <div className="d-top">
+                            <span className="label">{order.kind === "standing" ? "Dauerauftrag" : "Terminüberweisung"}</span>
+                            <RDialog.Close className="icon-btn" aria-label="Schließen">
+                                <Ic icon={X} />
+                            </RDialog.Close>
+                        </div>
+                        <div className="d-hero">
+                            <div className="d-head">
+                                <DateChip date={order.nextDate} />
+                                <div>
+                                    <RDialog.Title asChild>
+                                        <h2>
+                                            {order.payeeName || "Auftrag"}
+                                            {order.nextDate === null && <span className="pill">beendet</span>}
+                                        </h2>
+                                    </RDialog.Title>
+                                    <small>{[orderRhythm(order), account?.name].filter(Boolean).join(" · ")}</small>
+                                </div>
                             </div>
+                            <BigAmount cents={-order.amount} className="d-amount" />
                         </div>
-                        <BigAmount cents={-order.amount} className="d-amount" />
+                        <dl className="d-list">
+                            {order.remittance && row("Verwendungszweck", order.remittance)}
+                            {row("Von Konto", account?.name ?? "")}
+                            {payeeAccount && row("An eigenes Konto", payeeAccount.name)}
+                            {order.payeeIban &&
+                                row(
+                                    "IBAN",
+                                    <>
+                                        <span className="mono iban">{groupIban(order.payeeIban)}</span>
+                                        <Tip label="Kopieren">
+                                            <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(order.payeeIban)}>
+                                                <Ic icon={Copy} size={14} />
+                                            </button>
+                                        </Tip>
+                                    </>,
+                                )}
+                            {order.payeeBic && row("BIC", <span className="mono">{order.payeeBic}</span>)}
+                            {row("Nächste Ausführung", order.nextDate ? dateText(order.nextDate) : "keine mehr")}
+                            {order.kind === "standing" && row("Erste Ausführung", dateText(order.firstDate))}
+                            {order.kind === "standing" && row("Letzte Ausführung", order.lastDate ? dateText(order.lastDate) : "unbefristet")}
+                            {order.kind === "scheduled" && order.nextDate !== null && order.nextDate !== order.executionDate && row("Eingereicht für", dateText(order.executionDate))}
+                            {runs.length > 1 && row("Nächste Termine", <span className="runs">{runs.map((d) => <span key={d}>{dateText(d)}</span>)}</span>)}
+                            {row("Stand", `abgerufen am ${dateTime(order.fetchedAt)}`)}
+                        </dl>
+                        <p className="muted small">Termine berechnet MBM aus dem Turnus; fällt einer auf ein Wochenende oder einen Feiertag, rückt er auf den nächsten Bankarbeitstag. Die Bank kann im Einzelfall abweichen.</p>
+                        {(writes.change || writes.remove) && (
+                            <div className="d-actions">
+                                {writes.change && (
+                                    <Button icon={Pencil} onClick={() => ui.newTransfer({ accountId: order.accountId, change: ref })}>
+                                        Ändern
+                                    </Button>
+                                )}
+                                {writes.remove && (
+                                    <Button icon={Trash2} className="btn-danger" onClick={() => ui.newTransfer({ accountId: order.accountId, remove: ref })}>
+                                        Löschen …
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                     </div>
-                    <dl className="d-list">
-                        {order.remittance && row("Verwendungszweck", order.remittance)}
-                        {row("Von Konto", account?.name ?? "")}
-                        {payeeAccount && row("An eigenes Konto", payeeAccount.name)}
-                        {order.payeeIban &&
-                            row(
-                                "IBAN",
-                                <>
-                                    <span className="mono iban">{groupIban(order.payeeIban)}</span>
-                                    <Tip label="Kopieren">
-                                        <button className="copy" aria-label="IBAN kopieren" onClick={() => copyText(order.payeeIban)}>
-                                            <Ic icon={Copy} size={14} />
-                                        </button>
-                                    </Tip>
-                                </>,
-                            )}
-                        {order.payeeBic && row("BIC", <span className="mono">{order.payeeBic}</span>)}
-                        {row("Nächste Ausführung", order.nextDate ? dateText(order.nextDate) : "keine mehr")}
-                        {order.kind === "standing" && row("Erste Ausführung", dateText(order.firstDate))}
-                        {order.kind === "standing" && row("Letzte Ausführung", order.lastDate ? dateText(order.lastDate) : "unbefristet")}
-                        {order.kind === "scheduled" && order.nextDate !== null && order.nextDate !== order.executionDate && row("Eingereicht für", dateText(order.executionDate))}
-                        {runs.length > 1 && row("Nächste Termine", <span className="runs">{runs.map((d) => <span key={d}>{dateText(d)}</span>)}</span>)}
-                        {row("Stand", `abgerufen am ${dateTime(order.fetchedAt)}`)}
-                    </dl>
-                    <p className="muted small">Termine berechnet MBM aus dem Turnus; fällt einer auf ein Wochenende oder einen Feiertag, rückt er auf den nächsten Bankarbeitstag. Die Bank kann im Einzelfall abweichen.</p>
-                    {(writes.change || writes.remove) && (
-                        <div className="d-actions">
-                            {writes.change && (
-                                <Button icon={Pencil} onClick={() => ui.newTransfer({ accountId: order.accountId, change: ref })}>
-                                    Ändern
-                                </Button>
-                            )}
-                            {writes.remove && (
-                                <Button icon={Trash2} className="btn-danger" onClick={() => ui.newTransfer({ accountId: order.accountId, remove: ref })}>
-                                    Löschen …
-                                </Button>
-                            )}
-                        </div>
-                    )}
                 </RDialog.Content>
             </RDialog.Portal>
         </RDialog.Root>

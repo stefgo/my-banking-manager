@@ -12,6 +12,9 @@ Nothing inside an HTML comment is published.
 
 ### Verbessert
 
+- **Details neben der Liste:** Umsätze, Aufträge und Überweisungen öffnen sich in breiten Fenstern als Karte mit
+  gleichem Abstand zu allen Rändern, mindestens so hoch wie das Fenster. Ist der Inhalt länger, scrollt die ganze
+  Karte. Der Scrollbalken der Liste steht neben der Liste statt rechts neben den Details.
 - **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
   Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
 
@@ -24,5 +27,6 @@ Nothing inside an HTML comment is published.
   Eurokonto ließ sich dann nicht übernehmen oder blieb ohne Saldo. Jetzt werden sie unterschieden.
   Schon übernommene Konten behalten ihre Kennung.
 - **Tagessaldo in der Umsatzliste:** Er zählte vorgemerkte Umsätze mit, die Tagessumme daneben aber nicht. Beide
-  passten dann nicht zusammen. Jetzt zählt der Tagessaldo nur gebuchte Umsätze. Der Saldo im Kopf und der
-  Verlauf enthalten weiter auch die vorgemerkten.
+  passten dann nicht zusammen. Jetzt zählt der Tagessaldo nur gebuchte Umsätze.
+- **Kontostand im Kopf der Umsätze:** Er zeigt jetzt den gebuchten Saldo, passend zum Tagessaldo. Die vorgemerkten
+  Umsätze stehen getrennt darunter. Seitenleiste, Übersicht, Verlauf und Prognose zählen sie weiter mit.

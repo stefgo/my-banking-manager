@@ -1,6 +1,7 @@
 // The figure in the head of the transaction list follows search and filters: the balance, the
 // balance at the end of a period, or the sum of the bookings found. A period that ends today ends
 // now: like the list it holds the bookings the bank dated later, and its balance is that of the bank.
+// Every balance here leaves out pending bookings, as the days of the list do; the head names them apart.
 
 import { addDaysIso, isDateOnly, type TxDateBounds, type TxQueryNode, type TxRange } from "@mbm/shared";
 import { isCategoryView, type TxSearch } from "./search";
@@ -53,7 +54,7 @@ export type TxFigure =
 export function txFigure(p: {
     selection: TxSelection;
     list?: { total: number; count: number };
-    points?: readonly { date: string; balance: number }[];
+    points?: readonly { date: string; booked: number }[];
     /** A category has no balance, nor has a group without accounts. */
     hasAccounts: boolean;
 }): TxFigure {
@@ -65,7 +66,7 @@ export function txFigure(p: {
     // A series that ends earlier belongs to closed accounts; one that ends now may run past today
     const reached = !!last && (period?.open ? last.date >= period.end : last.date === period?.end);
     const balance: BalanceOn | undefined =
-        period && hasAccounts && !future ? { date: period.end, cents: reached ? last.balance : undefined, ...(period.open && { open: true as const }) } : undefined;
+        period && hasAccounts && !future ? { date: period.end, cents: reached ? last.booked : undefined, ...(period.open && { open: true as const }) } : undefined;
     if (narrowed) return list ? { kind: "sum", cents: list.total, count: list.count, balance } : { kind: "none" };
     if (!period || (period.open && !future)) return { kind: "balance" };
     return balance ? { kind: "balanceOn", ...balance } : { kind: "none" };
