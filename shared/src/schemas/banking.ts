@@ -584,7 +584,12 @@ export const SeriesQuery = z.object({
 });
 export const SeriesPoint = z.object({ date: IsoDate, balance: Cents });
 export const SeriesResponse = z.object({
-    points: z.array(SeriesPoint),
+    points: z.array(
+        SeriesPoint.extend({
+            balance: Cents.describe("Balance at the end of the day, pending bookings included"),
+            booked: Cents.describe("Balance at the end of the day from booked bookings alone, without pending ones"),
+        }),
+    ),
 });
 
 export const ForecastQuery = z.object({ scope: AccountScope.default("all") });

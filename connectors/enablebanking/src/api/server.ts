@@ -8,7 +8,7 @@ import { z } from "zod";
 import { connectorRoutes, type ConnectorError, type ConnectorRouteDef, type ConnectorRoutes, type Psd2Credentials, type Psd2Login } from "@mbm/shared";
 import { createClient, EnableBankingError, type Client, type ClientOptions } from "../client.js";
 import { readPrivateKey } from "../jwt.js";
-import { connectorAccount, connectorBalance, connectorTransactions, distinctNames, restatesBookings, storedAccount, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
+import { accountByNumber, connectorAccount, connectorBalance, connectorTransactions, distinctIds, distinctNames, restatesBookings, storedAccount, type EbAccount, type EbBalance, type EbTransaction } from "../mapping.js";
 import { addSession, allAccounts, latestEnd, parseState, serializeState, sessionEnd, type State, type StoredSession } from "../state.js";
 
 export interface ApiOptions {
@@ -20,6 +20,9 @@ export interface ApiOptions {
     /** For tests: another bound for the pages of one call. */
     maxPages?: number;
 }
+
+/** Errors of the bank about one account; anything else concerns the whole login. */
+const ACCOUNT_ONLY = new Set(["ASPSP_ERROR", "ASPSP_ACCOUNT_NOT_ACCESSIBLE"]);
 
 class ApiError extends Error {
     constructor(
@@ -171,7 +174,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
                 // Ending the replaced approval is a courtesy: it runs out on its own
             }
         }
-        const named = distinctNames(allAccounts(state));
+        const named = distinctNames(distinctIds(allAccounts(state)));
         return {
             state: serializeState(state),
             validUntil: latestEnd(state) ?? validUntil,
@@ -203,7 +206,7 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
         // Only when no approval holds any more is the whole login over
         if (sessions.every((s) => s.ended)) throw consentExpired();
         const next: State = { ...state, sessions };
-        const named = new Map(distinctNames(allAccounts(next)).map((a) => [a.hash, a]));
+        const named = new Map(distinctNames(distinctIds(allAccounts(next))).map((a) => [a.hash, a]));
         const accounts = sessions.flatMap((s) =>
             s.accounts
                 // An account a holding session no longer reaches is gone at the bank; one of an ended session waits for a new approval
@@ -219,9 +222,14 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
         const headers = psuHeaders(state, body.psu);
         const balances = [];
         for (const ref of body.accounts) {
-            const account = allAccounts(state).find((a) => a.accountNumber === ref.accountNumber);
+            const account = accountByNumber(allAccounts(state), ref.accountNumber);
             if (!account?.uid) continue;
-            const res = await api.get<{ balances?: EbBalance[] }>(`/accounts/${encodeURIComponent(account.uid)}/balances`, undefined, headers);
+            const res = await api.get<{ balances?: EbBalance[] }>(`/accounts/${encodeURIComponent(account.uid)}/balances`, undefined, headers).catch((e: unknown) => {
+                // The bank fails for this account alone: it is left out, the others go on
+                if (e instanceof EnableBankingError && ACCOUNT_ONLY.has(e.code)) return null;
+                throw e;
+            });
+            if (!res) continue;
             const balance = connectorBalance(account, res.balances ?? [], today());
             if (balance) balances.push(balance);
         }
@@ -230,8 +238,8 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance } {
 
     route("psd2Transactions", async ({ body }) => {
         const state = requireState(body.login);
-        const session = state.sessions.find((x) => x.accounts.some((a) => a.accountNumber === body.account.accountNumber));
-        const account = session?.accounts.find((a) => a.accountNumber === body.account.accountNumber);
+        const account = accountByNumber(allAccounts(state), body.account.accountNumber);
+        const session = account && state.sessions.find((x) => x.accounts.includes(account));
         if (!account?.uid) {
             const message = session?.ended ? "Die Freigabe für dieses Konto ist abgelaufen. Bitte die Freigabe erneuern und dich dabei mit diesem Konto anmelden." : "Die Freigabe umfasst dieses Konto nicht mehr. Bitte die Freigabe erneuern.";
             throw new ApiError(422, { error: "not_supported", message });

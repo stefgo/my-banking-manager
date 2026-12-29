@@ -1286,8 +1286,8 @@ describe("transaction search", () => {
         type Series = { points: { date: string; balance: number }[] };
         const march = (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&from=2026-03-01&to=2026-03-31`)).body.points;
         expect(march).toHaveLength(31);
-        expect(march[0]).toEqual({ date: "2026-03-01", balance: 10000 });
-        expect(march.at(-1)).toEqual({ date: "2026-03-31", balance: 7500 });
+        expect(march[0]).toEqual({ date: "2026-03-01", balance: 10000, booked: 10000 });
+        expect(march.at(-1)).toEqual({ date: "2026-03-31", balance: 7500, booked: 7500 });
         // An open start begins at the first booking
         const open = (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&to=2026-03-12`)).body.points;
         expect(open.map((p) => p.date)).toEqual(["2026-03-10", "2026-03-11", "2026-03-12"]);
@@ -1309,15 +1309,15 @@ describe("transaction search", () => {
         const series = async (q: string) => (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&${q}`)).body.points.slice(-2);
         const flows = async (q: string) => (await api<{ points: { date: string; expenses: number }[] }>("GET", `/api/stats/flows?scope=account:${cash.id}&${q}`)).body.points.at(-1);
         const ends = [
-            { date: today, balance: 10000 },
-            { date: tomorrow, balance: 7500 },
+            { date: today, balance: 10000, booked: 10000 },
+            { date: tomorrow, balance: 7500, booked: 7500 },
         ];
         for (const q of ["range=365", "range=month", "range=all", "days=30", `from=${addDaysIso(today, -10)}`, `from=${addDaysIso(today, -10)}&to=${addDaysIso(today, 5)}`]) {
             expect(await series(q)).toEqual(ends);
             expect(await flows(q)).toEqual({ date: tomorrow, income: 0, expenses: -2500 });
         }
         // Up to today and no further: the balance at its end, without the booking
-        expect(await series(`from=${addDaysIso(today, -10)}&to=${today}`)).toEqual([{ date: addDaysIso(today, -1), balance: 10000 }, { date: today, balance: 10000 }]);
+        expect(await series(`from=${addDaysIso(today, -10)}&to=${today}`)).toEqual([{ date: addDaysIso(today, -1), balance: 10000, booked: 10000 }, { date: today, balance: 10000, booked: 10000 }]);
         // Income and expenses of a period up to today count it too, those of one before do not
         const stats = async (path: string, to: string) => (await api<unknown>("GET", `/api/stats/${path}?scope=account:${cash.id}&from=${addDaysIso(today, -10)}&to=${to}`)).body;
         expect(await stats("cashflow", today)).toMatchObject({ expenses: -2500, count: 1 });
@@ -1382,7 +1382,7 @@ describe("transaction search", () => {
         const list = (await api<TransactionList>("GET", `/api/transactions?scope=${scope}&range=all`)).body.items;
         expect(list.map((x) => x.accountId).sort()).toEqual([a.id, c.id].sort());
         const points = (await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=${scope}&from=2026-03-10&to=2026-03-10`)).body.points;
-        expect(points).toEqual([{ date: "2026-03-10", balance: 4800 }]);
+        expect(points).toEqual([{ date: "2026-03-10", balance: 4800, booked: 4800 }]);
         const flow = (await api<{ expenses: number }>("GET", `/api/stats/cashflow?scope=${scope}&from=2026-03-01&to=2026-03-31`)).body;
         expect(flow.expenses).toBe(-200);
         expect((await api("GET", "/api/stats/series?scope=all,account:1")).status).toBe(400);
@@ -1533,7 +1533,7 @@ describe("figures", () => {
         await api("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: iso(yesterday), amount: -2500, counterpartyName: "A" });
         const s = await api<{ points: { date: string; balance: number }[] }>("GET", `/api/stats/series?scope=account:${cash.id}&days=7`);
         expect(s.body.points).toHaveLength(7);
-        expect(s.body.points.at(-1)).toEqual({ date: iso(today), balance: 7500 });
+        expect(s.body.points.at(-1)).toEqual({ date: iso(today), balance: 7500, booked: 7500 });
         expect(s.body.points.at(-3)!.balance).toBe(10000);
     });
 
@@ -1554,12 +1554,12 @@ describe("figures", () => {
         expect(last.at(-1)!.balance).toBe(10000 + 500 - 2500);
 
         const month = (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&range=month`)).body.points;
-        expect(month[0]).toEqual({ date: day(0, 0, 1), balance: 7000 });
+        expect(month[0]).toEqual({ date: day(0, 0, 1), balance: 7000, booked: 7000 });
         expect(month.at(-1)!.date).toBe(iso(today));
 
         const all = (await api<Series>("GET", `/api/stats/series?scope=account:${cash.id}&range=all`)).body.points;
-        expect(all[0]).toEqual({ date: day(-1, 0, 1), balance: 10500 });
-        expect(all.at(-1)).toEqual({ date: iso(today), balance: 7000 });
+        expect(all[0]).toEqual({ date: day(-1, 0, 1), balance: 10500, booked: 10500 });
+        expect(all.at(-1)).toEqual({ date: iso(today), balance: 7000, booked: 7000 });
     });
 });
 

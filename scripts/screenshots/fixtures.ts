@@ -1147,8 +1147,11 @@ export function series(q: { scope: string; days: number; range?: TxRange; from?:
         from = b.from ?? firstBooking();
     }
     const balanceAt = (date: string) => [...ids].reduce((s, id) => s + startOf(id), 0) + sumOf(own.filter((t) => t.bookingDate <= date));
-    const points: { date: string; balance: number }[] = [];
-    for (let d = from; d <= to; d = addDaysIso(d, 1)) points.push({ date: d, balance: balanceAt(d) });
+    const points: { date: string; balance: number; booked: number }[] = [];
+    for (let d = from; d <= to; d = addDaysIso(d, 1)) {
+        const balance = balanceAt(d);
+        points.push({ date: d, balance, booked: balance - sumOf(own.filter((t) => t.status === "pending" && t.bookingDate <= d)) });
+    }
     return { points };
 }
 

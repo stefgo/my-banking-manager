@@ -151,6 +151,28 @@ describe("web access", () => {
         expect(again).toMatchObject({ status: "done", newTransactions: 0 });
     });
 
+    it("gives no account the balance of another when the bank sends none for the first", async () => {
+        const id = await access();
+        const [first, second] = await takeOverAll(id);
+        const points = () => t.vault.database.prepare("SELECT account_id AS id, amount FROM balance_points ORDER BY account_id").all() as { id: number; amount: number }[];
+        const account = vw.accounts[0]!.account;
+        const balance = account.Balance;
+        account.Balance = "";
+        // No balance before: nothing to miss
+        expect((await sync())[0]).toMatchObject({ status: "done", noBalanceAccounts: [] });
+        expect(points().map((p) => p.id)).toEqual([second]);
+
+        // Once it had one, the account keeps it and is named
+        account.Balance = balance;
+        await sync();
+        const kept = points();
+        expect(kept.map((p) => p.id)).toEqual([first, second]);
+        expect(kept[0]!.amount).not.toBe(kept[1]!.amount);
+        account.Balance = "";
+        expect((await sync())[0]).toMatchObject({ status: "done", noBalanceAccounts: [first] });
+        expect(points()).toEqual(kept);
+    });
+
     it("takes a booking dated after today as pending, without counting it twice, and as booked on its day", async () => {
         const id = await access();
         const [tagesgeld] = await takeOverAll(id);

@@ -133,6 +133,21 @@ export function distinctNames(accounts: StoredAccount[]): StoredAccount[] {
     });
 }
 
+/**
+ * Ids that tell the accounts apart: a bank may keep an account in several currencies under one IBAN.
+ * MBM takes only the one in euro, which keeps its id; the others get their currency added.
+ */
+export function distinctIds(accounts: StoredAccount[]): StoredAccount[] {
+    const euro = new Set(accounts.filter((a) => a.currency === "EUR").map((a) => a.externalId));
+    return accounts.map((a) => (a.currency !== "EUR" && euro.has(a.externalId) ? { ...a, externalId: `${a.externalId}-${a.currency}` } : a));
+}
+
+/** The account an account number names: the one in euro, where several currencies share it. */
+export const accountByNumber = (accounts: StoredAccount[], accountNumber: string): StoredAccount | undefined => {
+    const found = accounts.filter((a) => a.accountNumber === accountNumber);
+    return found.find((a) => a.currency === "EUR") ?? found[0];
+};
+
 /** The account in the connector API; `consentUntil`: when the approval that reaches it ends. */
 export function connectorAccount(s: StoredAccount, consentUntil?: string): ConnectorAccount {
     return {

@@ -144,7 +144,10 @@ export function buildApi(o: ApiOptions): { app: FastifyInstance; store: Operatio
         requireMethod(d);
         return runner.run(d, "balances", async (send) => {
             const balances = [];
-            for (const a of body.accounts) balances.push(await fetchBalance(send, d.state, body.bank.blz, a));
+            for (const a of body.accounts) {
+                const balance = await fetchBalance(send, d.state, body.bank.blz, a);
+                if (balance) balances.push(balance);
+            }
             return { balances };
         });
     });

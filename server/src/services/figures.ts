@@ -3,7 +3,7 @@
 import { addDaysIso, todayIso, type AccountScope, type TxRange } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Viewer } from "./access.js";
-import { accountsInScope, balanceAt, balancesOf } from "./accounts.js";
+import { accountsInScope, balancesOf } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
 import { pickedCategories, rangeBounds, reportableShare, shareSide } from "./transactions.js";
@@ -58,11 +58,29 @@ function seriesBounds(db: Db, ids: number[], days: number, range: TxRange | unde
     return { from: addDaysIso(today, -(days - 1)), to: last };
 }
 
+/** The two balances of a day: `balance` with pending bookings, `booked` without them. */
+type DayBalance = { balance: number; booked: number };
+
 /**
- * Daily end-of-day balance over the last `days` days, or over `range` when given. A closed account
- * counts until the day before it was closed; with closed accounts alone the series ends there.
+ * What the balances of `ids` hold of pending bookings: all of them, except next to a balance of the bank,
+ * which is only added the bank's own (view `account_balances`).
  */
-export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): { date: string; balance: number }[] {
+function pendingInBalance(db: Db, ids: number[]): Map<number, number> {
+    const rows = db
+        .prepare(
+            `SELECT t.account_id AS id, SUM(t.amount) AS s FROM transactions t JOIN transaction_records r ON r.id = t.record_id JOIN account_balances b ON b.account_id = t.account_id
+             WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND ${live("t")} AND r.status = 'pending' AND (b.has_bank_balance = 0 OR r.source = 'bank') GROUP BY t.account_id`,
+        )
+        .all(...ids) as { id: number; s: number }[];
+    return new Map(rows.map((r) => [r.id, r.s]));
+}
+
+/**
+ * Daily end-of-day balance over the last `days` days, or over `range` when given, with and without
+ * pending bookings. A closed account counts until the day before it was closed; with closed accounts
+ * alone the series ends there.
+ */
+export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days: number, range?: TxRange, today = todayIso(), span?: SeriesSpan): ({ date: string } & DayBalance)[] {
     const ids = accountsInScope(db, viewer, scope);
     const bounds = seriesBounds(db, ids, days, range, today, span);
     if (!bounds) return [];
@@ -74,30 +92,50 @@ export function balanceSeries(db: Db, viewer: Viewer, scope: AccountScope, days:
         const last = addDaysIso(closed.map((a) => a.closedOn!).sort().at(-1)!, -1);
         if (last < to) to = last;
     }
-    const current = accounts.reduce((s, a) => s + (a.closedOn === null ? a.balance : 0), 0);
+    const pending = pendingInBalance(db, ids);
+    let balance = 0;
+    let booked = 0;
+    for (const a of accounts) {
+        if (a.closedOn !== null) continue;
+        balance += a.balance;
+        booked += a.balance - (pending.get(a.id) ?? 0);
+    }
     // Bookings after a day lower the balance of that day when going backwards
-    const deltas = new Map<string, number>();
+    const deltas = new Map<string, DayBalance>();
+    const addDelta = (day: string, d: DayBalance) => {
+        const sum = deltas.get(day) ?? { balance: 0, booked: 0 };
+        deltas.set(day, { balance: sum.balance + d.balance, booked: sum.booked + d.booked });
+    };
+    const amounts = "COALESCE(SUM(t.amount), 0) AS balance, COALESCE(SUM(CASE WHEN r.status = 'booked' THEN t.amount END), 0) AS booked";
     if (ids.length) {
         const rows = db
             .prepare(
-                `SELECT t.booking_date AS d, SUM(t.amount) AS s FROM transactions t JOIN accounts a ON a.id = t.account_id
+                `SELECT t.booking_date AS d, ${amounts} FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN transaction_records r ON r.id = t.record_id
                  WHERE t.account_id IN (${ids.map(() => "?").join(",")}) AND ${live("t")} AND t.booking_date > ? AND (a.closed_on IS NULL OR t.booking_date < a.closed_on) GROUP BY t.booking_date`,
             )
-            .all(...ids, from) as { d: string; s: number }[];
-        for (const r of rows) deltas.set(r.d, r.s);
+            .all(...ids, from) as ({ d: string } & DayBalance)[];
+        for (const r of rows) addDelta(r.d, r);
     }
     // On the day it was closed, a closed account leaves with the balance of the day before
     for (const a of closed) {
         if (a.closedOn! <= from) continue;
-        deltas.set(a.closedOn!, (deltas.get(a.closedOn!) ?? 0) - balanceAt(db, a.id, addDaysIso(a.closedOn!, -1)));
+        const after = db
+            .prepare(`SELECT ${amounts} FROM transactions t JOIN transaction_records r ON r.id = t.record_id WHERE t.account_id = ? AND ${live("t")} AND t.booking_date >= ?`)
+            .get(a.id, a.closedOn!) as DayBalance;
+        addDelta(a.closedOn!, { balance: after.balance - a.balance, booked: after.booked - (a.balance - (pending.get(a.id) ?? 0)) });
     }
-    let later = 0;
-    for (const [d, s] of deltas) if (d > to) later += s;
-    const points: { date: string; balance: number }[] = [];
-    let balance = current - later;
+    for (const [d, s] of deltas) {
+        if (d <= to) continue;
+        balance -= s.balance;
+        booked -= s.booked;
+    }
+    const points: ({ date: string } & DayBalance)[] = [];
     for (let date = to; date >= from; date = addDaysIso(date, -1)) {
-        points.push({ date, balance });
-        balance -= deltas.get(date) ?? 0;
+        points.push({ date, balance, booked });
+        const d = deltas.get(date);
+        if (!d) continue;
+        balance -= d.balance;
+        booked -= d.booked;
     }
     return points.reverse();
 }

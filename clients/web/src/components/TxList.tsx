@@ -181,7 +181,7 @@ export const TxRow = memo(function TxRow({ row, idx, counterName, canEdit, accou
             <span className="tx-end">
                 <span className={`amt ${tx.amount > 0 ? "pos" : ""}`}>{fmtSigned(tx.amount)}</span>
                 {row.balance !== undefined && (
-                    <span className={`tx-note ${row.balance < 0 ? "neg" : ""}`} title="Saldo am Ende des Tages">
+                    <span className={`tx-note ${row.balance < 0 ? "neg" : ""}`} title="Saldo am Ende des Tages, ohne vorgemerkte Umsätze">
                         <span className="sr-only">Saldo </span>
                         <span className="amt">{fmt(row.balance)}</span>
                     </span>
@@ -203,7 +203,7 @@ function TxAccount({ account, className = "" }: { account: Account; className?: 
 
 export interface TxListProps {
     items: Transaction[];
-    /** Balance at the end of each day, shown at the first booking of the day. */
+    /** Booked balance at the end of each day, shown at the first booking of the day. */
     balances?: ReadonlyMap<string, number>;
     accounts: Account[];
     cat: ReturnType<typeof useCategoryIndex>["index"];

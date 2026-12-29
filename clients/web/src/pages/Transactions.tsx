@@ -101,9 +101,10 @@ function TransactionList() {
     });
     const items = useMemo(() => list.data?.items ?? [], [list.data]);
     const order = useMemo(() => listOrder(items), [items]);
-    // Balance at the end of each day for the headers of the days; same request as the daily balance chart
+    // Booked balance at the end of each day, to match the booked bookings below it (pending ones stand in
+    // their own block); same request as the daily balance chart, which counts pending ones too
     const series = useSeries(search.scope, 90, listRange, span);
-    const balances = useMemo(() => new Map(series.data?.points.map((p) => [p.date, p.balance])), [series.data]);
+    const balances = useMemo(() => new Map(series.data?.points.map((p) => [p.date, p.booked])), [series.data]);
     useListedTx(list);
 
     // ---------- Figure and chart of the head ----------

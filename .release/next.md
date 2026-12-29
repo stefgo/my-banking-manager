@@ -9,3 +9,20 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Verbessert
+
+- **Schlankere Docker-Images:** Die Images enthalten kein `npm` mehr. MBM braucht es im Betrieb nicht, und
+  Sicherheitslücken in `npm` betreffen die Images damit nicht mehr.
+
+### Behoben
+
+- **Ein fehlender Saldo hält die anderen Konten nicht mehr auf:** Liefert die Bank über FinTS oder Enable
+  Banking für ein Konto keinen Saldo, bekam bisher kein Konto dieser Anmeldung etwas Neues. Jetzt bleibt
+  nur bei diesem Konto der alte Saldo stehen, und das Ergebnis des Abrufs nennt es.
+- **Konten in mehreren Währungen unter einer IBAN (Enable Banking):** MBM hielt sie für ein Konto. Das
+  Eurokonto ließ sich dann nicht übernehmen oder blieb ohne Saldo. Jetzt werden sie unterschieden.
+  Schon übernommene Konten behalten ihre Kennung.
+- **Tagessaldo in der Umsatzliste:** Er zählte vorgemerkte Umsätze mit, die Tagessumme daneben aber nicht. Beide
+  passten dann nicht zusammen. Jetzt zählt der Tagessaldo nur gebuchte Umsätze. Der Saldo im Kopf und der
+  Verlauf enthalten weiter auch die vorgemerkten.

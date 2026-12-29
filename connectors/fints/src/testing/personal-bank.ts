@@ -87,6 +87,8 @@ export interface PersonalBankOptions {
     pendingPolls?: number;
     /** Return codes sent instead of the HKTAB answer, e.g. 9075. */
     jobError?: [string, string];
+    /** The bank answers without a balance for the current account. */
+    noGiroBalance?: boolean;
     /** The bank refuses HKSYN in the 999 dialog. */
     refuseSyncWith999?: boolean;
     /** The bank offers no HKCAZ (MT940 only). */
@@ -296,7 +298,8 @@ export async function startPersonalBank(o: PersonalBankOptions = {}): Promise<Pe
         const sal = m.find("HKSAL");
         if (sal) {
             const card = text(sal.elements[0], 2) === SIM_CARD;
-            out.push(ok(sal.number), {
+            out.push(ok(sal.number));
+            if (card || !o.noGiroBalance) out.push({
                 id: "HISAL", version: 7, ref: sal.number,
                 elements: [sal.elements[0]!.map((c) => (typeof c === "string" ? c : "")), card ? "Visa Card" : "Girokonto", "EUR", [card ? "D" : "C", card ? "312,5" : "2207,01", "EUR", "20261115"], ["D", "9,9", "EUR", "20261115"], ["3000,", "EUR"], ["5197,11", "EUR"]],
             });

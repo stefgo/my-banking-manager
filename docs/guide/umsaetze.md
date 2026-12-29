@@ -33,7 +33,9 @@ Saldo in Spalten; ist sie schmaler, rücken Konto, Kategorie und Zweck unter den
 Am ersten Umsatz eines Tages steht der **Saldo** am Ende dieses Tages, solange du nicht suchst oder filterst oder
 nur einen Zeitraum gewählt hast. Mit einer Suche, einer Kategorie, einer Richtung oder einer Auswertung ergeben die
 gefundenen Umsätze den Saldo nicht, deshalb entfällt er. Auch bei einer Kategorie gibt es keinen; ein Saldo gehört zu Konten. An Tagen mit
-mehreren Umsätzen steht am letzten die **Tagessumme**, etwa „Tag −82,40 €“.
+mehreren Umsätzen steht am letzten die **Tagessumme**, etwa „Tag −82,40 €“. Tagessaldo und Tagessumme zählen nur
+gebuchte Umsätze. Der Saldo im Kopf und der Verlauf enthalten auch die vorgemerkten und können deshalb davon
+abweichen.
 
 Bei einer Gruppe, bei „Alle Konten“ oder einer Kategorie nennt jeder Umsatz sein Konto mit Symbol. Zeigt die
 Liste nur ein einzelnes Konto, entfällt es.

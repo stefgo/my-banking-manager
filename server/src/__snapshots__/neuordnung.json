@@ -2381,327 +2381,408 @@
     "points": [
       {
         "date": "2026-09-01",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-02",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-03",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-04",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-05",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-06",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-07",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-08",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-09",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-10",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-11",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-12",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-13",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-14",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-15",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-16",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-17",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-18",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-19",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-20",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-21",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-22",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-23",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-24",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-25",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-26",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-27",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-28",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-29",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-09-30",
-        "balance": 27698
+        "balance": 27698,
+        "booked": 27698
       },
       {
         "date": "2026-10-01",
-        "balance": 269698
+        "balance": 269698,
+        "booked": 269698
       },
       {
         "date": "2026-10-02",
-        "balance": 269698
+        "balance": 269698,
+        "booked": 269698
       },
       {
         "date": "2026-10-03",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-04",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-05",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-06",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-07",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-08",
-        "balance": 256448
+        "balance": 256448,
+        "booked": 256448
       },
       {
         "date": "2026-10-09",
-        "balance": 255648
+        "balance": 255648,
+        "booked": 255648
       },
       {
         "date": "2026-10-10",
-        "balance": 255648
+        "balance": 255648,
+        "booked": 255648
       },
       {
         "date": "2026-10-11",
-        "balance": 255648
+        "balance": 255648,
+        "booked": 255648
       },
       {
         "date": "2026-10-12",
-        "balance": 251148
+        "balance": 251148,
+        "booked": 251148
       },
       {
         "date": "2026-10-13",
-        "balance": 251148
+        "balance": 251148,
+        "booked": 251148
       },
       {
         "date": "2026-10-14",
-        "balance": 250728
+        "balance": 250728,
+        "booked": 250728
       },
       {
         "date": "2026-10-15",
-        "balance": 253728
+        "balance": 253728,
+        "booked": 253728
       },
       {
         "date": "2026-10-16",
-        "balance": 253728
+        "balance": 253728,
+        "booked": 253728
       },
       {
         "date": "2026-10-17",
-        "balance": 253728
+        "balance": 253728,
+        "booked": 253728
       },
       {
         "date": "2026-10-18",
-        "balance": 251228
+        "balance": 251228,
+        "booked": 251228
       },
       {
         "date": "2026-10-19",
-        "balance": 251228
+        "balance": 251228,
+        "booked": 251228
       },
       {
         "date": "2026-10-20",
-        "balance": 251228
+        "balance": 251228,
+        "booked": 251228
       },
       {
         "date": "2026-10-21",
-        "balance": 250229
+        "balance": 250229,
+        "booked": 250229
       },
       {
         "date": "2026-10-22",
-        "balance": 250229
+        "balance": 250229,
+        "booked": 250229
       },
       {
         "date": "2026-10-23",
-        "balance": 250229
+        "balance": 250229,
+        "booked": 250229
       },
       {
         "date": "2026-10-24",
-        "balance": 250229
+        "balance": 250229,
+        "booked": 250229
       },
       {
         "date": "2026-10-25",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-26",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-27",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-28",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-29",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-30",
-        "balance": 246029
+        "balance": 246029,
+        "booked": 246029
       },
       {
         "date": "2026-10-31",
-        "balance": 245079
+        "balance": 245079,
+        "booked": 245079
       },
       {
         "date": "2026-11-01",
-        "balance": 245079
+        "balance": 245079,
+        "booked": 245079
       },
       {
         "date": "2026-11-02",
-        "balance": 245079
+        "balance": 245079,
+        "booked": 245079
       },
       {
         "date": "2026-11-03",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-04",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-05",
-        "balance": 241580
+        "balance": 241580,
+        "booked": 241580
       },
       {
         "date": "2026-11-06",
-        "balance": 241580
+        "balance": 241580,
+        "booked": 241580
       },
       {
         "date": "2026-11-07",
-        "balance": 241580
+        "balance": 241580,
+        "booked": 241580
       },
       {
         "date": "2026-11-08",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-09",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-10",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-11",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-12",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-13",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-14",
-        "balance": 243080
+        "balance": 243080,
+        "booked": 243080
       },
       {
         "date": "2026-11-15",
-        "balance": 238580
+        "balance": 238580,
+        "booked": 238580
       },
       {
         "date": "2026-11-16",
-        "balance": 236580
+        "balance": 236580,
+        "booked": 236580
       },
       {
         "date": "2026-11-17",
-        "balance": 236580
+        "balance": 236580,
+        "booked": 236580
       },
       {
         "date": "2026-11-18",
-        "balance": 230580
+        "balance": 230580,
+        "booked": 230580
       },
       {
         "date": "2026-11-19",
-        "balance": 230580
+        "balance": 230580,
+        "booked": 230580
       },
       {
         "date": "2026-11-20",
-        "balance": 230580
+        "balance": 230580,
+        "booked": 230580
       }
     ]
   },
@@ -2729,327 +2810,408 @@
     "points": [
       {
         "date": "2026-09-01",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-02",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-03",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-04",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-05",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-06",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-07",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-08",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-09",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-10",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-11",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-12",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-13",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-14",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-15",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-16",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-17",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-18",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-19",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-20",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-21",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-22",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-23",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-24",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-25",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-26",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-27",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-28",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-29",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-09-30",
-        "balance": -5502
+        "balance": -5502,
+        "booked": -5502
       },
       {
         "date": "2026-10-01",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-02",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-03",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-04",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-05",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-06",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-07",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-08",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-09",
-        "balance": 244498
+        "balance": 244498,
+        "booked": 244498
       },
       {
         "date": "2026-10-10",
-        "balance": 232498
+        "balance": 232498,
+        "booked": 232498
       },
       {
         "date": "2026-10-11",
-        "balance": 232498
+        "balance": 232498,
+        "booked": 232498
       },
       {
         "date": "2026-10-12",
-        "balance": 229498
+        "balance": 229498,
+        "booked": 229498
       },
       {
         "date": "2026-10-13",
-        "balance": 229498
+        "balance": 229498,
+        "booked": 229498
       },
       {
         "date": "2026-10-14",
-        "balance": 229498
+        "balance": 229498,
+        "booked": 229498
       },
       {
         "date": "2026-10-15",
-        "balance": 232498
+        "balance": 232498,
+        "booked": 232498
       },
       {
         "date": "2026-10-16",
-        "balance": 232498
+        "balance": 232498,
+        "booked": 232498
       },
       {
         "date": "2026-10-17",
-        "balance": 232498
+        "balance": 232498,
+        "booked": 232498
       },
       {
         "date": "2026-10-18",
-        "balance": 229998
+        "balance": 229998,
+        "booked": 229998
       },
       {
         "date": "2026-10-19",
-        "balance": 229998
+        "balance": 229998,
+        "booked": 229998
       },
       {
         "date": "2026-10-20",
-        "balance": 229998
+        "balance": 229998,
+        "booked": 229998
       },
       {
         "date": "2026-10-21",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-22",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-23",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-24",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-25",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-26",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-27",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-28",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-29",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-30",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-10-31",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-11-01",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-11-02",
-        "balance": 228999
+        "balance": 228999,
+        "booked": 228999
       },
       {
         "date": "2026-11-03",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-04",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-05",
-        "balance": 225500
+        "balance": 225500,
+        "booked": 225500
       },
       {
         "date": "2026-11-06",
-        "balance": 225500
+        "balance": 225500,
+        "booked": 225500
       },
       {
         "date": "2026-11-07",
-        "balance": 225500
+        "balance": 225500,
+        "booked": 225500
       },
       {
         "date": "2026-11-08",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-09",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-10",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-11",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-12",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-13",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-14",
-        "balance": 227000
+        "balance": 227000,
+        "booked": 227000
       },
       {
         "date": "2026-11-15",
-        "balance": 222500
+        "balance": 222500,
+        "booked": 222500
       },
       {
         "date": "2026-11-16",
-        "balance": 220500
+        "balance": 220500,
+        "booked": 220500
       },
       {
         "date": "2026-11-17",
-        "balance": 220500
+        "balance": 220500,
+        "booked": 220500
       },
       {
         "date": "2026-11-18",
-        "balance": 214500
+        "balance": 214500,
+        "booked": 214500
       },
       {
         "date": "2026-11-19",
-        "balance": 214500
+        "balance": 214500,
+        "booked": 214500
       },
       {
         "date": "2026-11-20",
-        "balance": 214500
+        "balance": 214500,
+        "booked": 214500
       }
     ]
   },
@@ -3064,327 +3226,408 @@
     "points": [
       {
         "date": "2026-09-01",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-02",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-03",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-04",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-05",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-06",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-07",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-08",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-09",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-10",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-11",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-12",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-13",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-14",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-15",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-16",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-17",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-18",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-19",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-20",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-21",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-22",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-23",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-24",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-25",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-26",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-27",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-28",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-29",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-09-30",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-01",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-02",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-03",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-04",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-05",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-06",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-07",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-08",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-09",
-        "balance": -12000
+        "balance": -12000,
+        "booked": -12000
       },
       {
         "date": "2026-10-10",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-11",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-12",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-13",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-14",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-15",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-16",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-17",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-18",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-19",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-20",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-21",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-22",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-23",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-24",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-25",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-26",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-27",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-28",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-29",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-30",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-10-31",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-01",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-02",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-03",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-04",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-05",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-06",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-07",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-08",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-09",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-10",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-11",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-12",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-13",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-14",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-15",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-16",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-17",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-18",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-19",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       },
       {
         "date": "2026-11-20",
-        "balance": 0
+        "balance": 0,
+        "booked": 0
       }
     ]
   },
@@ -3399,327 +3642,408 @@
     "points": [
       {
         "date": "2026-09-01",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-02",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-03",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-04",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-05",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-06",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-07",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-08",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-09",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-10",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-11",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-12",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-13",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-14",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-15",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-16",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-17",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-18",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-19",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-20",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-21",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-22",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-23",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-24",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-25",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-26",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-27",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-28",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-29",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-09-30",
-        "balance": 18200
+        "balance": 18200,
+        "booked": 18200
       },
       {
         "date": "2026-10-01",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-02",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-03",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-04",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-05",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-06",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-07",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-08",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-09",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-10",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-11",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-12",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-13",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-14",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-15",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-16",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-17",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-18",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-19",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-20",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-21",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-22",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-23",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-24",
-        "balance": 10200
+        "balance": 10200,
+        "booked": 10200
       },
       {
         "date": "2026-10-25",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-26",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-27",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-28",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-29",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-30",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-10-31",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-01",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-02",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-03",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-04",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-05",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-06",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-07",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-08",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-09",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-10",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-11",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-12",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-13",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-14",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-15",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-16",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-17",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-18",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-19",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       },
       {
         "date": "2026-11-20",
-        "balance": 6000
+        "balance": 6000,
+        "booked": 6000
       }
     ]
   },
@@ -3734,327 +4058,408 @@
     "points": [
       {
         "date": "2026-09-01",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-02",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-03",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-04",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-05",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-06",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-07",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-08",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-09",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-10",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-11",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-12",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-13",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-14",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-15",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-16",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-17",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-18",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-19",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-20",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-21",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-22",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-23",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-24",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-25",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-26",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-27",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-28",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-29",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-09-30",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-10-01",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-10-02",
-        "balance": 15000
+        "balance": 15000,
+        "booked": 15000
       },
       {
         "date": "2026-10-03",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-04",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-05",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-06",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-07",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-08",
-        "balance": 13750
+        "balance": 13750,
+        "booked": 13750
       },
       {
         "date": "2026-10-09",
-        "balance": 12950
+        "balance": 12950,
+        "booked": 12950
       },
       {
         "date": "2026-10-10",
-        "balance": 12950
+        "balance": 12950,
+        "booked": 12950
       },
       {
         "date": "2026-10-11",
-        "balance": 12950
+        "balance": 12950,
+        "booked": 12950
       },
       {
         "date": "2026-10-12",
-        "balance": 11450
+        "balance": 11450,
+        "booked": 11450
       },
       {
         "date": "2026-10-13",
-        "balance": 11450
+        "balance": 11450,
+        "booked": 11450
       },
       {
         "date": "2026-10-14",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-15",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-16",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-17",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-18",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-19",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-20",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-21",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-22",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-23",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-24",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-25",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-26",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-27",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-28",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-29",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-30",
-        "balance": 11030
+        "balance": 11030,
+        "booked": 11030
       },
       {
         "date": "2026-10-31",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-01",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-02",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-03",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-04",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-05",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-06",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-07",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-08",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-09",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-10",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-11",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-12",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-13",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-14",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-15",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-16",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-17",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-18",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-19",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       },
       {
         "date": "2026-11-20",
-        "balance": 10080
+        "balance": 10080,
+        "booked": 10080
       }
     ]
   },
