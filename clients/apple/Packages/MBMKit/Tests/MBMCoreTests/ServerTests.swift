@@ -331,7 +331,8 @@ struct ServerTests {
         let sources = try await service.transferAccounts()
         #expect(sources.map(\.name) == ["Girokonto"])
         #expect(sources.first?.choices == [.now, .instant, .date, .standing])
-        let sent = try await send(try await form("Erika Mustermann"))
+        // Approved late enough to be seen waiting, on a slow CI runner too
+        let sent = try await send(try await form("Dauert"))
         #expect(sent.mine)
         #expect(sent.isRunning)
         let waiting = try await wait(sent.id, for: .awaitingTan)
@@ -340,7 +341,7 @@ struct ServerTests {
         let done = try await wait(sent.id, for: .executed)
         #expect(done.amount == 1_234)
         #expect(done.outcomeTitle == "Überweisung ausgeführt")
-        #expect(try await service.payees().payees.contains { $0.name == "Erika Mustermann" })
+        #expect(try await service.payees().payees.contains { $0.name == "Dauert" })
         // As a form again, it is the same transfer
         let again = done.form(accounts: sources)
         #expect(again.cents == 1_234)
