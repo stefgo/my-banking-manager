@@ -577,7 +577,7 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   Ein Test je Modul sucht nach anderen Stellen.
 - **Verweise einer Regel:** Eine Regel ist ein JSON-Dokument (`RuleDocument` in
   `shared/src/ruleDocument.ts`); was sie nennt, steht in `rule_refs`, ohne Löschregel. Wer eine
-  Kategorie, ein Konto oder eine Kontogruppe löscht, ruft vorher `releaseRuleRefs` auf; fehlt der
+  Kategorie oder ein Konto löscht, ruft vorher `releaseRuleRefs` auf; fehlt der
   Aufruf, lehnt SQLite das Löschen ab. Ein neues Feld im Dokument, das auf etwas verweist, gehört in
   `ruleRefs`; der Test in `ruleDocument.test.ts` schlägt bei jedem neuen Feld fehl, bis er es kennt.
   Ändert sich das Format so, dass alte Dokumente nicht mehr passen, steigt `RULE_DOCUMENT_VERSION`,
@@ -680,6 +680,10 @@ Abfrage höchstens passen kann.
   - Ungültige Suchen weist das Schema `TransactionQuery.q` mit 400 ab.
 - **Regeln** (`rules.query`) nutzen dieselbe Syntax im Modus `rule`: ohne `kategorie:`, ohne
   `ist:`, ohne relative Daten, mit mindestens einem Suchbegriff.
+  - `konto:` findet in gespeicherten Suchen (Regeln, „Nie auf Kredit“) nur Ident und Nummer eines Kontos: Namen
+    und Gruppen gehören je einem Benutzer (`account_views`, `account_groups`). Der Server wertet sie deshalb ohne
+    Benutzer aus (`SYSTEM` in `services/querytarget.ts`), eine Vorschau fragt mit `stored=true` an. Welches Konto
+    gemeint ist, sagt im Client `lib/storedQuery.ts`.
   - `shared/src/ruleEngine.ts` wertet sie aus (`evaluateRules`): Die erste treffende Regel gewinnt.
     Bedingungen und Ausschnitte lesen nur Bankwerte. `shared/src/textExtract.ts` liest Muster und
     Platzhalter ohne reguläre Ausdrücke aus Nutzereingaben.
@@ -884,7 +888,7 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
 - **Kompakte Umsätze** (bis 640 px, `COMPACT_QUERY` in `lib/media.ts`, dieselbe Grenze in `app.css`):
   Der Kopf zeigt Symbol, Name und Saldo in einer Zeile, „Verlauf“ und „Infos“ stehen oben im „…“-Menü
   (`viewEntries` in `pages/transactions/ContextHeader.tsx`), die Filterzeile wischt seitlich.
-  „Umbenennen“ aus dem „…“-Menü des Kopfs öffnet das Feld im Kopf, nicht im Baum.
+  „Anzeigename ändern“ (bei Gruppen „Umbenennen“) aus dem „…“-Menü des Kopfs öffnet das Feld im Kopf, nicht im Baum.
 - **Einstellungen:** Die Bereiche stehen in `lib/settingsTabs.ts` (`SETTINGS_TABS`), in Gruppen
   (`SETTINGS_GROUPS`: Daten, Ich, Verwaltung). Breit sind sie eine Liste links (`.settings-side`),
   schmal ein `Select` „Bereich“ (`.settings-pick`). Welche Form gilt, entscheidet eine Container-Abfrage

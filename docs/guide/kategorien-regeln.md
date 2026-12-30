@@ -87,13 +87,11 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   Details eines Umsatzes: Setzt du dort eine Kategorie, bietet MBM an, sie für alle Umsätze
   dieser Gegenseite zu merken. „Daraus eine Regel machen“ unter **Weitere** in den Details füllt das
   Formular mit den Werten des Umsatzes.
-- **Gilt für:** alle Konten oder eine Auswahl aus Konten und Kontogruppen. Eine Gruppe steht für alle
-  Konten, die gerade in ihr und ihren Untergruppen liegen: Verschiebst du ein Konto hinein oder heraus,
-  gilt die Regel dort ab dann auch oder nicht mehr. Vorhandene Umsätze ändern sich dadurch nicht. Was in
-  einer gewählten Gruppe liegt, trägt in der Liste den Hinweis „über Gruppe“. Die Wahl bleibt nach dem
-  Umbenennen und Verschieben gültig. Löst du eine Gruppe auf, nehmen ihre Konten und Untergruppen in der
-  Regel ihren Platz ein. Ist nichts Gewähltes mehr da, schaltet MBM die Regel ab, und sie zeigt
-  „Konto oder Gruppe fehlt“.
+- **Gilt für:** alle Konten oder ausgewählte. Die Liste nennt zu jedem Konto seinen
+  [Ident](konten.md#name-und-ident). Ein Klick auf eine deiner Kontogruppen wählt die Konten, die gerade in ihr
+  und ihren Untergruppen liegen. Die Regel merkt sich die Konten, nicht die Gruppe: Legst du später ein Konto in
+  die Gruppe, gilt die Regel dafür erst, wenn du es hier auswählst. Umbenennen und Verschieben ändern nichts an
+  der Wahl. Ist kein gewähltes Konto mehr da, schaltet MBM die Regel ab, und sie zeigt „Konto fehlt“.
 - **Reihenfolge:** Die erste passende Regel gewinnt. Ziehe genauere Regeln nach oben. Die Liste zeigt
   je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst. Eine neue Regel kommt ans
   Ende. Erfasst eine Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
@@ -108,7 +106,6 @@ Buchungen von Hand durchlaufen sie nie von selbst.
     | eine Kategorie und wählst ein Ziel | Sie setzt die Zielkategorie. |
     | eine Kategorie ohne Ziel | „Kategorie setzen“ entfällt, die anderen Aktionen bleiben. |
     | ein Konto | Es fällt aus „Gilt für“, „Gegenbuchung anlegen“ in dieses Konto entfällt. |
-    | eine Kontogruppe (auflösen) | Ihre Konten und Untergruppen treten an ihre Stelle. |
 
     Bleibt danach keine Aktion oder kein Konto in „Gilt für“, schaltet MBM die Regel ab. Du findest sie in
     der Liste, kannst sie ansehen, ergänzen und wieder einschalten.
@@ -117,6 +114,19 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 
 In Regeln gibt es kein `kategorie:`, kein `ist:` und keine relativen Daten wie `-30t`, denn Regeln
 lesen nur die Werte der Bank.
+
+### Konten in Regeln
+
+Regeln gelten für alle Benutzer, aber jeder nennt und ordnet seine Konten anders. Deshalb findet `konto:` in Regeln
+ein Konto nur über seinen [Ident](konten.md#name-und-ident), seine IBAN, Kartennummer oder Kontonummer oder die
+Konto-ID von PayPal, nie über Namen oder Gruppen.
+
+- **Eingeben:** Tippe nach `konto:` wie gewohnt den Namen und wähle den Vorschlag. MBM setzt den Ident ein.
+- **Lesen:** Unter dem Feld und in der Liste der Regeln steht, welches Konto gemeint ist, etwa
+  `konto:8660351858` (Kreditkarte).
+- **Name stehen gelassen:** Das Formular sagt, dass `konto:` hier keine Namen findet, und nennt den passenden Ident.
+- **Ausschnitt:** `konto:{ziel}` in der [Suche der Gegenseite](#gegenbuchungen-verknüpfen) findet nur etwas, wenn der
+  Ausschnitt einen Ident, eine IBAN oder eine Kontonummer liefert.
 
 ### Ausschnitte aus Texten
 
@@ -167,7 +177,7 @@ Neben den Feldern der [Suche](umsaetze.md#suche) kennt die Suche der Gegenseite 
 | `betrag:gegen` | genau der entgegengesetzte Betrag; gilt ohnehin immer |
 | `abstand:3` | höchstens 3 Tage vor oder nach dem Umsatz |
 | `abstand>=-2`, `abstand<=8`, `abstand:0` | Tage zum Umsatz: negativ davor, positiv danach, 0 am selben Tag |
-| `konto:gleich`, `konto:anders` | dasselbe Konto wie der Umsatz oder ein anderes; `konto:Tagesgeld` nennt ein bestimmtes |
+| `konto:gleich`, `konto:anders` | dasselbe Konto wie der Umsatz oder ein anderes; `konto:3490527787` nennt ein bestimmtes über seinen [Ident](#konten-in-regeln) |
 | `zweck:{haendler}`, `{gegenseite}` | ein [Ausschnitt](#ausschnitte-aus-texten) der Regel, so wie er ist |
 
 Gezählt wird nach dem Tag der Bank: Hast du einen Buchungstag geändert, zählt der Tag, den die Bank
@@ -176,9 +186,12 @@ geliefert hat. Englisch heißen die Begriffe `amount:opposite`, `distance:` und 
 
 | Wenn | Suche der Gegenseite | Verknüpft |
 |---|---|---|
-| `gegenseite:Kreditkartenabrechnung` | `betrag:gegen abstand:3 konto:Kreditkarte` | die Abrechnung auf dem Girokonto mit dem Ausgleich auf der Karte |
-| `konto:Tagesgeld zweck:Sparrate` | `abstand:2 konto:Girokonto zweck:Sparrate` | die Sparrate auf dem Tagesgeld mit der Überweisung vom Girokonto |
+| `gegenseite:Kreditkartenabrechnung` | `betrag:gegen abstand:3 konto:8660351858` | die Abrechnung auf dem Girokonto mit dem Ausgleich auf der Karte |
+| `konto:3490527787 zweck:Sparrate` | `abstand:2 konto:4830175929 zweck:Sparrate` | die Sparrate auf dem Tagesgeld mit der Überweisung vom Girokonto |
 | `zweck:"Erstattung"` mit Ausschnitt `{bestellung:zahl}` | `konto:gleich abstand<=0 abstand>=-60 zweck:{bestellung}` | eine Erstattung mit der früheren Zahlung derselben Bestellung im selben Konto |
+
+In den Beispielen ist `8660351858` der Ident der Kreditkarte, `3490527787` der des Tagesgelds und `4830175929` der des
+Girokontos.
 
 **MBM verknüpft nur, wenn die Zuordnung eindeutig ist.** Findet die Suche mehr als einen Umsatz, verknüpft
 MBM keinen. Dasselbe gilt, wenn ein anderer Umsatz denselben Umsatz findet oder die Regel der anderen Seite
