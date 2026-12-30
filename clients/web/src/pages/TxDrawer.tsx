@@ -4,7 +4,7 @@ import { Ban, Copy, MoreHorizontal, Pencil, RotateCcw, Tag, Trash2, Undo2, Unlin
 import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { can, HIDDEN_ACCOUNT, useIsAdmin } from "../lib/rights";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useGroups, useRules, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useRules, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
 import { canSetSource, counterTargets, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
 import { firstRuleFor } from "../lib/querytarget";
@@ -51,7 +51,6 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const { tx, gone } = useTxLookup(id);
     useCloseWhenGone(gone, GONE.tx, () => getUi().drawerTx === id, () => ui.openTx(null));
     const accounts = useAccounts().data ?? [];
-    const groups = useGroups().data ?? [];
     const { index } = useCategoryIndex();
     const rules = useRules().data ?? [];
     const catItems = useCategoryItems({ none: true });
@@ -138,7 +137,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         setOffer(null);
         if (!r || categoryId === null || !bankParty || !admin) return;
         // Only the first rule that hits counts: a new one at the end would never win behind it
-        const first = firstRuleFor(rules, tx, accounts, groups);
+        const first = firstRuleFor(rules, tx, accounts);
         if (!first) setOffer(categoryId);
         else if (first.rule.categoryId === null) setBlockedFor({ tx: tx.id, rule: first.rule.id, name: first.rule.name || first.rule.query });
     };
@@ -436,7 +435,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <button
                                         className="btn btn-sm btn-primary"
                                         onClick={async () => {
-                                            const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, groupIds: [], extracts: [], edits: [] } }), { topics: ["rules"] });
+                                            const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, extracts: [], edits: [] } }), { topics: ["rules"] });
                                             setOffer(null);
                                             if (r) {
                                                 ui.openTx(null);

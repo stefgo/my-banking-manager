@@ -5,7 +5,8 @@ import { isEuro, type BankConnection, type BankConnectionKind, type BankLogin, t
 import type { Db } from "../db/database.js";
 import { AppError, notFound } from "../errors.js";
 import { accountFilter, can, type Viewer } from "./access.js";
-import { deleteAccount, isOpen, nextPosition, requireAccount, requireGroup } from "./accounts.js";
+import { deleteAccount, isOpen, requireAccount } from "./accounts.js";
+import { accountViews } from "./accountviews.js";
 import { openForUser, sealForUser } from "./userkey.js";
 import { clearOrders } from "./orders.js";
 import { forgetTransactionsFetched } from "./syncstate.js";
@@ -399,7 +400,8 @@ export function deleteConnection(db: Db, id: number, accounts: "keep" | "delete"
 
 /**
  * Turns a bank account into an offline account; its kind, bookings and last bank balance stay. The
- * balances the bank sent stay as its history (the reconciling with the bank's balance reads them).
+ * balances the bank sent stay as its history (the reconciling with the bank's balance reads them), and so
+ * do its IBAN or bank_number: rules find it by them.
  */
 function toOffline(db: Db, accountId: number): void {
     const balance = (db.prepare("SELECT amount FROM balance_points WHERE account_id = ? ORDER BY fetched_at DESC, day DESC LIMIT 1").get(accountId) as { amount: number } | undefined)?.amount;
@@ -416,14 +418,14 @@ function toOffline(db: Db, accountId: number): void {
  * Detaches one account from its bank access: it stays as an offline account, or goes with its
  * bookings. The bank keeps reporting it, so it is ignored from now on. Call inside a transaction.
  */
-export function detachAccount(db: Db, accountId: number, mode: "keep" | "delete"): { name: string; connectionName: string } {
+export function detachAccount(db: Db, accountId: number, mode: "keep" | "delete"): { connectionName: string } {
     const row = requireAccount(db, accountId);
     if (row.connection_id === null || row.external_id === null) throw new AppError("conflict", "not_bank_account", "Das Konto gehört zu keinem Bankzugang.");
     const conn = requireConnection(db, row.connection_id);
     ignoreAccount(db, conn.id, row.external_id);
     toOffline(db, accountId);
     if (mode === "delete") deleteAccount(db, accountId);
-    return { name: row.name, connectionName: conn.name };
+    return { connectionName: conn.name };
 }
 
 export function findLogin(db: Db, connectionId: number, userId: number): LoginRow | undefined {
@@ -637,7 +639,7 @@ export function takeOverAccount(
     connectionId: number,
     loginId: number,
     acc: ConnectorAccount,
-    choice: { name?: string; groupId: number | null; icon?: string; color?: string },
+    choice: { name?: string; icon?: string; color?: string },
 ): { accountId: number; created: boolean } {
     let accountId = accountIdOf(db, connectionId, acc.externalId);
     const created = accountId === null;
@@ -646,13 +648,12 @@ export function takeOverAccount(
         if (!isEuro(acc.currency)) throw new AppError("unprocessable", "not_supported", `„${acc.name}“ wird in ${acc.currency} geführt. MBM führt nur Konten in Euro.`);
         const other = heldBy(db, connectionId, acc);
         if (other !== null) throw new AppError("conflict", "account_held", `„${acc.name}“ ist schon über „${other}“ in MBM. Ein Konto läuft immer über genau einen Bankzugang.`);
-        if (choice.groupId !== null) requireGroup(db, choice.groupId);
         const conn = requireConnection(db, connectionId);
         accountId = Number(
             db
                 .prepare(
-                    `INSERT INTO accounts (connection_id, external_id, iban, card_number, name, currency, kind, icon, color, group_id, position, created_at, owner)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+                    `INSERT INTO accounts (connection_id, external_id, iban, card_number, name, currency, kind, icon, color, created_at, owner, bank_number)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 )
                 .run(
                     connectionId,
@@ -664,10 +665,9 @@ export function takeOverAccount(
                     acc.kind,
                     choice.icon ?? acc.icon ?? ICONS[acc.kind] ?? "landmark",
                     choice.color ?? conn.color,
-                    choice.groupId,
-                    nextPosition(db, choice.groupId),
                     nowIso(),
                     ownerOf(acc),
+                    acc.iban === null ? acc.externalId : null,
                 ).lastInsertRowid,
         );
         acceptCountersIfPaypal(db, accountId);
@@ -777,7 +777,7 @@ export interface ReachableAccount {
     savePin: boolean;
 }
 
-/** The open accounts the user reaches with an own login that has a TAN method. */
+/** The open accounts the user reaches with an own login that has a TAN method, by the names they use. */
 export function reachableAccounts(db: Db, userId: number): ReachableAccount[] {
     const rows = db
         .prepare(
@@ -788,10 +788,12 @@ export function reachableAccounts(db: Db, userId: number): ReachableAccount[] {
              JOIN bank_connections c ON c.id = a.connection_id
              WHERE l.user_id = ? AND bla.missing_since IS NULL AND l.tan_method IS NOT NULL AND l.status != 'credentials_lost'
                AND a.closed_on IS NULL
-             ORDER BY a.hidden, a.name COLLATE NOCASE, a.id`,
+             ORDER BY a.id`,
         )
         .all(userId) as { id: number; name: string; iban: string | null; connection_name: string; allowed_operations: string; save_pin: number }[];
-    return rows.map((r) => ({
+    const view = accountViews(db, { self: userId });
+    const named = rows.map((r) => ({ ...r, name: view(r.id).name ?? r.name, hidden: view(r.id).hidden })).sort((a, b) => Number(a.hidden) - Number(b.hidden) || a.name.localeCompare(b.name, "de"));
+    return named.map((r) => ({
         id: r.id,
         name: r.name,
         iban: r.iban,

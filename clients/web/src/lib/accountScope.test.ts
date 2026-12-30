@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Account, AccountGroup } from "@mbm/shared";
-import { addToScope, ALL_ACCOUNTS, coveredValues, fromAccountScope, scopeText, scopeValues, toAccountScope, toggleAccountScope, toggleScope, type RuleScope } from "./ruleScope";
+import { addToScope, ALL_ACCOUNTS, coveredValues, fromAccountScope, scopeValues, toAccountScope, toggleAccountScope, toggleScope, type PickedScope } from "./accountScope";
 
 const group = (id: number, parentId: number | null, name: string) => ({ id, parentId, name }) as AccountGroup;
 const account = (id: number, groupId: number | null, name: string) => ({ id, groupId, name }) as Account;
@@ -8,7 +8,7 @@ const account = (id: number, groupId: number | null, name: string) => ({ id, gro
 // Alltag (1) holds Giro and the subgroup Karten (2) with Visa; Bargeld lies outside
 const groups = [group(1, null, "Alltag"), group(2, 1, "Karten"), group(3, null, "Leer")];
 const accounts = [account(1, 1, "Giro"), account(2, 2, "Visa"), account(3, null, "Bargeld")];
-const toggle = (s: RuleScope, ...values: string[]) => values.reduce((now, v) => toggleScope(now, v, groups, accounts), s);
+const toggle = (s: PickedScope, ...values: string[]) => values.reduce((now, v) => toggleScope(now, v, groups, accounts), s);
 
 describe("toggleScope", () => {
     it("mixes groups and accounts and goes back to all accounts when nothing is left", () => {
@@ -34,27 +34,21 @@ describe("toggleScope", () => {
     });
 });
 
-describe("scope in words", () => {
-    it("names groups before accounts and tells when everything chosen is gone", () => {
-        expect(scopeText(ALL_ACCOUNTS, groups, accounts)).toBe("");
-        expect(scopeText({ accountIds: [3], groupIds: [2] }, groups, accounts)).toBe("Karten, Bargeld");
-        expect(scopeText({ accountIds: [], groupIds: [] }, groups, accounts)).toBe("Konto oder Gruppe fehlt");
-    });
-
+describe("what a chosen group covers", () => {
     it("covers the accounts and groups below a chosen group, not the group itself", () => {
         expect([...coveredValues({ accountIds: [], groupIds: [1] }, groups, accounts)].sort()).toEqual(["account:1", "account:2", "group:2"]);
     });
 });
 
 describe("scope as text", () => {
-    it("goes to the rule's form and back, in one way of writing", () => {
+    it("goes to the picker's form and back, in one way of writing", () => {
         expect(fromAccountScope("all")).toEqual(ALL_ACCOUNTS);
         expect(fromAccountScope("group:2,account:3")).toEqual({ accountIds: [3], groupIds: [2] });
         expect(toAccountScope({ accountIds: [3, 1], groupIds: [2] })).toBe("group:2,account:1,account:3");
         expect(toAccountScope({ accountIds: [], groupIds: [] })).toBe("all");
     });
 
-    it("toggles like the rule's picker", () => {
+    it("toggles like the picker", () => {
         expect(toggleAccountScope("all", "account:3", groups, accounts)).toBe("account:3");
         expect(toggleAccountScope("account:3", "group:2", groups, accounts)).toBe("group:2,account:3");
         expect(toggleAccountScope("group:2,account:3", "group:1", groups, accounts)).toBe("group:1,account:3");

@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { isClosed, isOffline, routes, type Account } from "@mbm/shared";
-import { can } from "../lib/rights";
-import { call } from "../lib/api";
+import { isClosed, isOffline, type Account } from "@mbm/shared";
+import { changeAccountView } from "../lib/accountView";
 import { dateText } from "../lib/format";
 import { accountMenu, tidyMenu, type MenuEntry } from "../lib/menus";
 import { useAction } from "../lib/queries";
@@ -25,13 +24,11 @@ export function AccountRow({ account: a, detail, actions, menuFirst = [], menuLa
     const unread = useUnreadByAccount().get(a.id) ?? 0;
     const [styleOpen, setStyleOpen] = useState(false);
     const [renaming, setRenaming] = useState(false);
-    const update = (body: { name?: string; icon?: string; color?: string }) => void action.run(() => call(routes.updateAccount, { params: { id: a.id }, body }), { topics: ["accounts"] });
-    const manage = can(a, "manage");
     const items = tidyMenu([...menuFirst, ...(menuFirst.length ? [{ separator: true }] : []), ...accountMenu(a, action, () => setStyleOpen(true), undefined, unread, () => setRenaming(true)), ...menuLast]);
     return (
         <WithContextMenu items={items}>
             <div className="cc-acc">
-                {!manage ? <span className="cc-ic"><Tile icon={a.icon} color={a.color} size={15} /></span> : <StylePicker
+                <StylePicker
                     open={styleOpen}
                     onOpenChange={setStyleOpen}
                     trigger={
@@ -45,11 +42,11 @@ export function AccountRow({ account: a, detail, actions, menuFirst = [], menuLa
                     kindName={isOffline(a) ? "Offline-Konto" : "Konto"}
                     icon={a.icon}
                     color={a.color}
-                    onChange={(patch) => update({ icon: patch.icon, color: patch.color ?? undefined })}
-                />}
+                    onChange={(patch) => changeAccountView(action, a.id, patch)}
+                />
                 {renaming ? (
                     <span className="cc-acc-main">
-                        <RenameInput value={a.name} onSave={(name) => update({ name })} onDone={() => setRenaming(false)} />
+                        <RenameInput value={a.name} onSave={(name) => changeAccountView(action, a.id, { name })} onDone={() => setRenaming(false)} />
                         {detail}
                     </span>
                 ) : (

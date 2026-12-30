@@ -11,6 +11,9 @@ const NOW = "2026-11-20T08:00:00.000Z";
 
 export function account(over: Partial<Account> & Pick<Account, "id" | "name">): Account {
     return {
+        ident: String(1_000_000_000 + over.id),
+        accountName: over.name,
+        bankId: null,
         kind: "giro",
         connectionId: null,
         icon: "wallet",

@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide, type CounterLinkSummary } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, conflict } from "../errors.js";
-import { SYSTEM } from "./access.js";
+import type { Viewer } from "./access.js";
 import { accountsInScope } from "./accounts.js";
 import { cleanIban } from "./returns.js";
 import { readBookings } from "./bookingview.js";
@@ -317,8 +317,8 @@ interface SideExtras {
     categoryId: number | null;
 }
 
-/** The pairs among all stored bookings with at least one side in the selection; writes nothing. */
-export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkPreview {
+/** The pairs among all stored bookings with at least one side in the selection, whose groups are those of the viewer; writes nothing. */
+export function planCounterLinks(db: Db, viewer: Viewer, selection: LinkSelection): CounterLinkPreview {
     const { sure, ambiguous } = findPairs(linkableBookings(db));
     // Bookings these already show with what they fit stay out of the extended search
     const taken = new Set([...sure, ...ambiguous].flatMap((p) => [p.outId, p.inId]));
@@ -353,7 +353,7 @@ export function planCounterLinks(db: Db, selection: LinkSelection): CounterLinkP
             },
         ]),
     );
-    const accounts = new Set(accountsInScope(db, SYSTEM, selection.scope));
+    const accounts = new Set(accountsInScope(db, viewer, selection.scope));
     const chosen = (s: CounterLinkSide) => accounts.has(s.accountId) && (!selection.from || s.bookingDate >= selection.from) && (!selection.to || s.bookingDate <= selection.to);
     const pairs = found
         .map((p): CounterLinkPair => ({ key: `${p.outId}-${p.inId}`, out: sides.get(p.outId)!, in: sides.get(p.inId)!, feature: p.feature, sure: p.sure }))
@@ -373,8 +373,8 @@ export interface ApplyLinks extends LinkSelection {
  * Links the chosen pairs of a checked plan; call inside a transaction. Returns their number and
  * bookings; `beforeWrite` hears of the bookings before anything is written.
  */
-export function commitCounterLinks(db: Db, input: ApplyLinks, beforeWrite?: (ids: number[]) => void): { linked: number; ids: number[] } {
-    const plan = planCounterLinks(db, input);
+export function commitCounterLinks(db: Db, viewer: Viewer, input: ApplyLinks, beforeWrite?: (ids: number[]) => void): { linked: number; ids: number[] } {
+    const plan = planCounterLinks(db, viewer, input);
     if (plan.planHash !== input.planHash) throw conflict("Die Umsätze haben sich seit der Prüfung geändert. Bitte prüfe sie erneut.", "link_plan_stale");
     const choice = new Map(input.deviations.map((d) => [d.key, d.selected]));
     const known = new Set(plan.pairs.map((p) => p.key));

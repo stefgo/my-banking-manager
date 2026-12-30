@@ -1,4 +1,4 @@
-import { RULE_DOCUMENT_VERSION, ruleRefs, upgradeRuleDocument } from "@mbm/shared";
+import { RuleDocumentV1 } from "@mbm/shared";
 import type { Migration } from "./index.js";
 import { keepSequence, sequence } from "./rebuild.js";
 
@@ -37,8 +37,7 @@ export const ruleDefinitions: Migration = {
         const groups = db.prepare("SELECT group_id AS id FROM rule_groups WHERE rule_id = ? ORDER BY group_id");
         const ids = (stmt: typeof accounts, ruleId: number) => (stmt.all(ruleId) as { id: number }[]).map((r) => r.id);
         const documents = rules.map((r) => {
-            // Format 1, read as the current one
-            const doc = upgradeRuleDocument(1, {
+            const doc = RuleDocumentV1.parse({
                 name: r.name,
                 query: r.query,
                 categoryId: r.category_id,
@@ -49,7 +48,6 @@ export const ruleDefinitions: Migration = {
                 link: r.link_query === null ? null : { query: r.link_query },
                 create: r.create_account_id === null ? null : { accountId: r.create_account_id, matchQuery: r.create_match_query || null },
             });
-            if (!doc) throw new Error("Migration 0042-rule-definitions knows no format 1.");
             return { rule: r, doc };
         });
         const seq = sequence(db, "rules");
@@ -68,7 +66,7 @@ export const ruleDefinitions: Migration = {
             );
         `);
         const insert = db.prepare("INSERT INTO rules_new (id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)");
-        for (const { rule, doc } of documents) insert.run(rule.id, rule.position, rule.active ? 1 : 0, JSON.stringify(doc), RULE_DOCUMENT_VERSION, rule.created_at, rule.created_at);
+        for (const { rule, doc } of documents) insert.run(rule.id, rule.position, rule.active ? 1 : 0, JSON.stringify(doc), 1, rule.created_at, rule.created_at);
         db.exec(`
             DROP TABLE rules;
             ALTER TABLE rules_new RENAME TO rules;
@@ -90,7 +88,12 @@ export const ruleDefinitions: Migration = {
         `);
         keepSequence(db, "rules", seq);
         const ref = db.prepare("INSERT INTO rule_refs (rule_id, role, category_id, account_id, group_id) VALUES (?, ?, ?, ?, ?)");
-        for (const { rule, doc } of documents) for (const r of ruleRefs(doc)) ref.run(rule.id, r.role, r.categoryId, r.accountId, r.groupId);
+        for (const { rule, doc } of documents) {
+            if (doc.categoryId !== null) ref.run(rule.id, "category", doc.categoryId, null, null);
+            for (const id of doc.accountIds ?? []) ref.run(rule.id, "scope", null, id, null);
+            for (const id of doc.groupIds) ref.run(rule.id, "scope", null, null, id);
+            if (doc.create) ref.run(rule.id, "create", null, doc.create.accountId, null);
+        }
 
         if ((db.prepare("SELECT count(*) AS n FROM rules").get() as { n: number }).n !== rules.length) throw new Error("Migration 0042-rule-definitions would lose rules.");
     },

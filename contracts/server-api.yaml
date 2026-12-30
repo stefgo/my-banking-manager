@@ -4,7 +4,7 @@ info:
   title: My Banking Manager – Server-API
   version: "1"
   x-mbm-app-api:
-    level: 2
+    level: 3
     min: 1
   description: "Generated from shared/src/api.ts by `npm run contracts`; do not edit by hand. Sign-in: the web client uses the HttpOnly cookie `mbm_session`, other clients send `Authorization: Bearer <device token>`. Events: WebSocket `/api/events` (see shared/src/events.ts)."
 components:
@@ -36,6 +36,10 @@ components:
           type: integer
           exclusiveMinimum: 0
           maximum: 9007199254740991
+        ident:
+          type: string
+          pattern: ^[1-9]\d{9}$
+          description: "Ten random digits, unique and never changed; the activity log names the account by it, konto: finds it in rules"
         kind:
           anyOf:
             - type: string
@@ -55,7 +59,17 @@ components:
           description: Bank access; null for an offline account
         name:
           type: string
+          description: As the signed-in user calls it; without an own name the one of the account
+        accountName:
+          type: string
+          description: "What the bank or whoever added the account called it: the name for users without an own one, not unique, never changed"
+        bankId:
+          description: "What the bank knows an account without an IBAN by (card or account number, account id of PayPal); null with an IBAN and for an account that never had a bank access. konto: finds it like the IBAN"
+          type:
+            - string
+            - "null"
         icon:
+          description: Own symbol of the user, else the one of the account
           anyOf:
             - type: string
               enum:
@@ -135,6 +149,7 @@ components:
                 - heart
             - type: string
         color:
+          description: Own colour of the user, else the one of the account
           anyOf:
             - type: string
               enum:
@@ -158,12 +173,15 @@ components:
             - "null"
           exclusiveMinimum: 0
           maximum: 9007199254740991
+          description: "Group in the tree of the signed-in user; null: at the top"
         position:
           type: integer
           minimum: -9007199254740991
           maximum: 9007199254740991
+          description: Order among the groups and accounts of the same parent, for the signed-in user
         hidden:
           type: boolean
+          description: "Hidden by the signed-in user: last in the list of accounts for transfers"
         closedOn:
           description: "Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"
           type:
@@ -330,9 +348,12 @@ components:
           description: The bank's newest balance and what was booked since; null for an offline account, a closed one and one the bank gave no balance for
       required:
         - id
+        - ident
         - kind
         - connectionId
         - name
+        - accountName
+        - bankId
         - icon
         - color
         - groupId
@@ -3202,6 +3223,11 @@ paths:
                       type:
                         - string
                         - "null"
+                    targetIdent:
+                      description: The target is this account
+                      type:
+                        - string
+                        - "null"
                     details:
                       type:
                         - string
@@ -3247,7 +3273,20 @@ paths:
                             type: object
                             properties:
                               account:
-                                type: string
+                                type: object
+                                properties:
+                                  ident:
+                                    description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                                    type:
+                                      - string
+                                      - "null"
+                                  name:
+                                    type: string
+                                    description: As the signed-in user calls it; of an account that is gone the name at the time
+                                required:
+                                  - ident
+                                  - name
+                                description: An account the log names
                               bookingDate:
                                 type: string
                               amount:
@@ -3269,17 +3308,45 @@ paths:
                                   type: string
                                   description: See ACTIVITY_FIELDS
                                 before:
-                                  type:
-                                    - string
-                                    - number
-                                    - boolean
-                                    - "null"
+                                  anyOf:
+                                    - type: string
+                                    - type: number
+                                    - type: boolean
+                                    - type: "null"
+                                    - type: object
+                                      properties:
+                                        ident:
+                                          description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                                          type:
+                                            - string
+                                            - "null"
+                                        name:
+                                          type: string
+                                          description: As the signed-in user calls it; of an account that is gone the name at the time
+                                      required:
+                                        - ident
+                                        - name
+                                      description: An account the log names
                                 after:
-                                  type:
-                                    - string
-                                    - number
-                                    - boolean
-                                    - "null"
+                                  anyOf:
+                                    - type: string
+                                    - type: number
+                                    - type: boolean
+                                    - type: "null"
+                                    - type: object
+                                      properties:
+                                        ident:
+                                          description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                                          type:
+                                            - string
+                                            - "null"
+                                        name:
+                                          type: string
+                                          description: As the signed-in user calls it; of an account that is gone the name at the time
+                                      required:
+                                        - ident
+                                        - name
+                                      description: An account the log names
                               required:
                                 - field
                                 - before
@@ -3299,6 +3366,7 @@ paths:
                     - userName
                     - action
                     - target
+                    - targetIdent
                     - details
                     - refCount
                     - refs
@@ -3366,7 +3434,20 @@ paths:
                       type: object
                       properties:
                         account:
-                          type: string
+                          type: object
+                          properties:
+                            ident:
+                              description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                              type:
+                                - string
+                                - "null"
+                            name:
+                              type: string
+                              description: As the signed-in user calls it; of an account that is gone the name at the time
+                          required:
+                            - ident
+                            - name
+                          description: An account the log names
                         bookingDate:
                           type: string
                         amount:
@@ -3388,17 +3469,45 @@ paths:
                             type: string
                             description: See ACTIVITY_FIELDS
                           before:
-                            type:
-                              - string
-                              - number
-                              - boolean
-                              - "null"
+                            anyOf:
+                              - type: string
+                              - type: number
+                              - type: boolean
+                              - type: "null"
+                              - type: object
+                                properties:
+                                  ident:
+                                    description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                                    type:
+                                      - string
+                                      - "null"
+                                  name:
+                                    type: string
+                                    description: As the signed-in user calls it; of an account that is gone the name at the time
+                                required:
+                                  - ident
+                                  - name
+                                description: An account the log names
                           after:
-                            type:
-                              - string
-                              - number
-                              - boolean
-                              - "null"
+                            anyOf:
+                              - type: string
+                              - type: number
+                              - type: boolean
+                              - type: "null"
+                              - type: object
+                                properties:
+                                  ident:
+                                    description: "Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"
+                                    type:
+                                      - string
+                                      - "null"
+                                  name:
+                                    type: string
+                                    description: As the signed-in user calls it; of an account that is gone the name at the time
+                                required:
+                                  - ident
+                                  - name
+                                description: An account the log names
                         required:
                           - field
                           - before
@@ -6531,7 +6640,7 @@ paths:
   /api/account-groups:
     get:
       operationId: listGroups
-      summary: Account groups
+      summary: Account groups of the signed-in user
       tags:
         - Accounts
       security:
@@ -6554,7 +6663,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     post:
       operationId: createGroup
-      summary: Add a group
+      summary: Add an own group
       tags:
         - Accounts
       security:
@@ -6691,7 +6800,7 @@ paths:
   /api/account-groups/{id}:
     patch:
       operationId: updateGroup
-      summary: Rename a group, change symbol or colour
+      summary: Rename an own group, change symbol, colour or information
       tags:
         - Accounts
       security:
@@ -6881,7 +6990,7 @@ paths:
                 $ref: "#/components/schemas/ApiError"
     delete:
       operationId: deleteGroup
-      summary: Dissolve a group; its content moves up
+      summary: Dissolve an own group; its content moves up
       tags:
         - Accounts
       security:
@@ -6948,7 +7057,7 @@ paths:
   /api/account-tree/move:
     post:
       operationId: moveTreeNode
-      summary: Move a group or an account in the tree
+      summary: Move a group or an account in the own tree
       tags:
         - Accounts
       security:
@@ -7172,7 +7281,7 @@ paths:
   /api/accounts/{id}:
     patch:
       operationId: updateAccount
-      summary: Change an account
+      summary: Change what all share of an account, apart from its name
       tags:
         - Accounts
       security:
@@ -7193,105 +7302,6 @@ paths:
             schema:
               type: object
               properties:
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 80
-                icon:
-                  type: string
-                  enum:
-                    - wallet
-                    - wallet-cards
-                    - credit-card
-                    - banknote
-                    - coins
-                    - piggy-bank
-                    - landmark
-                    - hand-coins
-                    - percent
-                    - receipt
-                    - briefcase
-                    - euro
-                    - chart-line
-                    - arrow-left-right
-                    - undo-2
-                    - house
-                    - key-round
-                    - zap
-                    - flame
-                    - droplets
-                    - sofa
-                    - lamp
-                    - wrench
-                    - shield-check
-                    - wifi
-                    - smartphone
-                    - tv
-                    - shopping-cart
-                    - shopping-basket
-                    - croissant
-                    - utensils
-                    - coffee
-                    - pizza
-                    - wine
-                    - apple
-                    - car
-                    - car-front
-                    - fuel
-                    - train-front
-                    - bus
-                    - bike
-                    - plane
-                    - square-parking
-                    - ticket
-                    - circle-play
-                    - music
-                    - tree-palm
-                    - gift
-                    - dumbbell
-                    - book-open
-                    - gamepad-2
-                    - camera
-                    - party-popper
-                    - shopping-bag
-                    - package
-                    - shirt
-                    - pill-bottle
-                    - scissors
-                    - calendar-clock
-                    - store
-                    - heart-pulse
-                    - stethoscope
-                    - pill
-                    - users
-                    - user
-                    - baby
-                    - dog
-                    - cat
-                    - graduation-cap
-                    - folder
-                    - layers
-                    - tag
-                    - star
-                    - heart
-                color:
-                  type: string
-                  enum:
-                    - violet
-                    - indigo
-                    - blue
-                    - sky
-                    - teal
-                    - green
-                    - lime
-                    - amber
-                    - orange
-                    - red
-                    - pink
-                    - magenta
-                    - neutral
-                hidden:
-                  type: boolean
                 openingBalance:
                   type: integer
                   minimum: -9007199254740991
@@ -7467,6 +7477,150 @@ paths:
                     const: true
                 required:
                   - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/accounts/{id}/view:
+    patch:
+      operationId: setAccountView
+      summary: Own name, symbol and colour of an account and whether it is hidden, for the signed-in user only
+      tags:
+        - Accounts
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type:
+                    - string
+                    - "null"
+                  minLength: 1
+                  maxLength: 80
+                icon:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - wallet
+                    - wallet-cards
+                    - credit-card
+                    - banknote
+                    - coins
+                    - piggy-bank
+                    - landmark
+                    - hand-coins
+                    - percent
+                    - receipt
+                    - briefcase
+                    - euro
+                    - chart-line
+                    - arrow-left-right
+                    - undo-2
+                    - house
+                    - key-round
+                    - zap
+                    - flame
+                    - droplets
+                    - sofa
+                    - lamp
+                    - wrench
+                    - shield-check
+                    - wifi
+                    - smartphone
+                    - tv
+                    - shopping-cart
+                    - shopping-basket
+                    - croissant
+                    - utensils
+                    - coffee
+                    - pizza
+                    - wine
+                    - apple
+                    - car
+                    - car-front
+                    - fuel
+                    - train-front
+                    - bus
+                    - bike
+                    - plane
+                    - square-parking
+                    - ticket
+                    - circle-play
+                    - music
+                    - tree-palm
+                    - gift
+                    - dumbbell
+                    - book-open
+                    - gamepad-2
+                    - camera
+                    - party-popper
+                    - shopping-bag
+                    - package
+                    - shirt
+                    - pill-bottle
+                    - scissors
+                    - calendar-clock
+                    - store
+                    - heart-pulse
+                    - stethoscope
+                    - pill
+                    - users
+                    - user
+                    - baby
+                    - dog
+                    - cat
+                    - graduation-cap
+                    - folder
+                    - layers
+                    - tag
+                    - star
+                    - heart
+                    - null
+                color:
+                  type:
+                    - string
+                    - "null"
+                  enum:
+                    - violet
+                    - indigo
+                    - blue
+                    - sky
+                    - teal
+                    - green
+                    - lime
+                    - amber
+                    - orange
+                    - red
+                    - pink
+                    - magenta
+                    - neutral
+                    - null
+                hidden:
+                  type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
         default:
           description: Error
           content:
@@ -7743,6 +7897,15 @@ paths:
           required: false
           schema:
             description: "true: only deleted bookings, which are left out otherwise"
+            type: string
+            enum:
+              - "true"
+              - "false"
+        - name: stored
+          in: query
+          required: false
+          schema:
+            description: 'Reads q like a search stored for all users ("nie auf Kredit"): konto: finds no names and no groups, ist:neu nothing'
             type: string
             enum:
               - "true"
@@ -11331,14 +11494,7 @@ paths:
                         type: integer
                         exclusiveMinimum: 0
                         maximum: 9007199254740991
-                      description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
-                    groupIds:
-                      type: array
-                      items:
-                        type: integer
-                        exclusiveMinimum: 0
-                        maximum: 9007199254740991
-                      description: Account groups the rule applies in as well, each with the groups below it
+                      description: "null: all accounts. Empty only when every chosen account was deleted"
                     extracts:
                       type: array
                       items:
@@ -11402,7 +11558,6 @@ paths:
                     - query
                     - categoryId
                     - accountIds
-                    - groupIds
                     - extracts
                     - edits
                     - link
@@ -11458,14 +11613,6 @@ paths:
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
                   default: null
-                groupIds:
-                  default: []
-                  maxItems: 500
-                  type: array
-                  items:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
                 extracts:
                   default: []
                   maxItems: 5
@@ -11527,14 +11674,7 @@ paths:
                       type: integer
                       exclusiveMinimum: 0
                       maximum: 9007199254740991
-                    description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
-                  groupIds:
-                    type: array
-                    items:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    description: Account groups the rule applies in as well, each with the groups below it
+                    description: "null: all accounts. Empty only when every chosen account was deleted"
                   extracts:
                     type: array
                     items:
@@ -11598,7 +11738,6 @@ paths:
                   - query
                   - categoryId
                   - accountIds
-                  - groupIds
                   - extracts
                   - edits
                   - link
@@ -11660,13 +11799,6 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
-                groupIds:
-                  maxItems: 500
-                  type: array
-                  items:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
                 extracts:
                   maxItems: 5
                   type: array
@@ -11716,14 +11848,7 @@ paths:
                       type: integer
                       exclusiveMinimum: 0
                       maximum: 9007199254740991
-                    description: "null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"
-                  groupIds:
-                    type: array
-                    items:
-                      type: integer
-                      exclusiveMinimum: 0
-                      maximum: 9007199254740991
-                    description: Account groups the rule applies in as well, each with the groups below it
+                    description: "null: all accounts. Empty only when every chosen account was deleted"
                   extracts:
                     type: array
                     items:
@@ -11787,7 +11912,6 @@ paths:
                   - query
                   - categoryId
                   - accountIds
-                  - groupIds
                   - extracts
                   - edits
                   - link
@@ -11922,14 +12046,6 @@ paths:
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
                   default: null
-                groupIds:
-                  default: []
-                  maxItems: 500
-                  type: array
-                  items:
-                    type: integer
-                    exclusiveMinimum: 0
-                    maximum: 9007199254740991
                 extracts:
                   default: []
                   maxItems: 5

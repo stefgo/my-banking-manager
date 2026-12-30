@@ -2,8 +2,9 @@
 // in MBM through one access only.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { BankConnection, OfferedAccount, SyncRun } from "@mbm/shared";
+import type { Account, ActivityEntry, BankConnection, OfferedAccount, Rule, SyncRun } from "@mbm/shared";
 import { createPsd2Connection, heldBy } from "./services/bankaccess.js";
+import { insertTestBooking } from "./testing/bookings.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
 import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
@@ -155,6 +156,33 @@ describe("one source per account", () => {
         expect((await api("DELETE", `/api/bank-connections/${a}?accounts=keep`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
         expect((await offer(api, b))[SHARED.externalId]).toBeNull();
         expect((await take(api, b, SHARED.externalId)).status).toBe(200);
+    });
+
+    it("leaves an account without an IBAN its number at the bank when it goes offline: rules still find it", async () => {
+        const [a, b] = [await access(api, "privat"), await access(api, "firma")];
+        await offer(api, a);
+        await take(api, a, CARD.externalId, SHARED.externalId);
+        const list = async () => (await api<Account[]>("GET", "/api/accounts")).body;
+        const card = (await list()).find((x) => x.name === "Karte")!;
+        expect(card).toMatchObject({ iban: null, bankId: CARD.externalId });
+        expect((await list()).find((x) => x.id !== card.id)!.bankId).toBeNull();
+        insertTestBooking(t.vault.database, { account_id: card.id, booking_date: "2026-11-02", amount: -1000, source: "bank" });
+        const categoryId = (await api<{ id: number }>("POST", "/api/categories", { name: "Test" })).body.id;
+        await api("POST", "/api/rules", { query: `konto:${CARD.externalId}`, categoryId });
+        const hits = async () => (await api<Rule[]>("GET", "/api/rules")).body[0]!.hits;
+        expect(await hits()).toBe(1);
+
+        expect((await api("POST", `/api/accounts/${card.id}/detach`, { mode: "keep" })).status).toBe(200);
+        expect((await list()).find((x) => x.id === card.id)).toMatchObject({ connectionId: null, bankId: CARD.externalId });
+        expect(await hits()).toBe(1);
+        expect((await api<ActivityEntry[]>("GET", "/api/activity")).body.find((e) => e.action === "account_detached")).toMatchObject({ target: "Karte", targetIdent: card.ident });
+
+        // The same with the whole access
+        await offer(api, b);
+        await take(api, b, CARD.externalId);
+        expect(await list()).toHaveLength(3);
+        expect((await api("DELETE", `/api/bank-connections/${b}?accounts=keep`, { password: "sehr-geheimes-passwort" })).status).toBe(200);
+        expect((await list()).filter((x) => x.bankId === CARD.externalId && x.connectionId === null)).toHaveLength(2);
     });
 
     it("compares the IBAN across kinds of access, an id without IBAN only between FinTS accesses", async () => {

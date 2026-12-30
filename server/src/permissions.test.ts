@@ -25,6 +25,8 @@ const HIDDEN = {
     transfer: "Heimlicher Empfänger",
     connection: "Verdeckte Bank",
     rule: "Regel Geheim",
+    ownName: "Annas Spitzname",
+    shownGroup: "Annas Haushalt",
 };
 const HIDDEN_AMOUNTS = [7654321, 6543217, 5432176, 4321765];
 
@@ -41,13 +43,15 @@ const grant = (accounts: { accountId: number; level: AccessLevel }[], role: Role
 beforeEach(async () => {
     t = await createTestApp();
     ({ api: anna, secret } = await setUpSignedIn(t));
-    const shownGroup = (await anna<{ id: number }>("POST", "/api/account-groups", { name: "Haushalt" })).body.id;
+    const shownGroup = (await anna<{ id: number }>("POST", "/api/account-groups", { name: HIDDEN.shownGroup })).body.id;
     const hiddenGroup = (await anna<{ id: number }>("POST", "/api/account-groups", { name: HIDDEN.group })).body.id;
     const account = async (name: string, groupId: number) => (await anna<Account>("POST", "/api/accounts", { name, groupId })).body.id;
     const shown = await account("Haushaltskonto", shownGroup);
     const second = await account("Kasse", shownGroup);
     const hidden = await account(HIDDEN.account, hiddenGroup);
     db().prepare("UPDATE accounts SET iban = ? WHERE id = ?").run(HIDDEN.iban, hidden);
+    // What Anna calls an account Ben does see is hers alone
+    expect((await anna("PATCH", `/api/accounts/${shown}/view`, { name: HIDDEN.ownName })).status).toBe(200);
     const day = new Date().toISOString().slice(0, 10);
     const book = (account_id: number, amount: number, counterparty_name: string, more: Record<string, unknown> = {}) => insertTestBooking(db(), { account_id, booking_date: day, amount, counterparty_name, remittance: "Einkauf", source: "bank", ...more });
     const shownTx = book(shown, -1250, "Bäckerei Huber", { counterparty_iban: "DE89370400440532013000" });
@@ -194,10 +198,10 @@ describe("what a member gets to see", () => {
         }
     });
 
-    it("are their accounts with their level, the groups of these, and figures over these only", async () => {
+    it("are their accounts with their level, their own groups, and figures over these only", async () => {
         const accounts = (await ben<Account[]>("GET", "/api/accounts")).body;
         expect(accounts.map((a) => [a.id, a.access])).toEqual([[ids.shown, "read"]]);
-        expect((await ben<{ id: number }[]>("GET", "/api/account-groups")).body.map((g) => g.id)).toEqual([ids.shownGroup]);
+        expect((await ben<{ id: number }[]>("GET", "/api/account-groups")).body).toEqual([]);
         const all = (await ben<TransactionList>("GET", "/api/transactions?scope=all&range=all")).body;
         expect(all.items.every((x) => x.accountId === ids.shown)).toBe(true);
         const figures = async (api: Api, scope: string) => (await api("GET", `/api/stats/cashflow?scope=${scope}&from=2026-01-01&to=2027-12-31`)).body;
@@ -286,7 +290,7 @@ describe("granting", () => {
     it("gives whoever adds an account the level manage", async () => {
         const { body } = await ben<Account>("POST", "/api/accounts", { name: "Bens Sparschwein" });
         expect(viewerOf(db(), benId).levels.get(body.id)).toBe("manage");
-        expect((await ben("PATCH", `/api/accounts/${body.id}`, { name: "Bens Kasse" })).status).toBe(200);
+        expect((await ben("PATCH", `/api/accounts/${body.id}`, { openingBalance: 500 })).status).toBe(200);
         expect((await ben("POST", "/api/accounts", { name: "Woanders", groupId: ids.hiddenGroup })).status).toBe(404);
     });
 

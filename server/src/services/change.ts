@@ -11,7 +11,7 @@ import type { Db } from "../db/database.js";
 import { SYSTEM, viewerOf, type Viewer } from "./access.js";
 import { diffStates, readBookingStates, writeRefs, type BookingState, type NewRef } from "./activitylog.js";
 import { runAccountFunding } from "./funding.js";
-import { logActivity, type Actor } from "./users.js";
+import { logActivity, type AccountTag, type Actor } from "./users.js";
 
 /** What an entry of the log names. */
 export interface LogRefs {
@@ -35,6 +35,8 @@ export interface Change {
     touch(...topics: Topic[]): void;
     /** Topics only the other devices of this user reload (read state). */
     touchOwn(...topics: Topic[]): void;
+    /** Topics every connection of this user reloads and nobody else: also a second tab, which shares the device of the first. */
+    touchUser(...topics: Topic[]): void;
     /** The profile of this user changed: its other devices reload it. */
     touchProfile(): void;
     /** Before changing them: the log compares these bookings, and those linked to them, with what is stored at the end. */
@@ -42,7 +44,7 @@ export interface Change {
     /** Bookings this change made: the log names them with all their values. */
     made(ids: readonly number[]): void;
     /** An entry of the activity log, in the same transaction; touches "activity". */
-    log(action: ActivityAction, target?: string | null, details?: string | null, refs?: LogRefs): void;
+    log(action: ActivityAction, target?: string | AccountTag | null, details?: string | null, refs?: LogRefs): void;
     /**
      * Bookings or settings of this account changed: the matcher runs once for it at the end, still inside
      * the transaction, and accounts, transactions, categories and funding are touched.
@@ -58,6 +60,7 @@ export interface Change {
 export interface Changes {
     topics: Topic[];
     own: Topic[];
+    user: Topic[];
     profile: boolean;
     signedOut: number[];
     access: number[];
@@ -117,6 +120,7 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
     return db.transaction(() => {
         const topics = new Set<Topic>();
         const own = new Set<Topic>();
+        const user = new Set<Topic>();
         const fundingDue = new Set<number>();
         const signedOut = new Set<number>();
         const access = new Set<number>();
@@ -129,6 +133,7 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
             viewer: actor.userId === null ? SYSTEM : { ...viewerOf(db, actor.userId), userId: null },
             touch: (...t) => t.forEach((x) => topics.add(x)),
             touchOwn: (...t) => t.forEach((x) => own.add(x)),
+            touchUser: (...t) => t.forEach((x) => user.add(x)),
             touchProfile: () => {
                 profile = true;
             },
@@ -155,6 +160,6 @@ export function runChange<T>(db: Db, actor: Actor, fn: (c: Change) => T): { valu
         if (fundingDue.size) change.touch("accounts", "transactions", "categories", "funding");
         // What the entries name, as it is stored now
         if (entries.length) watcher.refs(entries).forEach((refs, i) => writeRefs(db, entries[i]!.id, refs));
-        return { value, changes: { topics: [...topics], own: [...own], profile, signedOut: [...signedOut], access: [...access] } };
+        return { value, changes: { topics: [...topics], own: [...own], user: [...user], profile, signedOut: [...signedOut], access: [...access] } };
     })();
 }

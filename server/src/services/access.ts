@@ -14,20 +14,22 @@ import { AppError, badRequest, conflict, notFound } from "../errors.js";
 export interface Viewer {
     /** For the read state; null where nobody asks. */
     readonly userId: number | null;
+    /** Whose own names, symbols and colours of accounts apply (`accountviews.ts`); null: MBM itself, which knows only what all share. */
+    readonly self: number | null;
     /** Everything on every account: an administrator, or MBM itself. */
     readonly all: boolean;
     /** The levels of a member. */
     readonly levels: ReadonlyMap<number, AccessLevel>;
 }
 
-export const SYSTEM: Viewer = { userId: null, all: true, levels: new Map() };
+export const SYSTEM: Viewer = { userId: null, self: null, all: true, levels: new Map() };
 
 /** What this user may see and do now; a user that is gone may do nothing. */
 export function viewerOf(db: Db, userId: number): Viewer {
     const row = db.prepare("SELECT role FROM users WHERE id = ?").get(userId) as { role: Role } | undefined;
-    if (row?.role === "admin") return { userId, all: true, levels: new Map() };
+    if (row?.role === "admin") return { userId, self: userId, all: true, levels: new Map() };
     const rows = row ? (db.prepare("SELECT account_id, level FROM account_access WHERE user_id = ?").all(userId) as { account_id: number; level: AccessLevel }[]) : [];
-    return { userId, all: false, levels: new Map(rows.map((r) => [r.account_id, r.level])) };
+    return { userId, self: userId, all: false, levels: new Map(rows.map((r) => [r.account_id, r.level])) };
 }
 
 export const levelOn = (viewer: Viewer, accountId: number): AccessLevel | null => (viewer.all ? "manage" : (viewer.levels.get(accountId) ?? null));
@@ -101,7 +103,7 @@ export function rightsOf(db: Db, userId: number): UserRights {
 /** The accounts on which the user could edit, and could not with `next`: no transfer of theirs may run there. */
 export function losesEdit(db: Db, userId: number, next: UserRights): (accountId: number) => boolean {
     const before = viewerOf(db, userId);
-    const after: Viewer = { userId, all: next.role === "admin", levels: next.levels };
+    const after: Viewer = { userId, self: userId, all: next.role === "admin", levels: next.levels };
     return (accountId) => can(before, accountId, "edit") && !can(after, accountId, "edit");
 }
 

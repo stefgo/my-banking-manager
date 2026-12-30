@@ -10,10 +10,12 @@ import {
     type ActivityRefKind,
     type ActivitySnapshot,
     type ActivityValue,
+    type ActivityAccount,
     type Transaction,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { accountFilter, can, SYSTEM, type Viewer } from "./access.js";
+import { accountViews } from "./accountviews.js";
 import { getInstanceSetting } from "./instancesettings.js";
 import { getTransactions } from "./transactions.js";
 
@@ -27,8 +29,11 @@ export interface BookingState {
     partners: number[];
 }
 
-const names = (db: Db, table: "accounts" | "categories") =>
-    new Map((db.prepare(`SELECT id, name FROM ${table}`).all() as { id: number; name: string }[]).map((r) => [r.id, r.name]));
+const categoryNames = (db: Db) => new Map((db.prepare("SELECT id, name FROM categories").all() as { id: number; name: string }[]).map((r) => [r.id, r.name]));
+
+/** Every account as the log keeps it, by id. */
+const accountTags = (db: Db) =>
+    new Map((db.prepare("SELECT id, ident, name FROM accounts").all() as { id: number; ident: string; name: string }[]).map(({ id, ...tag }): [number, ActivityAccount] => [id, tag]));
 
 /** The own text of a field: null none, false the bank's value on purpose. */
 const editValue = (e: Transaction["edits"]["counterparty"]): ActivityValue => (e === null ? null : (e.value ?? false));
@@ -42,16 +47,16 @@ function fundingValue(f: Transaction["funding"]): ActivityValue {
 export function readBookingStates(db: Db, ids: readonly number[]): Map<number, BookingState> {
     const out = new Map<number, BookingState>();
     if (!ids.length) return out;
-    const accounts = names(db, "accounts");
-    const categories = names(db, "categories");
+    const accounts = accountTags(db);
+    const categories = categoryNames(db);
     for (const t of getTransactions(db, [...new Set(ids)], SYSTEM)) {
-        const account = accounts.get(t.accountId) ?? "";
+        const account = accounts.get(t.accountId);
         const shown = t.edits.counterparty?.value ?? (t.ultimateParty || t.counterpartyName);
         const partners = [t.counter?.transactionId, t.paidId, t.paidById, t.funding?.paymentId, t.funding?.repaymentId, ...(t.funding?.refundIds ?? [])].filter(
             (x): x is number => typeof x === "number" && x !== t.id,
         );
         out.set(t.id, {
-            snapshot: { account, bookingDate: t.bookingDate, amount: t.amount, counterparty: shown },
+            snapshot: { ...(account && { account }), bookingDate: t.bookingDate, amount: t.amount, counterparty: shown },
             values: {
                 bookingDate: t.bookingDate,
                 valueDate: t.valueDate,
@@ -63,7 +68,7 @@ export function readBookingStates(db: Db, ids: readonly number[]): Map<number, B
                 counterpartyEdit: editValue(t.edits.counterparty),
                 remittanceEdit: editValue(t.edits.remittance),
                 category: t.categoryId === null ? null : (categories.get(t.categoryId) ?? null),
-                counter: t.counter ? (accounts.get(t.counter.accountId) ?? "") : null,
+                counter: t.counter ? (accounts.get(t.counter.accountId) ?? null) : null,
                 paid: t.paidId !== null || t.paidById !== null,
                 funding: fundingValue(t.funding),
                 deleted: t.deletedAt !== null,
@@ -73,6 +78,9 @@ export function readBookingStates(db: Db, ids: readonly number[]): Map<number, B
     }
     return out;
 }
+
+/** Two values of a field; an account is the same by its ident, whatever its name. */
+const same = (a: ActivityValue, b: ActivityValue): boolean => (a !== null && b !== null && typeof a === "object" && typeof b === "object" ? a.ident === b.ident : a === b);
 
 /** Values a new booking leaves out of its changes: nothing to say. */
 const empty = (v: ActivityValue) => v === null || v === "" || v === false;
@@ -88,7 +96,7 @@ export function diffStates(before: BookingState | null, after: BookingState | nu
     return Object.keys(after.values).flatMap((field) => {
         const a = before.values[field] ?? null;
         const b = after.values[field] ?? null;
-        return a === b ? [] : [{ field, before: a, after: b }];
+        return same(a, b) ? [] : [{ field, before: a, after: b }];
     });
 }
 
@@ -143,31 +151,55 @@ function toRef(r: RefRow): ActivityRef {
     };
 }
 
-/** Shown in place of the name of an account the viewer does not see. */
-const HIDDEN_ACCOUNT = "Konto ohne Zugriff";
+/** Shown in place of an account the viewer does not see. */
+const HIDDEN_ACCOUNT: ActivityAccount = { ident: null, name: "Konto ohne Zugriff" };
 
 /**
- * The records a member sees: those in their accounts, a record that is gone by the name its account had. A change
- * of the counter booking names an account too, which may be hidden.
+ * How the viewer sees an account the log names: found by its ident alone, with the name they call it.
+ * null: they do not see it. To administrators one that is gone has the name kept in the entry.
  */
-function visibleRefs(db: Db, viewer: Viewer): (refs: ActivityRef[]) => ActivityRef[] {
-    if (viewer.all) return (refs) => refs;
-    const own = new Set((db.prepare(`SELECT name FROM accounts WHERE ${accountFilter(viewer, "id")}`).all() as { name: string }[]).map((a) => a.name));
-    const name = (v: ActivityValue): ActivityValue => (typeof v === "string" && v !== "" && !own.has(v) ? HIDDEN_ACCOUNT : v);
+function accountReader(db: Db, viewer: Viewer): (stored: ActivityAccount) => ActivityAccount | null {
+    const view = accountViews(db, viewer);
+    const rows = db.prepare(`SELECT id, ident, name FROM accounts WHERE ${accountFilter(viewer, "id")}`).all() as { id: number; ident: string; name: string }[];
+    const seen = new Map(rows.map((a) => [a.ident, view(a.id).name ?? a.name]));
+    return (stored) => {
+        const name = stored.ident === null ? undefined : seen.get(stored.ident);
+        return name !== undefined ? { ident: stored.ident, name } : viewer.all ? stored : null;
+    };
+}
+
+type ReadAccount = ReturnType<typeof accountReader>;
+
+/**
+ * The records the viewer sees: those in their accounts, also a record that is gone while its account is
+ * there. A change of the counter booking names an account too, which may be hidden.
+ */
+function visibleRefs(viewer: Viewer, read: ReadAccount): (refs: ActivityRef[]) => ActivityRef[] {
+    const value = (v: ActivityValue): ActivityValue => (v !== null && typeof v === "object" ? (read(v) ?? HIDDEN_ACCOUNT) : v);
     return (refs) =>
-        refs
-            .filter((r) => (r.accountId !== null ? can(viewer, r.accountId, "read") : own.has(String(r.snapshot.account ?? ""))))
-            .map((r) => ({ ...r, changes: r.changes.map((c) => (c.field === "counter" ? { ...c, before: name(c.before), after: name(c.after) } : c)) }));
+        refs.flatMap((r) => {
+            const { account, ...snapshot } = r.snapshot;
+            const shown = account ? read(account) : null;
+            if (!viewer.all && (r.accountId !== null ? !can(viewer, r.accountId, "read") : shown === null)) return [];
+            return [{ ...r, snapshot: { ...snapshot, ...(shown && { account: shown }) }, changes: r.changes.map((c) => ({ ...c, before: value(c.before), after: value(c.after) })) }];
+        });
 }
 
 const refsOf = (db: Db, id: number): ActivityRef[] => (db.prepare(`${REF_SELECT} WHERE r.activity_id = ? ORDER BY r.rowid`).all(id) as RefRow[]).map(toRef);
 
 /** The records the entry `id` names, in the order they were written, as far as the viewer sees them. */
-export const listRefs = (db: Db, id: number, viewer: Viewer): ActivityRef[] => visibleRefs(db, viewer)(refsOf(db, id));
+export const listRefs = (db: Db, id: number, viewer: Viewer): ActivityRef[] => visibleRefs(viewer, accountReader(db, viewer))(refsOf(db, id));
 
 // ---------- The log ----------
 
 type EntryRow = Omit<ActivityEntry, "refCount" | "refs">;
+
+/** What an entry is about: an account as the viewer calls it; one they no longer see by the name in the entry. */
+function withTarget(r: EntryRow, read: ReadAccount): EntryRow {
+    if (r.targetIdent === null) return r;
+    const account = read({ ident: r.targetIdent, name: r.target ?? "" });
+    return { ...r, target: account?.name ?? r.target, targetIdent: account?.ident ?? null };
+}
 
 /**
  * The newest entries, each with its first records; with `ref` only the entries that name that record. A member
@@ -179,19 +211,20 @@ export function listActivity(db: Db, limit: number, viewer: Viewer, ref?: { kind
     const rows = db
         .prepare(
             `SELECT a.id, a.created_at AS createdAt, a.user_id AS userId, COALESCE(u.name, a.user_name) AS userName,
-                    a.action, a.target, a.details
+                    a.action, a.target, a.account_ident AS targetIdent, a.details
              FROM activity_log a LEFT JOIN users u ON u.id = a.user_id
              ${where}
              ORDER BY a.id DESC LIMIT ?`,
         )
         .all(...(ref ? [ref.kind, ref.id] : viewer.all ? [] : [viewer.userId]), limit) as EntryRow[];
     if (!rows.length) return [];
+    const read = accountReader(db, viewer);
+    const visible = visibleRefs(viewer, read);
     if (!viewer.all) {
-        const visible = visibleRefs(db, viewer);
         return rows.map((r) => {
             const refs = visible(refsOf(db, r.id));
             if (ref) refs.sort((a, b) => Number(b.kind === ref.kind && b.id === ref.id) - Number(a.kind === ref.kind && a.id === ref.id));
-            return { ...r, ...(r.userId === viewer.userId ? {} : { target: null, details: null }), refCount: refs.length, refs: refs.slice(0, ACTIVITY_REFS_INLINE) };
+            return { ...withTarget(r, read), ...(r.userId === viewer.userId ? {} : { target: null, targetIdent: null, details: null }), refCount: refs.length, refs: refs.slice(0, ACTIVITY_REFS_INLINE) };
         });
     }
     // With a record asked for, that one comes first among the records of its entries
@@ -210,7 +243,7 @@ export function listActivity(db: Db, limit: number, viewer: Viewer, ref?: { kind
         e.refs.push(toRef(r));
         byEntry.set(r.activityId, e);
     }
-    return rows.map((r) => ({ ...r, refCount: byEntry.get(r.id)?.total ?? 0, refs: byEntry.get(r.id)?.refs ?? [] }));
+    return rows.map((r) => ({ ...withTarget(r, read), refCount: byEntry.get(r.id)?.total ?? 0, refs: visible(byEntry.get(r.id)?.refs ?? []) }));
 }
 
 // ---------- Retention ----------

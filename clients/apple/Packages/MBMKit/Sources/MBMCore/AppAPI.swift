@@ -3,7 +3,7 @@
 /** The level of the server API this app is built for, and how it fits a server's. */
 package enum AppAPI {
     /** `info.x-mbm-app-api.level` of the contract this app is built from; a test keeps both the same. */
-    package static let level = 2
+    package static let level = 3
 
     package enum Fit: Equatable, Sendable {
         case fits

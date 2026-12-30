@@ -164,7 +164,7 @@ function step6(db: Db): CheckSection {
 }
 
 /** Issues of the form's checks that step 7 counts on their own lines. */
-const KNOWN_ISSUES = [/^Die Regel braucht mindestens eine Aktion\./, /^Ausschnitte allein ändern nichts/, /^Bitte mindestens ein Konto oder eine Gruppe wählen/];
+const KNOWN_ISSUES = [/^Die Regel braucht mindestens eine Aktion\./, /^Ausschnitte allein ändern nichts/, /^Bitte mindestens ein Konto wählen/];
 
 interface RuleRow {
     id: number;
@@ -182,7 +182,6 @@ interface RuleRow {
 function step7(db: Db): CheckSection {
     const rows = db.prepare("SELECT id, name, query, category_id, extracts, edits, all_accounts, link_query, create_account_id, create_match_query FROM rules").all() as RuleRow[];
     const accounts = db.prepare("SELECT account_id FROM rule_accounts WHERE rule_id = ? ORDER BY account_id");
-    const groups = db.prepare("SELECT group_id FROM rule_groups WHERE rule_id = ? ORDER BY group_id");
     let invalid = 0;
     for (const r of rows) {
         try {
@@ -191,7 +190,6 @@ function step7(db: Db): CheckSection {
                 query: r.query,
                 categoryId: r.category_id,
                 accountIds: r.all_accounts === 1 ? null : (accounts.all(r.id) as { account_id: number }[]).map((x) => x.account_id),
-                groupIds: r.all_accounts === 1 ? [] : (groups.all(r.id) as { group_id: number }[]).map((x) => x.group_id),
                 extracts: JSON.parse(r.extracts) as unknown,
                 edits: JSON.parse(r.edits) as unknown,
                 link: r.link_query === null ? null : { query: r.link_query },

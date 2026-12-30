@@ -508,7 +508,8 @@ describe("own information", () => {
             expect(res.body.info).toEqual(expected[i]);
         }
         // Lists carry it; other changes leave it alone
-        await api("PATCH", `/api/accounts/${cash.id}`, { name: "Kasse" });
+        await api("PATCH", `/api/accounts/${cash.id}`, { openingBalance: 100 });
+        await api("PATCH", `/api/accounts/${cash.id}/view`, { name: "Kasse" });
         expect((await api<AccountGroup[]>("GET", "/api/account-groups")).body.find((g) => g.id === group.id)!.info).toEqual(storedWithDates);
         expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info).toEqual(storedWithDates);
         expect((await api<CategoryList>("GET", "/api/categories")).body.items.find((c) => c.id === cat.id)!.info).toEqual(stored);
@@ -541,7 +542,7 @@ describe("own information", () => {
         }
         expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates).toEqual(sorted);
         // Other changes leave them alone; a change without dates clears them
-        await api("PATCH", `/api/accounts/${cash.id}`, { name: "Kredit" });
+        await api("PATCH", `/api/accounts/${cash.id}`, { openingBalance: 100 });
         expect((await api<Account[]>("GET", "/api/accounts")).body.find((a) => a.id === cash.id)!.info.dates).toEqual(sorted);
         expect((await api<Account>("PATCH", `/api/accounts/${cash.id}`, { info: stored })).body.info).toEqual(storedWithDates);
         // Categories take none
@@ -849,8 +850,8 @@ describe("rules with the search syntax", () => {
         const book = async (accountId: number, amount: number, counterpartyName: string, remittance = "") =>
             (await api<Transaction>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-03-01", amount, counterpartyName, remittance })).body;
 
-        const rent = (await api<Rule>("POST", "/api/rules", { query: 'zweck:miete >800 konto:giro', categoryId: home.id })).body;
-        expect(rent).toMatchObject({ query: "zweck:miete >800 konto:giro", hits: 0, active: true });
+        const rent = (await api<Rule>("POST", "/api/rules", { query: `zweck:miete >800 konto:${giro.ident}`, categoryId: home.id })).body;
+        expect(rent).toMatchObject({ query: `zweck:miete >800 konto:${giro.ident}`, hits: 0, active: true });
         // Bookings by hand never run through the rules by themselves
         expect((await book(giro.id, -95000, "Hausverwaltung", "Miete März")).categoryId).toBeNull();
         expect((await book(giro.id, -5000, "Garage", "Miete Stellplatz")).categoryId).toBeNull();
@@ -934,7 +935,7 @@ describe("CSV import", () => {
         const cats = (await api<CategoryList>("GET", "/api/categories")).body.items;
         const market = cats.find((c) => c.name === "Supermarkt")!;
         const acc = (await api<Account>("POST", "/api/accounts", { name: "Girokonto" })).body;
-        await api("POST", "/api/rules", { query: "gegenseite:bäckerei <20 konto:giro datum>=2026-10", categoryId: market.id });
+        await api("POST", "/api/rules", { query: `gegenseite:bäckerei <20 konto:${acc.ident} datum>=2026-10`, categoryId: market.id });
         const file = [
             "Buchungstag;Betrag;Beguenstigter/Zahlungspflichtiger;Verwendungszweck",
             "02.10.2026;-12,50;Bäckerei Huber;Brot",

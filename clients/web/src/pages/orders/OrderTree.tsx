@@ -5,7 +5,7 @@
 import { ChevronDown } from "lucide-react";
 import { isClosed, type Account, type AccountGroup, type AccountScope } from "@mbm/shared";
 import { useLocalSetting, writeLocalSetting } from "../../lib/localSettings";
-import { addToScope } from "../../lib/ruleScope";
+import { addToScope } from "../../lib/accountScope";
 import { inScope, isChosen, MAX_INDENT, treeMembers, type TreeNode } from "../../lib/tree";
 import { treeRowProps, useTreeKeys } from "../../lib/treeKeys";
 import { Ic, Tile } from "../../components/icons";

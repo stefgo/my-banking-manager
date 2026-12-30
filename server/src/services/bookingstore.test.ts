@@ -27,7 +27,7 @@ const records = () => (db().prepare("SELECT count(*) AS n FROM transaction_recor
 beforeEach(async () => {
     t = await createTestApp();
     await setUpSignedIn(t);
-    account = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('other', 'Konto', 'wallet', 'teal', 0, 0, ?)").run(NOW).lastInsertRowid);
+    account = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, opening_balance, created_at) VALUES ('other', 'Konto', 'wallet', 'teal', 0, ?)").run(NOW).lastInsertRowid);
 });
 afterEach(() => t.close());
 

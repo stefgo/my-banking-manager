@@ -32,7 +32,7 @@ function bankAccount(): number {
     const db = t.vault.database;
     const conn = Number(createPsd2Connection(db, { aspsp: "Testbank", country: "DE" }).id);
     const id = Number(
-        db.prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'x', 'giro', 'Giro', 'wallet', 'blue', 0, '2026-11-01T00:00:00Z')").run(conn).lastInsertRowid,
+        db.prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at) VALUES (?, 'x', 'giro', 'Giro', 'wallet', 'blue', '2026-11-01T00:00:00Z')").run(conn).lastInsertRowid,
     );
     const txs = ConnectorTransaction.array().parse([tx(1, day(4), -1000, "booked"), tx(2, day(1), -5000, "booked"), tx(3, day(1), -2000, "booked"), tx(4, day(1), -30000, "pending")]);
     applyFetch(db, id, txs, { externalId: "x", booked: 93000, currency: "EUR", date: day(1), pending: null, available: null, creditLine: null }, null);

@@ -22,11 +22,11 @@ import {
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
-import { accountGroupPaths } from "./accounts.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
 import { queryTargets } from "./querytarget.js";
 import { requireCounterTarget } from "./accounts.js";
 import { createSkip, createTargets } from "./rulecreate.js";
+import { SYSTEM } from "./access.js";
 import { linkPool, ruleFinds, surePairs } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
 import { paidOf } from "./linkstore.js";
@@ -39,7 +39,7 @@ export type StoredRule = RuleDocument & { id: number; position: number; active: 
 export type StoredResult = RuleResult<StoredRule>;
 
 export function loadRules(db: Db, activeOnly = false): StoredRule[] {
-    // Without accounts or groups left a rule hits nothing; it never turns into "all accounts"
+    // Without accounts left a rule hits nothing; it never turns into "all accounts"
     return readRules(db, activeOnly).map((r) => ({ id: r.id, ...r.doc, position: r.position, active: r.active }));
 }
 
@@ -52,13 +52,11 @@ export type RuleBookingInput = Pick<
 > &
     Partial<Pick<Booking, "recordDate">>;
 
-/** Prepares bookings for the rules; accounts, groups and categories are loaded once. */
+/** Prepares bookings for the rules; accounts and categories are loaded once. */
 export function ruleBookings(db: Db): (b: RuleBookingInput) => RuleBooking {
-    const target = queryTargets(db);
-    const groupsOf = accountGroupPaths(db);
+    const target = queryTargets(db, SYSTEM);
     return (b) => ({
         accountId: b.accountId,
-        groupIds: groupsOf(b.accountId),
         counterpartyName: b.counterpartyName,
         ultimateParty: b.ultimateParty,
         remittance: b.remittance,
@@ -133,17 +131,11 @@ export function requireAccounts(db: Db, ids: readonly number[] | null | undefine
     for (const id of ids ?? []) if (!known.get(id)) throw badRequest("Dieses Konto gibt es nicht.");
 }
 
-export function requireGroups(db: Db, ids: readonly number[] | undefined): void {
-    const known = db.prepare("SELECT id FROM account_groups WHERE id = ?");
-    for (const id of ids ?? []) if (!known.get(id)) throw badRequest("Diese Gruppe gibt es nicht.");
-}
-
 export interface RuleInput {
     name: string;
     query: string;
     categoryId: number | null;
     accountIds: number[] | null;
-    groupIds: number[];
     extracts: RuleExtract[];
     edits: RuleEdit[];
     link: RuleLinkDefinition | null;
@@ -160,7 +152,6 @@ function requireCreateTarget(db: Db, create: RuleCreateDefinition | null | undef
 export function createRule(db: Db, input: RuleInput & { before?: number | null }): number {
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
-    requireGroups(db, input.groupIds);
     requireCreateTarget(db, input.create);
     const order = (db.prepare("SELECT id FROM rules ORDER BY position, id").all() as { id: number }[]).map((r) => r.id);
     const at = input.before == null ? order.length : order.indexOf(input.before);
@@ -178,7 +169,6 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
     const rule = requireRule(db, id);
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
-    requireGroups(db, input.groupIds);
     // A target that lost the right to counter bookings stays as long as the action does not change
     if (input.create && input.create.accountId !== rule.create?.accountId) requireCreateTarget(db, input.create);
     const next = {
@@ -186,7 +176,6 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
         query: input.query ?? rule.query,
         categoryId: input.categoryId === undefined ? rule.categoryId : input.categoryId,
         accountIds: input.accountIds === undefined ? rule.accountIds : input.accountIds,
-        groupIds: input.accountIds === undefined ? rule.groupIds : (input.groupIds ?? []),
         extracts: input.extracts ?? rule.extracts,
         edits: input.edits ?? rule.edits,
         link: input.link === undefined ? rule.link : input.link,
@@ -339,7 +328,7 @@ export function linkPaidCounters(db: Db, maxAgeDays: number | null, today = toda
         db,
         rows.map((r) => ({ ruleId: r.rule_id, originId: r.origin_id })),
     );
-    const target = queryTargets(db);
+    const target = queryTargets(db, SYSTEM);
     const finds = new Map<number, number[]>();
     const finders = new Map<number, number>();
     for (const r of rows) {

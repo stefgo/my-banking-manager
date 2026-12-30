@@ -4,7 +4,8 @@
 import type { BankConnectionKind, ConnectorAccount } from "@mbm/shared";
 import { AppError } from "../errors.js";
 import { can, grantCreator, noPermission } from "../services/access.js";
-import { requireVisibleGroup } from "../services/accounts.js";
+import { accountTag } from "../services/accountviews.js";
+import { placeNew } from "./accounts.js";
 import * as bank from "../services/bankaccess.js";
 import type { Change } from "../services/change.js";
 
@@ -89,7 +90,7 @@ export function importAccounts(
     conn: { id: number; name: string },
     loginId: number,
     offered: ConnectorAccount[],
-    choices: (Parameters<typeof bank.takeOverAccount>[4] & { externalId: string })[],
+    choices: (Parameters<typeof bank.takeOverAccount>[4] & { externalId: string; groupId: number | null })[],
     ignore: string[],
 ): { created: number[]; linked: number[] } {
     const created: number[] = [];
@@ -100,9 +101,11 @@ export function importAccounts(
         const known = bank.accountIdOf(c.db, conn.id, acc.externalId);
         // That the own login reaches it is no release: an administrator decides
         if (known !== null && !can(c.viewer, known, "read")) throw noPermission(`„${acc.name}“ ist schon in MBM. Bitte einen Verwalter um Zugriff.`);
-        if (known === null && choice.groupId !== null) requireVisibleGroup(c.db, c.viewer, choice.groupId);
         const r = bank.takeOverAccount(c.db, conn.id, loginId, acc, choice);
-        if (r.created) grantCreator(c.db, c.actor.userId, r.accountId);
+        if (r.created) {
+            placeNew(c, r.accountId, choice.groupId);
+            grantCreator(c.db, c.actor.userId, r.accountId);
+        }
         (r.created ? created : linked).push(r.accountId);
     }
     for (const externalId of ignore) {
@@ -118,11 +121,12 @@ export function importAccounts(
 
 /** The caller makes sure no fetch or transfer runs. */
 export function detachAccount(c: Change, accountId: number, mode: "keep" | "delete"): void {
-    const r = bank.detachAccount(c.db, accountId, mode);
+    const account = accountTag(c.db, accountId);
+    const { connectionName } = bank.detachAccount(c.db, accountId, mode);
     c.log(
         mode === "keep" ? "account_detached" : "account_deleted",
-        r.name,
-        mode === "keep" ? `von ${r.connectionName} gelöst, als Offline-Konto behalten` : `von ${r.connectionName} gelöst und gelöscht`,
+        account,
+        mode === "keep" ? `von ${connectionName} gelöst, als Offline-Konto behalten` : `von ${connectionName} gelöst und gelöscht`,
     );
     c.touch("accounts", "connections", "transactions", "categories", "rules");
 }

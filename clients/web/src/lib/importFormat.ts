@@ -204,7 +204,8 @@ export function reviewCounts(rows: ReviewRow[]): Record<ReviewFilter, number> {
 export interface ReviewTargetContext {
     index: CategoryIndex;
     accountPath: string[];
-    accountIban: string | null;
+    accountNumber: string | null;
+    accountIdent?: string | null;
 }
 
 /**
@@ -228,7 +229,8 @@ export function reviewTarget(r: ReviewRow, ctx: ReviewTargetContext): TxQueryTar
         categoryPath: uncategorized ? categoryNames(ctx.index, null) : [...fileNames, ...storedNames],
         uncategorized,
         accountPath: ctx.accountPath,
-        accountIban: ctx.accountIban,
+        accountNumber: ctx.accountNumber,
+        accountIdent: ctx.accountIdent,
         bookingDate: r.date ?? "",
         extra: [r.reference, r.customerReference, r.bankReference],
     });

@@ -68,6 +68,8 @@ export const ACTIVITY_LABELS = {
     transaction_purged: "Umsatz endgültig gelöscht",
     category_deleted: "Kategorie gelöscht",
     rule_deleted: "Regel gelöscht",
+    // Written by migration 0061: rules know accounts only, no groups and names
+    rule_converted: "Regel auf Konten umgestellt",
     rules_applied: "Regeln angewendet",
     import: "CSV importiert",
     import_undone: "Import rückgängig",
@@ -104,6 +106,7 @@ export const ACTIVITY_REF_KINDS = ["transaction", "import"] as const;
 /**
  * The fields of a booking whose changes the log keeps, with their names. Values are raw: cents,
  * `JJJJ-MM-TT`, names at the time; clients format them.
+ * - `counter`: the account of the counter booking (`ActivityAccount`)
  * - `counterpartyEdit`, `remittanceEdit`: the user's own text; null: none, false: the bank's value on purpose
  * - `funding`: `<role>:<source or none>[:open]` (role payment, refund, repayment, entry)
  * - `purged`: the booking was deleted for good

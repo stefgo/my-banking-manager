@@ -37,8 +37,9 @@ async function logged(step: () => Promise<{ status: number }>) {
 
 describe("the activity log", () => {
     it("names each deletion", async () => {
+        // The tree of accounts is each user's own: nothing for the log
         const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Verträge" })).body;
-        expect(await logged(() => api("DELETE", `/api/account-groups/${group.id}`))).toEqual([{ action: "group_deleted", target: "Verträge", details: null }]);
+        expect(await logged(() => api("DELETE", `/api/account-groups/${group.id}`))).toEqual([]);
 
         const energy = (await api<{ id: number }>("POST", "/api/categories", { name: "Energie", parentId: null, icon: "zap", color: "amber" })).body.id;
         const rule = (await api<{ id: number }>("POST", "/api/rules", { name: "Strom", query: "Stadtwerke", categoryId: energy })).body;

@@ -9,6 +9,8 @@ describe("values of the activity log", () => {
         expect(shownValue("category", null)).toEqual({ none: true });
         expect(shownValue("remittanceEdit", false)).toEqual({ text: "Wert der Bank" });
         expect(shownValue("remittance", "")).toEqual({ text: "leer" });
+        expect(shownValue("counter", { ident: "4830175926", name: "Giro" })).toEqual({ text: "Giro (4830175926)" });
+        expect(shownValue("counter", { ident: null, name: "Konto ohne Zugriff" })).toEqual({ text: "Konto ohne Zugriff" });
     });
 
     it("names the origin of a payment and its role", () => {

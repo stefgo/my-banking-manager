@@ -1,7 +1,7 @@
 // How the log shows what an entry changed: the raw values of
 // a change as text, amounts apart (they hide with the amounts).
 
-import { activityFieldLabel, type ActivityChange, type ActivityValue, type FundingSource } from "@mbm/shared";
+import { activityFieldLabel, type ActivityAccount, type ActivityChange, type ActivityValue, type FundingSource } from "@mbm/shared";
 import { dateText } from "./format";
 import { SOURCE_NAME } from "./funding";
 
@@ -20,6 +20,9 @@ function fundingText(value: string): string {
     return open ? `${text}, Vorschlag` : text;
 }
 
+/** An account of the log: its name and, where known, its ident. */
+export const accountText = (a: ActivityAccount): string => (a.ident === null ? a.name : `${a.name} (${a.ident})`);
+
 export function shownValue(field: string, value: ActivityValue): Shown {
     if (value === null) return NONE;
     if (field === "amount" && typeof value === "number") return { cents: value };
@@ -28,6 +31,7 @@ export function shownValue(field: string, value: ActivityValue): Shown {
     if ((field === "counterpartyEdit" || field === "remittanceEdit") && value === false) return { text: "Wert der Bank" };
     if (field === "funding" && typeof value === "string") return { text: fundingText(value) };
     if (typeof value === "boolean") return { text: value ? "ja" : "nein" };
+    if (typeof value === "object") return { text: accountText(value) };
     if (value === "") return { text: "leer" };
     return { text: String(value) };
 }

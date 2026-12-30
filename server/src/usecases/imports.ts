@@ -1,7 +1,7 @@
 // Use cases of CSV imports and their formats.
 
 import { can, noPermission } from "../services/access.js";
-import { getAccount } from "../services/accounts.js";
+import { accountTag } from "../services/accountviews.js";
 import type { Change } from "../services/change.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
@@ -35,7 +35,7 @@ export function commitImport(
     ].filter((d) => d !== null);
     // New bookings change the history before the bank's balance: the matcher looks again
     c.assessFunding(accountId);
-    const account = getAccount(c.db, accountId).name;
+    const account = accountTag(c.db, accountId);
     c.log("import", account, `${input.fileName}: ${details.join(", ")}`, { others: [{ kind: "import", id: result.importId, snapshot: { name: input.fileName, account } }] });
     c.touch("accounts", "transactions", "categories", "imports", "unread");
     return result;
@@ -46,7 +46,7 @@ export function undoImport(c: Change, id: number): void {
     // Counter bookings in other accounts went along; refusing here takes all of it back
     if (!r.accountIds.every((accountId) => can(c.viewer, accountId, "edit"))) throw noPermission("Zu diesem Import gehören Gegenbuchungen in einem Konto, das du nicht bearbeiten darfst.");
     for (const accountId of r.accountIds) c.assessFunding(accountId);
-    const refs = { others: [{ kind: "import" as const, id, snapshot: { name: r.fileName, account: getAccount(c.db, r.accountId).name } }] };
+    const refs = { others: [{ kind: "import" as const, id, snapshot: { name: r.fileName, account: accountTag(c.db, r.accountId) } }] };
     if (r.removed > 0) c.log("import_undone", r.fileName, `${r.removed} Buchungen entfernt`, refs);
     else c.log("import_removed", r.fileName, null, refs);
     c.touch("accounts", "transactions", "categories", "imports");

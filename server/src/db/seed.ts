@@ -6,8 +6,8 @@ export interface SeedOptions {
     accountGroups: boolean;
 }
 
-/** Fills a new database with the start trees the set-up asked for: categories, account groups. */
-export function seedDefaults(db: Db, options: SeedOptions): void {
+/** Fills a new database with the start trees the set-up asked for: categories, and account groups of the first user. */
+export function seedDefaults(db: Db, userId: number, options: SeedOptions): void {
     const hasCategories = (db.prepare("SELECT count(*) AS n FROM categories").get() as { n: number }).n > 0;
     const hasGroups = (db.prepare("SELECT count(*) AS n FROM account_groups").get() as { n: number }).n > 0;
     db.transaction(() => {
@@ -21,10 +21,10 @@ export function seedDefaults(db: Db, options: SeedOptions): void {
             });
         }
         if (options.accountGroups && !hasGroups) {
-            const insert = db.prepare("INSERT INTO account_groups (parent_id, name, icon, color, position) VALUES (?, ?, ?, ?, ?)");
+            const insert = db.prepare("INSERT INTO account_groups (user_id, parent_id, name, icon, color, position) VALUES (?, ?, ?, ?, ?, ?)");
             DEFAULT_ACCOUNT_GROUPS.forEach((g, i) => {
-                const id = Number(insert.run(null, g.name, g.icon, g.color, i).lastInsertRowid);
-                g.children?.forEach((child, j) => insert.run(id, child.name, child.icon, child.color, j));
+                const id = Number(insert.run(userId, null, g.name, g.icon, g.color, i).lastInsertRowid);
+                g.children?.forEach((child, j) => insert.run(userId, id, child.name, child.icon, child.color, j));
             });
         }
     })();

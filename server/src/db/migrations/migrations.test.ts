@@ -1,3 +1,4 @@
+import { upgradeRuleDocument } from "@mbm/shared";
 import Database from "better-sqlite3-multiple-ciphers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initial } from "./0001-initial.js";
@@ -51,6 +52,9 @@ import { activityRefs } from "./0054-activity-refs.js";
 import { settingsIos } from "./0057-settings-ios.js";
 import { severalFints } from "./0058-several-fints.js";
 import { permissions } from "./0059-permissions.js";
+import { accountIdent } from "./0060-account-ident.js";
+import { ruleAccounts } from "./0061-rule-accounts.js";
+import { accountTree } from "./0062-account-tree.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2487,6 +2491,200 @@ describe("0059-permissions", () => {
         db.exec("DELETE FROM users WHERE id = 3");
         db.exec("DELETE FROM accounts WHERE id = 1");
         expect(db.prepare("SELECT * FROM account_access").all()).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0060-account-ident", () => {
+    it("gives every account ten random digits and names the accounts of the log by them where a record proves it", () => {
+        const db = before(accountIdent);
+        db.exec(`
+            INSERT INTO accounts (id, name, kind, icon, color, position, opening_balance, created_at) VALUES
+                (1, 'Giro', 'giro', 'wallet', 'blue', 0, 0, '${T0}'), (2, 'Bargeld', 'other', 'wallet', 'blue', 0, 0, '${T0}'), (9, 'Weg', 'other', 'wallet', 'blue', 0, 0, '${T0}');
+            DELETE FROM accounts WHERE id = 9;
+            INSERT INTO imports (id, account_id, file_name, imported_at, rows, imported, skipped, column_map) VALUES (5, 2, 'a.csv', '${T0}', 1, 1, 0, '{}');
+            INSERT INTO activity_log (id, created_at, action, target) VALUES (1, '${T0}', 'import', 'Bargeld'), (2, '${T0}', 'counter_booking', 'Giro');
+        `);
+        const ref = db.prepare("INSERT INTO activity_refs (activity_id, kind, ref_id, snapshot, changes) VALUES (?, ?, ?, ?, ?)");
+        ref.run(1, "import", 5, JSON.stringify({ name: "a.csv", account: "Bargeld" }), "[]");
+        // A booking that is gone, and an old name of the import's account
+        ref.run(1, "transaction", 77, JSON.stringify({ account: "Giro", amount: -100 }), JSON.stringify([{ field: "counter", before: "Giro", after: "Bargeld" }, { field: "amount", before: 1, after: 2 }]));
+        ref.run(2, "import", 5, JSON.stringify({ name: "a.csv", account: "Kasse" }), "[]");
+        applyMigration(db, accountIdent);
+
+        const idents = (db.prepare("SELECT ident FROM accounts ORDER BY id").all() as { ident: string }[]).map((a) => a.ident);
+        expect(new Set(idents).size).toBe(2);
+        for (const ident of idents) expect(ident).toMatch(/^[1-9]\d{9}$/);
+        const refs = (db.prepare("SELECT snapshot, changes FROM activity_refs ORDER BY rowid").all() as { snapshot: string; changes: string }[]).map((r) => [JSON.parse(r.snapshot), JSON.parse(r.changes)] as unknown[]);
+        const cash = { ident: idents[1], name: "Bargeld" };
+        expect(refs).toEqual([
+            [{ name: "a.csv", account: cash }, []],
+            [{ account: { ident: null, name: "Giro" }, amount: -100 }, [{ field: "counter", before: { ident: null, name: "Giro" }, after: cash }, { field: "amount", before: 1, after: 2 }]],
+            [{ name: "a.csv", account: { ident: idents[1], name: "Kasse" } }, []],
+        ]);
+        // The next account gets one too, and an id is never given again
+        db.exec(`INSERT INTO accounts (name, kind, icon, color, position, opening_balance, created_at) VALUES ('Neu', 'other', 'x', 'x', 0, 0, '${T0}')`);
+        expect(db.prepare("SELECT id, length(ident) AS n FROM accounts WHERE name = 'Neu'").get()).toEqual({ id: 10, n: 10 });
+        expect(() => db.exec("UPDATE accounts SET ident = (SELECT ident FROM accounts WHERE id = 1) WHERE id = 2")).toThrow(/UNIQUE/);
+        expect(db.prepare("SELECT count(*) AS n FROM account_balances").get()).toEqual({ n: 3 });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        db.close();
+    });
+
+    it("keeps the number the bank knows an account without an IBAN by, also for one that leaves its bank access", () => {
+        const db = before(accountIdent);
+        db.exec(`
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Bank', 'landmark', 'red', '${T0}');
+            INSERT INTO accounts (id, connection_id, external_id, iban, name, kind, icon, color, position, opening_balance, created_at) VALUES
+                (1, 1, 'DE02120300000000202051', 'DE02120300000000202051', 'Giro', 'giro', 'x', 'x', 0, NULL, '${T0}'),
+                (2, 1, '4111000000000001', NULL, 'Giro', 'credit_card', 'x', 'x', 0, NULL, '${T0}'),
+                (3, NULL, NULL, NULL, 'Bargeld', 'other', 'x', 'x', 0, 0, '${T0}');
+        `);
+        applyMigration(db, accountIdent);
+        // Two accounts may have the same name
+        expect(db.prepare("SELECT name, bank_number AS n FROM accounts ORDER BY id").all()).toEqual([{ name: "Giro", n: null }, { name: "Giro", n: "4111000000000001" }, { name: "Bargeld", n: null }]);
+        db.close();
+    });
+});
+
+describe("0061-rule-accounts", () => {
+    const IBAN = "DE02120300000000202051";
+    const run = (rules: { query: string; accountIds?: number[] | null; groupIds?: number[]; link?: string; match?: string; active?: number }[], neverCredit: string | null = null) => {
+        const db = before(ruleAccounts);
+        db.exec(`
+            INSERT INTO account_groups (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Alltag', 'folder', 'blue', 0), (2, 1, 'Karten', 'folder', 'blue', 0), (3, NULL, 'Leer', 'folder', 'blue', 1), (4, NULL, 'Dosen', 'folder', 'blue', 2);
+            INSERT INTO bank_connections (id, name, connector, bank_name, icon, color, created_at) VALUES (1, 'Bank', 'fints', 'Bank', 'landmark', 'red', '${T0}');
+            INSERT INTO accounts (id, ident, connection_id, external_id, iban, bank_number, name, kind, icon, color, position, opening_balance, created_at, group_id) VALUES
+                (1, '1000000001', 1, '${IBAN}', '${IBAN}', NULL, 'Giro', 'giro', 'wallet', 'blue', 0, NULL, '${T0}', 1),
+                (2, '1000000002', 1, '4111000000000001', NULL, '4111000000000001', 'Visa', 'credit_card', 'wallet', 'blue', 0, NULL, '${T0}', 2),
+                (3, '1000000003', NULL, NULL, NULL, NULL, 'Bargeld', 'other', 'wallet', 'blue', 0, 0, '${T0}', NULL),
+                (4, '1000000004', NULL, NULL, NULL, NULL, 'Dose', 'other', 'wallet', 'blue', 0, 0, '${T0}', 4),
+                (5, '1000000005', NULL, NULL, NULL, NULL, 'Dose alt', 'other', 'wallet', 'blue', 0, 0, '${T0}', NULL);
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Essen', 'tag', 'green', 0);
+        `);
+        const add = db.prepare("INSERT INTO rules (id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, ?, ?, 1, ?, ?)");
+        const ref = db.prepare("INSERT INTO rule_refs (rule_id, role, category_id, account_id, group_id) VALUES (?, ?, ?, ?, ?)");
+        rules.forEach((r, i) => {
+            const create = r.match === undefined ? null : { accountId: 3, matchQuery: r.match };
+            add.run(i + 1, i, r.active ?? 1, JSON.stringify({ name: `R${i + 1}`, query: r.query, categoryId: 1, accountIds: r.accountIds ?? (r.groupIds ? [] : null), groupIds: r.groupIds ?? [], extracts: [], edits: [], link: r.link ? { query: r.link } : null, create }), T0, T0);
+            ref.run(i + 1, "category", 1, null, null);
+            for (const g of r.groupIds ?? []) ref.run(i + 1, "scope", null, null, g);
+        });
+        if (neverCredit) db.prepare("INSERT INTO funding_settings (account_id, never_credit_query) VALUES (3, ?)").run(neverCredit);
+        applyMigration(db, ruleAccounts);
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        const after = (db.prepare("SELECT active, version, definition, updated_at FROM rules ORDER BY id").all() as { active: number; version: number; definition: string; updated_at: string }[]).map((r) => ({
+            active: r.active === 1,
+            changed: r.updated_at !== T0,
+            doc: upgradeRuleDocument(r.version, JSON.parse(r.definition))!,
+        }));
+        const log = db.prepare("SELECT target, details, account_ident AS ident FROM activity_log ORDER BY id").all() as { target: string; details: string; ident: string | null }[];
+        return { db, after, log };
+    };
+
+    it("puts the accounts of a group, also below it, in its place and switches a rule without any off", () => {
+        const { db, after, log } = run([{ query: "a", accountIds: [3], groupIds: [1] }, { query: "b", groupIds: [3] }, { query: "c", groupIds: [3], active: 0 }, { query: "d" }]);
+        expect(after.map((r) => [r.doc.accountIds, r.active, r.changed])).toEqual([[[1, 2, 3], true, true], [[], false, true], [[], false, true], [null, true, false]]);
+        expect(log).toEqual([
+            { target: "R1", details: "Gruppen durch ihre Konten ersetzt", ident: null },
+            { target: "R2", details: "Gruppen ohne Konten entfernt; Regel abgeschaltet", ident: null },
+            { target: "R3", details: "Gruppen ohne Konten entfernt", ident: null },
+        ]);
+        expect(db.prepare("SELECT account_id AS a FROM rule_refs WHERE rule_id = 1 AND role = 'scope' ORDER BY a").all()).toEqual([{ a: 1 }, { a: 2 }, { a: 3 }]);
+        db.close();
+    });
+
+    it("replaces a konto: that meant names or groups by the idents of its accounts, and leaves numbers and unknown names", () => {
+        const { db, after, log } = run(
+            [
+                { query: "rewe -konto:alltag >5" },
+                { query: 'konto:"Karten" ODER edeka' },
+                { query: `konto:${IBAN} ODER konto:DE02*` },
+                { query: "konto:unbekannt" },
+                { query: "a", link: "konto:anders konto: dose betrag:gegen", match: "konto:gleich konto:karten" },
+                // Only one of two accounts whose names both begin so
+                { query: "konto:dosen" },
+            ],
+            "konto:karten ist:neu",
+        );
+        expect(after.map((r) => r.doc.query)).toEqual(["rewe -(konto:1000000001 ODER konto:1000000002) >5", "konto:1000000002 ODER edeka", `konto:${IBAN} ODER konto:DE02*`, "konto:unbekannt", "a", "konto:1000000004"]);
+        expect(after[4]!.doc.link).toEqual({ query: "konto:anders (konto:1000000004 ODER konto:1000000005) betrag:gegen" });
+        expect(after[4]!.doc.create).toEqual({ accountId: 3, matchQuery: "konto:gleich konto:1000000002" });
+        expect(after.map((r) => [r.active, r.changed])).toEqual([[true, true], [true, true], [true, false], [true, false], [true, true], [true, true]]);
+        expect(db.prepare("SELECT never_credit_query AS q FROM funding_settings").get()).toEqual({ q: "konto:1000000002 ist:neu" });
+        const details = "konto: durch den Ident der gemeinten Konten ersetzt";
+        expect(log).toEqual([...["R1", "R2", "R5", "R6"].map((target) => ({ target, details, ident: null })), { target: "Bargeld", details: `Nie auf Kredit: ${details}`, ident: "1000000003" }]);
+        db.close();
+    });
+
+    it("switches a rule off whose search gets too long or would find an account it did not find, and says so", () => {
+        const long = `konto:alltag ${"x".repeat(170)}`;
+        const { db, after, log } = run([{ query: long }, { query: long, active: 0 }, { query: "konto:4111*" }], long);
+        expect(after.map((r) => [r.doc.query, r.active])).toEqual([[long, false], [long, false], ["konto:4111*", false]]);
+        expect(db.prepare("SELECT never_credit_query AS q FROM funding_settings").get()).toEqual({ q: long });
+        const lost = "konto: findet keine Namen und Gruppen mehr, bitte anpassen";
+        expect(log.map((l) => l.details)).toEqual([`${lost}; Regel abgeschaltet`, lost, `${lost}; Regel abgeschaltet`, `Nie auf Kredit: ${lost}`]);
+        db.close();
+    });
+
+    it("switches a rule off that finds an account by an extracted value: it may be a name", () => {
+        const { db, after, log } = run([{ query: "a", link: "betrag:gegen konto:{ziel}" }, { query: "b", link: "-konto:{ziel} konto:giro" }, { query: "c", match: "konto:gleich konto:{ziel}" }, { query: "d", link: "konto:gleich gegenseite:{ziel}" }]);
+        expect(after.map((r) => r.active)).toEqual([false, false, false, true]);
+        // What can be replaced is, for whoever switches the rule on again
+        expect(after[1]!.doc.link).toEqual({ query: "-konto:{ziel} konto:1000000001" });
+        expect(log.map((l) => l.target)).toEqual(["R1", "R2", "R3"]);
+        expect(log[0]!.details).toBe("konto:{…} findet keine Namen mehr, bitte prüfen; Regel abgeschaltet");
+        db.close();
+    });
+});
+
+describe("0062-account-tree", () => {
+    it("leaves the tree to the first administrator and gives everybody else a copy of what they saw", () => {
+        const db = before(accountTree);
+        const card = (user: number, type: string, config: object) => db.prepare("INSERT INTO dashboard_cards (user_id, position, type, width, config) VALUES (?, 0, ?, 6, ?)").run(user, type, JSON.stringify(config));
+        db.exec(`
+            INSERT INTO users (id, name, role, created_at) VALUES (1, 'Cora', 'member', '${T0}'), (2, 'Anna', 'admin', '${T0}'), (3, 'Ben', 'admin', '${T0}');
+            INSERT INTO account_groups (id, parent_id, name, icon, color, position, info_notes) VALUES (1, 2, 'Karten', 'folder', 'blue', 1, ''), (2, NULL, 'Alltag', 'folder', 'red', 0, 'Notiz'), (3, NULL, 'Leer', 'folder', 'blue', 1, ''), (9, NULL, 'Weg', 'folder', 'blue', 2, '');
+            DELETE FROM account_groups WHERE id = 9;
+            INSERT INTO accounts (id, name, kind, icon, color, position, hidden, opening_balance, created_at, group_id) VALUES
+                (1, 'Giro', 'giro', 'wallet', 'blue', 0, 0, 0, '${T0}', 2),
+                (2, 'Visa', 'credit_card', 'wallet', 'blue', 0, 1, 0, '${T0}', 1),
+                (3, 'Bargeld', 'other', 'wallet', 'blue', 2, 0, 0, '${T0}', NULL);
+            INSERT INTO account_access (user_id, account_id, level, granted_at) VALUES (1, 2, 'read', '${T0}');
+        `);
+        card(2, "balance", { scope: "group:1,account:3" });
+        card(3, "balance", { scope: "group:1,account:3", days: 30 });
+        card(3, "groups", { groupIds: [3, 1], rootGroupId: 2 });
+        card(1, "groups", { groupIds: [3, 1], rootGroupId: null });
+        applyMigration(db, accountTree);
+
+        const group = (user: number) => db.prepare("SELECT id, parent_id AS parent, name, position FROM account_groups WHERE user_id = ? ORDER BY id").all(user);
+        expect(group(2)).toEqual([{ id: 1, parent: 2, name: "Karten", position: 1 }, { id: 2, parent: null, name: "Alltag", position: 0 }, { id: 3, parent: null, name: "Leer", position: 1 }]);
+        expect(group(3)).toEqual([{ id: 10, parent: 11, name: "Karten", position: 1 }, { id: 11, parent: null, name: "Alltag", position: 0 }, { id: 12, parent: null, name: "Leer", position: 1 }]);
+        // The member: only the way to their account
+        expect(group(1)).toEqual([{ id: 13, parent: 14, name: "Karten", position: 1 }, { id: 14, parent: null, name: "Alltag", position: 0 }]);
+        expect(db.prepare("SELECT info_notes AS n, color FROM account_groups WHERE id = 14").get()).toEqual({ n: "Notiz", color: "red" });
+
+        const view = (user: number) => db.prepare("SELECT account_id AS a, group_id AS g, position AS p, hidden AS h, name FROM account_views WHERE user_id = ? ORDER BY account_id").all(user);
+        expect(view(2)).toEqual([{ a: 1, g: 2, p: 0, h: 0, name: null }, { a: 2, g: 1, p: 0, h: 1, name: null }, { a: 3, g: null, p: 2, h: 0, name: null }]);
+        expect(view(3)).toMatchObject([{ g: 11 }, { g: 10, h: 1 }, { g: null, p: 2 }]);
+        expect(view(1)).toEqual([{ a: 2, g: 13, p: 0, h: 1, name: null }]);
+
+        expect((db.prepare("SELECT config FROM dashboard_cards ORDER BY id").all() as { config: string }[]).map((c) => JSON.parse(c.config) as unknown)).toEqual([
+            { scope: "group:1,account:3" },
+            { scope: "group:10,account:3", days: 30 },
+            { groupIds: [12, 10], rootGroupId: 11 },
+            { groupIds: [3, 13], rootGroupId: null },
+        ]);
+        expect(columns(db, "accounts")).not.toEqual(expect.arrayContaining(["group_id"]));
+        expect(columns(db, "accounts").filter((c) => ["group_id", "position", "hidden"].includes(c))).toEqual([]);
+        expect(db.prepare("SELECT count(*) AS n FROM account_balances").get()).toEqual({ n: 3 });
+        expect(db.pragma("foreign_key_check")).toEqual([]);
+        // Nobody's account or group lies in a group of somebody else; a user takes their whole tree along
+        expect(() => db.exec("UPDATE account_views SET group_id = 1 WHERE user_id = 3")).toThrow(/FOREIGN KEY/);
+        expect(() => db.exec("UPDATE account_groups SET parent_id = 2 WHERE id = 10")).toThrow(/FOREIGN KEY/);
+        db.exec("DELETE FROM users WHERE id = 3");
+        expect(group(3)).toEqual([]);
         db.close();
     });
 });

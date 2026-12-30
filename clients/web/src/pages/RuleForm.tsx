@@ -23,7 +23,7 @@ import {
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
 import { shortDay, fmtSigned, plural } from "../lib/format";
-import { ALL_ACCOUNTS, coveredValues, scopeMissing, scopeText, scopeValues, toggleScope, type RuleScope } from "../lib/ruleScope";
+import { ruleAccountsText, ruleAccountValues, toggleRuleAccounts, type RuleAccounts } from "../lib/ruleAccounts";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
 import { Button, Hint, Switch } from "../components/common";
@@ -31,13 +31,15 @@ import { CatTile, Ic, Tile } from "../components/icons";
 import { Picker, PickerButton } from "../components/pickers";
 import { accountPickItems, useCategoryItems, useScopeItems } from "../components/pickItems";
 import { QueryHelp } from "../components/QueryHelp";
+import { StoredQueryHint } from "../components/StoredQueryHint";
 import { SuggestList } from "../components/SuggestList";
 import { MenuButton } from "../components/menu";
 import { Tip } from "../components/Tip";
 import { Select } from "../components/Select";
 
-export interface RuleValues extends RuleScope {
+export interface RuleValues {
     name: string;
+    accountIds: RuleAccounts;
     query: string;
     categoryId: number | null;
     extracts: RuleExtract[];
@@ -102,7 +104,7 @@ function retypeEdit(e: RuleEdit, op: RuleEdit["op"]): RuleEdit {
 
 /** What keeps the extracts and actions from being evaluated yet; null when they can be tried. */
 function draftProblem(v: RuleValues, hasCat: boolean): string | null {
-    if (scopeMissing(v)) return "Bitte mindestens ein Konto oder eine Gruppe wählen.";
+    if (v.accountIds?.length === 0) return "Bitte mindestens ein Konto wählen.";
     for (const e of v.extracts) {
         if (e.type === "pattern" && !e.pattern.trim()) return "Bitte ein Muster eingeben.";
         if (e.type === "separator" && (!e.separator || !e.parts.length)) return "Bitte Trennzeichen und Namen der Teile eingeben.";
@@ -372,7 +374,7 @@ export function RuleForm({
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const rules = useRules().data ?? [];
-    const scopeItems = useScopeItems(true);
+    const scopeItems = useScopeItems(true, true);
     const catItems = useCategoryItems();
     const [name, setName] = useState(initial?.name ?? "");
     const [query, setQuery] = useState(initial?.query ?? "");
@@ -380,7 +382,7 @@ export function RuleForm({
     // Setting the category is an action of its own, added like any other
     const [hasCat, setHasCat] = useState(initial?.categoryId != null);
     const [catOpen, setCatOpen] = useState(false);
-    const [scope, setScope] = useState<RuleScope>(initial?.accountIds === undefined ? ALL_ACCOUNTS : { accountIds: initial.accountIds, groupIds: initial.groupIds ?? [] });
+    const [accountIds, setAccountIds] = useState<RuleAccounts>(initial?.accountIds ?? null);
     const [extracts, setExtracts] = useState<RuleExtract[]>(initial?.extracts ?? []);
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
     // The search for the other side; null: the rule links nothing
@@ -404,7 +406,7 @@ export function RuleForm({
         name: name.trim(),
         query: query.trim(),
         categoryId: hasCat ? cat : null,
-        ...scope,
+        accountIds,
         extracts,
         edits,
         link: link === null ? null : { query: link.trim() },
@@ -453,9 +455,7 @@ export function RuleForm({
     const targets = accounts.filter((a) => (a.acceptsCounters && a.closedOn === null) || a.id === createIn);
     const createTarget = accounts.find((a) => a.id === createIn);
 
-    const covered = coveredValues(scope, groups, accounts);
-    const accountItems = scopeItems.map((x) => (covered.has(x.value) ? { ...x, hint: x.hint ? <>{x.hint} · über Gruppe</> : "über Gruppe" } : x));
-    const accountText = scopeText(scope, groups, accounts) || "Alle Konten";
+    const accountText = ruleAccountsText(accountIds, accounts) || "Alle Konten";
 
     const save = async (run: boolean) => {
         if (busy) return;
@@ -493,14 +493,14 @@ export function RuleForm({
             <div className="rf-row">
                 <span>Gilt für</span>
                 <Picker
-                    items={accountItems}
-                    selected={scopeValues(scope)}
-                    onPick={(v) => setScope(toggleScope(scope, v, groups, accounts))}
+                    items={scopeItems}
+                    selected={ruleAccountValues(accountIds, groups, accounts)}
+                    onPick={(v) => setAccountIds(toggleRuleAccounts(accountIds, v, groups, accounts))}
                     placeholder="Konto oder Gruppe suchen …"
                     open={scopeOpen}
                     onOpenChange={setScopeOpen}
                     trigger={
-                        <PickerButton aria-label="Konten und Gruppen der Regel" set={scope.accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
+                        <PickerButton aria-label="Konten der Regel" set={accountIds !== null} icon={<Ic icon={Wallet} size={14} />}>
                             <span className="picker-text" title={accountText}>{accountText}</span>
                         </PickerButton>
                     }
@@ -572,7 +572,7 @@ export function RuleForm({
                     {hasCreate && (
                         <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={CREATE_ROW} onRemove={() => setHasCreate(false)}>
                             <Picker
-                                items={accountPickItems(targets)}
+                                items={accountPickItems(targets, true)}
                                 value={createIn === null ? undefined : String(createIn)}
                                 onPick={(v) => setCreateIn(Number(v))}
                                 placeholder="Konto suchen …"
@@ -645,6 +645,9 @@ export function RuleForm({
                 </div>
             </div>
             <div>
+                <StoredQueryHint query={query} mode="rule" />
+                {link !== null && <StoredQueryHint query={link} mode="counter" />}
+                {hasCreate && <StoredQueryHint query={createMatch} mode="counter" />}
                 {error ? <Hint tone="bad">{error}</Hint> : values.query && !check.ok ? <Hint tone="bad">{check.error}</Hint> : structural && values.query ? <Hint tone="bad">{structural}</Hint> : canTry && probe ? <Probe result={probe} ruleName={ruleName} accountName={accountName} /> : null}
                 {takers.length > 0 && (
                     <label className="rf-first">

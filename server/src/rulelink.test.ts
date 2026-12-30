@@ -15,8 +15,9 @@ let giro: number;
 let visa: number;
 
 const db = () => t.vault.database;
-const account = (name: string, iban: string | null) =>
-    Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at, iban) VALUES ('giro', ?, 'landmark', 'blue', 0, 0, '2026-01-01T00:00:00Z', ?)").run(name, iban).lastInsertRowid);
+const IDENT = { giro: "1000000001", visa: "1000000002" };
+const account = (name: string, iban: string | null, ident: string) =>
+    Number(db().prepare("INSERT INTO accounts (ident, kind, name, icon, color, opening_balance, created_at, iban) VALUES (?, 'giro', ?, 'landmark', 'blue', 0, '2026-01-01T00:00:00Z', ?)").run(ident, name, iban).lastInsertRowid);
 const bank = (over: Record<string, unknown>) => ({
     valueDate: over.bookingDate, currency: "EUR", status: "booked", counterpartyName: "X", ultimateParty: "", counterpartyIban: null, counterpartyBic: null, remittance: "", endToEndId: null,
     mandateId: null, creditorId: null, bookingText: "", bankReference: null, isReturn: false, returnReason: "", ...over,
@@ -33,15 +34,15 @@ const addRule = async (body: object) => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     return r.body;
 };
-const card = { name: "Kartenabrechnung", query: 'zweck:"visa abrechnung"', link: { query: "betrag:gegen konto:visa abstand:3" } };
+const card = { name: "Kartenabrechnung", query: 'zweck:"visa abrechnung"', link: { query: `betrag:gegen konto:${IDENT.visa} abstand:3` } };
 const preview = async (ruleId?: number) => (await api<RulePreview>("GET", `/api/rules/preview?mode=empty${ruleId ? `&ruleId=${ruleId}` : ""}`)).body;
 const apply = (plan: RulePreview, deviations: object[] = [], ruleId?: number) => api<{ changed: number }>("POST", "/api/rules/apply", { mode: "empty", planHash: plan.planHash, deviations, ruleId });
 
 beforeEach(async () => {
     t = await createTestApp();
     ({ api } = await setUpSignedIn(t));
-    giro = account("Giro", GIRO);
-    visa = account("Visa", null);
+    giro = account("Giro", GIRO, IDENT.giro);
+    visa = account("Visa", null, IDENT.visa);
 });
 
 afterEach(async () => {
@@ -51,8 +52,8 @@ afterEach(async () => {
 describe("the action", () => {
     it("is stored with the rule and may be its only action", async () => {
         const rule = await addRule(card);
-        expect(rule).toMatchObject({ link: { query: "betrag:gegen konto:visa abstand:3" }, categoryId: null, edits: [] });
-        expect((await api<Rule>("PATCH", `/api/rules/${rule.id}`, { name: "Karte" })).body).toMatchObject({ name: "Karte", link: { query: "betrag:gegen konto:visa abstand:3" } });
+        expect(rule).toMatchObject({ link: { query: `betrag:gegen konto:${IDENT.visa} abstand:3` }, categoryId: null, edits: [] });
+        expect((await api<Rule>("PATCH", `/api/rules/${rule.id}`, { name: "Karte" })).body).toMatchObject({ name: "Karte", link: { query: `betrag:gegen konto:${IDENT.visa} abstand:3` } });
         // Without the link nothing is left to do
         expect((await api("PATCH", `/api/rules/${rule.id}`, { extracts: [], edits: [], link: null })).status).toBe(400);
         const cat = (await api<{ id: number }>("POST", "/api/categories", { name: "Karte", parentId: null, icon: "coffee", color: "blue" })).body.id;
@@ -116,8 +117,8 @@ describe("at the fetch", () => {
         await t.close();
         t = await createTestApp();
         ({ api } = await setUpSignedIn(t));
-        giro = account("Giro", GIRO);
-        visa = account("Visa", null);
+        giro = account("Giro", GIRO, IDENT.giro);
+        visa = account("Visa", null, IDENT.visa);
         await addRule(card);
         fetched(giro, [settle(), settle({ bookingDate: "2026-11-11", remittance: "VISA ABRECHNUNG Nachtrag" })]);
         fetched(visa, [credit()]);
@@ -125,7 +126,7 @@ describe("at the fetch", () => {
     });
 
     it("takes the opposite amount only, also when the search leaves it open, and counts by the bank's day", async () => {
-        await addRule({ ...card, link: { query: "konto:visa abstand:3" } });
+        await addRule({ ...card, link: { query: `konto:${IDENT.visa} abstand:3` } });
         fetched(giro, [settle()]);
         // Moved by hand: the bank's day still counts
         const [a] = await on(giro);
@@ -144,7 +145,7 @@ describe("at the fetch", () => {
         expect(await pairs()).toEqual([]);
         await api("DELETE", `/api/rules/${upper.id}`);
 
-        const savings = account("Tagesgeld", SAVINGS);
+        const savings = account("Tagesgeld", SAVINGS, "1000000003");
         await addRule({ query: "gegenseite:tagesgeld", link: { query: "betrag:gegen" } });
         fetched(giro, [bank({ bookingDate: "2026-11-20", amount: -1000, counterpartyName: "Tagesgeld", counterpartyIban: SAVINGS })]);
         fetched(savings, [bank({ bookingDate: "2026-11-20", amount: 1000, counterpartyName: "Giro" })]);
@@ -202,7 +203,7 @@ describe("trying and running a rule", () => {
 
     it("shows a pair once when both rules find it", async () => {
         await addRule(card);
-        await addRule({ query: "konto:visa zweck:zahlung", link: { query: "betrag:gegen konto:giro" } });
+        await addRule({ query: `konto:${IDENT.visa} zweck:zahlung`, link: { query: `betrag:gegen konto:${IDENT.giro}` } });
         fetched(giro, [settle()]);
         // Before any rule could link at the fetch
         db().prepare("UPDATE rules SET active = 0").run();

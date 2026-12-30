@@ -163,9 +163,9 @@ describe("the rivals of ambiguous pairs", () => {
 describe("search among the pairs", () => {
     const NO_INFO = { attributes: [], notes: "", dates: [] };
     const accounts = [
-        { id: 1, name: "Girokonto", iban: "DE02120300000000202051", groupId: 10 },
-        { id: 2, name: "PayPal", iban: null, groupId: null },
-        { id: 3, name: "Tagesgeld", iban: null, groupId: 10 },
+        { id: 1, name: "Girokonto", accountName: "Girokonto", iban: "DE02120300000000202051", groupId: 10 },
+        { id: 2, name: "PayPal", accountName: "PayPal", iban: null, groupId: null },
+        { id: 3, name: "Tagesgeld", accountName: "Tagesgeld", iban: null, groupId: 10 },
     ] as Account[];
     const groups: AccountGroup[] = [{ id: 10, parentId: null, name: "Bank", icon: "folder", color: "neutral", position: 0, info: NO_INFO }];
     const index = indexCategories([{ id: 5, parentId: null, name: "Umbuchung", icon: "tag", color: null, position: 0, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO } as Category]);

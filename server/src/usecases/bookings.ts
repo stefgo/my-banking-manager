@@ -2,7 +2,7 @@
 
 import { formatSignedCents, type AccountScope } from "@mbm/shared";
 import { can, noPermission, requireAccess, requireRecords, SYSTEM, type Viewer } from "../services/access.js";
-import { getAccount } from "../services/accounts.js";
+import { accountTag } from "../services/accountviews.js";
 import { getCategory } from "../services/categories.js";
 import type { Change } from "../services/change.js";
 import * as counterlink from "../services/counterlink.js";
@@ -134,7 +134,7 @@ export function createCounterBooking(c: Change, id: number, accountId: number, c
     c.watch([id]);
     const t = counters.createCounter(c.db, id, accountId, c.actor.userId, categoryId);
     c.made([t.id]);
-    c.log("counter_booking", getAccount(c.db, accountId).name, formatSignedCents(t.amount), { bookings: [t.id, id] });
+    c.log("counter_booking", accountTag(c.db, accountId), formatSignedCents(t.amount), { bookings: [t.id, id] });
     c.touch("accounts", "transactions", "categories");
     bookingsChanged(c, [t.id]);
     return tx.getTransaction(c.db, t.id, c.viewer);
@@ -170,8 +170,8 @@ export function releasePaid(c: Change, id: number): void {
     c.log("paid_released", ...bookingLabelOf(c.db, id), { bookings: [id] });
 }
 
-export function applyCounterLinks(c: Change, input: Parameters<typeof counterlink.commitCounterLinks>[1]) {
-    const { linked, ids } = counterlink.commitCounterLinks(c.db, input, (pairs) => c.watch(pairs));
+export function applyCounterLinks(c: Change, input: Parameters<typeof counterlink.commitCounterLinks>[2]) {
+    const { linked, ids } = counterlink.commitCounterLinks(c.db, c.viewer, input, (pairs) => c.watch(pairs));
     bookingsChanged(c, ids);
     if (linked) {
         c.log("counter_links", null, `${linked} ${linked === 1 ? "Paar" : "Paare"}`, { bookings: ids });

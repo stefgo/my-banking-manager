@@ -14,10 +14,11 @@
 // A reference to a booking that no longer exists counts as none: the app never showed it, and the
 // migrations leave it out.
 
-import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleRefs, upgradeRuleDocument } from "@mbm/shared";
+import { normalizeRuleDocument, RuleDocumentV1, ruleRefs, type RuleDocument } from "@mbm/shared";
 import Database from "better-sqlite3-multiple-ciphers";
 import type { Db } from "../db/database.js";
 import { applyMigration, migrations } from "../db/migrations/index.js";
+import { toAccounts, type RuleAccount } from "../db/migrations/0061-rule-accounts.js";
 import { readRules } from "../services/rulestore.js";
 import { CHECK_SCHEMA } from "./dbCheck.js";
 
@@ -32,7 +33,7 @@ interface Facts {
     title: string;
     before: Parts;
     after: Parts;
-    /** Keys only the state after has are no difference (new tables in sqlite_sequence). */
+    /** Keys only the state after has are no difference (new tables in sqlite_sequence, entries of the migrations in the log, copied groups). */
     ignoreNew?: boolean;
 }
 
@@ -78,9 +79,10 @@ interface Table {
 const SKIP_TABLES = new Set(["migrations", "sqlite_stat1", "sqlite_stat4"]);
 /**
  * Columns compared in a section of their own: a bank account's opening balance is read since 0044,
- * the kind of a bank access says 'psd2' instead of 'enablebanking' since 0046.
+ * the kind of a bank access says 'psd2' instead of 'enablebanking' since 0046, a card names the groups
+ * of its user's own tree since 0062, the records of the log name accounts by their ident since 0060.
  */
-const SKIP_COLUMNS: Record<string, string[]> = { accounts: ["opening_balance"], bank_connections: ["connector"] };
+const SKIP_COLUMNS: Record<string, string[]> = { accounts: ["opening_balance"], bank_connections: ["connector"], dashboard_cards: ["config"], activity_refs: ["snapshot", "changes"] };
 
 function readTables(db: Db): Map<string, Table> {
     const tables = new Map<string, Table>();
@@ -106,8 +108,8 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
         const parts = (t: Table): Parts => {
             const out: Parts = new Map();
             for (const r of t.rows) {
-                // The counter of a table that went (0044: balance_history) moved with its rows
-                if (name === "sqlite_sequence" && !(before.has(String(r.name)) && after.has(String(r.name)))) continue;
+                // The counter of a table that went (0044: balance_history) moved with its rows; copied trees took ids (0062)
+                if (name === "sqlite_sequence" && (r.name === "account_groups" || !(before.has(String(r.name)) && after.has(String(r.name))))) continue;
                 const p = name === "transactions" ? account(r.account_id) : "";
                 let rows = out.get(p);
                 if (!rows) out.set(p, (rows = new Map()));
@@ -115,7 +117,7 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
             }
             return out;
         };
-        facts.push({ title: `Tabelle ${name}`, before: parts(b), after: parts(a), ignoreNew: name === "sqlite_sequence" });
+        facts.push({ title: `Tabelle ${name}`, before: parts(b), after: parts(a), ignoreNew: ["sqlite_sequence", "activity_log", "account_groups"].includes(name) });
     }
     return facts;
 }
@@ -362,6 +364,9 @@ const linksAfter: Reader = (db) =>
         (r) => account(r.account_id),
     );
 
+/** In place of the ident of an account, which 0060 draws anew in every copy. */
+const standIn = (id: number): string => String(id).padStart(10, "0");
+
 const rulesBefore: Reader = (db) => {
     interface Old {
         id: number;
@@ -379,29 +384,78 @@ const rulesBefore: Reader = (db) => {
     }
     const ids = (sql: string, id: number) => (db.prepare(sql).all(id) as { id: number }[]).map((r) => r.id);
     const rows: Rows = new Map();
+    const accounts = db.prepare("SELECT id, name, iban, CASE WHEN iban IS NULL THEN external_id END AS bank_number, group_id FROM accounts ORDER BY id").all() as Omit<RuleAccount, "ident">[];
+    const convert = toAccounts(db, accounts.map((a) => ({ ...a, ident: standIn(a.id) })));
     for (const r of db.prepare("SELECT * FROM rules").all() as Old[]) {
         const all = r.all_accounts === 1;
-        // Read as the app reads a document, with what its schema fills in
-        const doc = upgradeRuleDocument(RULE_DOCUMENT_VERSION, normalizeRuleDocument({
+        // As 0061 writes it: accounts in place of groups, idents in place of names
+        const rule = convert.rule(RuleDocumentV1.parse({
             name: r.name,
             query: r.query,
             categoryId: r.category_id,
             accountIds: all ? null : ids("SELECT account_id AS id FROM rule_accounts WHERE rule_id = ?", r.id),
             groupIds: all ? [] : ids("SELECT group_id AS id FROM rule_groups WHERE rule_id = ?", r.id),
-            extracts: JSON.parse(r.extracts) as never,
-            edits: JSON.parse(r.edits) as never,
+            extracts: JSON.parse(r.extracts) as unknown,
+            edits: JSON.parse(r.edits) as unknown,
             link: r.link_query === null ? null : { query: r.link_query },
-            create: r.create_account_id === null ? null : { accountId: r.create_account_id, matchQuery: r.create_match_query },
-        }))!;
-        rows.set(json(r.id), json({ position: r.position, active: r.active === 1, doc, refs: ruleRefs(doc) }));
+            create: r.create_account_id === null ? null : { accountId: r.create_account_id, matchQuery: r.create_match_query || null },
+        }));
+        const doc = normalizeRuleDocument(rule.doc);
+        rows.set(json(r.id), json({ position: r.position, active: r.active === 1 && !rule.off, doc, refs: ruleRefs(doc) }));
     }
     return new Map([["", rows]]);
 };
 
 const rulesAfter: Reader = (db) => {
-    const refs = db.prepare("SELECT role, category_id AS categoryId, account_id AS accountId, group_id AS groupId FROM rule_refs WHERE rule_id = ? ORDER BY rowid");
+    const accounts = db.prepare("SELECT id, ident FROM accounts").all() as { id: number; ident: string }[];
+    const known = (doc: RuleDocument) => JSON.parse(accounts.reduce((text, a) => text.replaceAll(`konto:${a.ident}`, `konto:${standIn(a.id)}`), JSON.stringify(doc))) as unknown;
+    const refs = db.prepare("SELECT role, category_id AS categoryId, account_id AS accountId FROM rule_refs WHERE rule_id = ? ORDER BY rowid");
     const rows: Rows = new Map();
-    for (const r of readRules(db)) rows.set(json(r.id), json({ position: r.position, active: r.active, doc: r.doc, refs: refs.all(r.id) }));
+    for (const r of readRules(db)) rows.set(json(r.id), json({ position: r.position, active: r.active, doc: known(r.doc), refs: refs.all(r.id) }));
+    return new Map([["", rows]]);
+};
+
+/** The names of a group and those above it, as the user reads the tree; the ids change where a tree is copied (0062). */
+function groupPaths(db: Db): (id: unknown) => string | null {
+    const groups = new Map((db.prepare("SELECT id, parent_id, name, position FROM account_groups").all() as { id: number; parent_id: number | null; name: string; position: number }[]).map((g) => [g.id, g]));
+    return (id) => {
+        const path: unknown[] = [];
+        for (let g = groups.get(id as number); g && path.length < 100; g = g.parent_id === null ? undefined : groups.get(g.parent_id)) path.push([g.name, g.position]);
+        return path.length ? json(path) : null;
+    };
+}
+
+/** Where each user finds each account: until 0062 all in the same tree, now each in their own. */
+const treesOf =
+    (sql: string): Reader =>
+    (db) => {
+        const pathOf = groupPaths(db);
+        const rows: Rows = new Map();
+        for (const r of db.prepare(sql).all() as { user_id: number; account_id: number; group_id: number | null; position: number; hidden: number }[]) {
+            rows.set(json([r.user_id, r.account_id]), json([pathOf(r.group_id), r.position, r.hidden]));
+        }
+        return new Map([["", rows]]);
+    };
+
+/** The cards of the overview with the groups they name by their place in the tree; `groupsOf`: the ids of the groups that are the user's. */
+const cardsOf = (groupsOf: string): Reader => (db) => {
+    const path = groupPaths(db);
+    const own = db.prepare(groupsOf);
+    const rows: Rows = new Map();
+    for (const r of db.prepare("SELECT id, user_id, config FROM dashboard_cards").all() as { id: number; user_id: number; config: string }[]) {
+        const ids = new Set((own.all({ user: r.user_id }) as { id: number }[]).map((g) => g.id));
+        const pathOf = (id: unknown) => (ids.has(id as number) ? path(id) : null);
+        const c = JSON.parse(r.config) as { scope?: string; groupIds?: number[] | null; rootGroupId?: number | null };
+        rows.set(
+            json(r.id),
+            json({
+                ...c,
+                scope: c.scope?.split(",").map((p) => (p.startsWith("group:") ? pathOf(Number(p.slice(6))) : p)),
+                groupIds: c.groupIds?.map(pathOf),
+                rootGroupId: pathOf(c.rootGroupId),
+            }),
+        );
+    }
     return new Map([["", rows]]);
 };
 
@@ -414,6 +468,12 @@ const MOVED: { title: string; before: Reader; after: Reader }[] = [
     { title: "Entscheidungen des Zuordners", before: decisionsBefore, after: decisionsAfter },
     { title: "Verknüpfungen der Buchungen", before: linksBefore, after: linksAfter },
     { title: "Regeln", before: rulesBefore, after: rulesAfter },
+    {
+        title: "Kontobaum je Benutzer",
+        before: treesOf("SELECT u.id AS user_id, a.id AS account_id, a.group_id, a.position, a.hidden FROM users u CROSS JOIN accounts a"),
+        after: treesOf("SELECT user_id, account_id, group_id, position, hidden FROM account_views"),
+    },
+    { title: "Karten der Übersicht", before: cardsOf("SELECT id FROM account_groups WHERE @user = @user"), after: cardsOf("SELECT id FROM account_groups WHERE user_id = @user") },
     { title: "Saldo und Anfangssaldo je Konto", before: accountBalancesBefore, after: accountBalancesAfter },
     { title: "Saldo der Bank je Tag", before: bankBalancesBefore, after: bankBalancesAfter },
 ];

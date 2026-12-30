@@ -31,7 +31,7 @@ const fetched = (accountId: number, txs: ReturnType<typeof tx>[], booked = BALAN
 
 function bankAccount(name: string): number {
     const conn = Number(createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id);
-    return Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?)").run(conn, name, name, NOW).lastInsertRowid);
+    return Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', ?)").run(conn, name, name, NOW).lastInsertRowid);
 }
 
 const all = async (q = "") => (await api<TransactionList>("GET", `/api/transactions?scope=all&range=all${q ? `&q=${encodeURIComponent(q)}` : ""}`)).body.items;

@@ -29,7 +29,7 @@ beforeEach(async () => {
     const conn = Number(
         createPsd2Connection(db(), { aspsp: "PayPal", country: "DE" }).id,
     );
-    account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'x', 'giro', 'PayPal', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
+    account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at) VALUES (?, 'x', 'giro', 'PayPal', 'wallet', 'blue', ?)").run(conn, NOW).lastInsertRowid);
 });
 
 afterEach(async () => {
@@ -91,7 +91,7 @@ describe("the bank's balance at the account", () => {
         remittance: "Kartenzahlung", endToEndId: null, mandateId: null, creditorId: null, bookingText: "", bankReference: null, isReturn: false, returnReason: "", ...over,
     });
     const fetchWith = (txs: unknown[], booked: number | null) => applyFetch(db(), account, ConnectorTransaction.array().parse(txs), booked === null ? null : balance(booked), null);
-    const bank = () => getAccount(db(), account).bankBalance;
+    const bank = () => getAccount(db(), SYSTEM, account).bankBalance;
     const pharmacy = tx({ bankReference: "R1" });
     const bakery = tx({ amount: -1500, counterpartyName: "Bäckerei", status: "pending" });
 
@@ -107,7 +107,7 @@ describe("the bank's balance at the account", () => {
         fetchWith([tx({ amount: -1500, counterpartyName: "Bäckerei" }), pharmacy], null);
         expect(bank()).toMatchObject({ day: "2026-11-17", laterCount: 2, laterSum: -2700 });
         // The balance left the booked bakery out: it rests on the older balance of the bank
-        expect(getAccount(db(), account).balance).toBe(1000);
+        expect(getAccount(db(), SYSTEM, account).balance).toBe(1000);
         onDay("2026-11-19");
         fetchWith([tx({ amount: -1500, counterpartyName: "Bäckerei" }), pharmacy], -1700);
         expect(bank()).toEqual({ day: "2026-11-19", fetchedAt: new Date("2026-11-19T12:00:00").toISOString(), laterCount: 0, laterSum: 0 });

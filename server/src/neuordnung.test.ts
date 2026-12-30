@@ -83,19 +83,19 @@ async function build(): Promise<void> {
     // A FinTS bank with a current account and a credit card
     const fints = createConnection(db(), { blz: "12030000", fintsUrl: "https://fints.example/", bankName: "Beispielbank" }, null).id;
     const fintsLogin = setLogin(db(), fints, USER, randomBytes(32), { loginName: "erika1234", pin: "0000" }, true).id;
-    ids.giro = takeOverAccount(db(), fints, fintsLogin, account("DE00120300000000000001", "Girokonto", "giro", { iban: "DE00120300000000000001" }), { groupId: null }).accountId;
-    ids.card = takeOverAccount(db(), fints, fintsLogin, account("4111000000000001", "Kreditkarte", "credit_card"), { groupId: null }).accountId;
+    ids.giro = takeOverAccount(db(), fints, fintsLogin, account("DE00120300000000000001", "Girokonto", "giro", { iban: "DE00120300000000000001" }), {}).accountId;
+    ids.card = takeOverAccount(db(), fints, fintsLogin, account("4111000000000001", "Kreditkarte", "credit_card"), {}).accountId;
 
     // PayPal over PSD2: one consent per account
     const psd2 = createPsd2Connection(db(), { aspsp: "PayPal", country: "DE" }).id;
     const psd2Key = randomBytes(32);
     const psd2Login = setPsd2Login(db(), psd2, USER, psd2Key, { applicationId: "app-00000001", privateKey: "key" }).id;
     const paypalAccount = account("PP-1", "PayPal", "giro", { capabilities: capabilities({ restatesBookings: true }), consentUntil: "2027-02-15T00:00:00.000Z" });
-    ids.paypal = takeOverAccount(db(), psd2, psd2Login, paypalAccount, { groupId: null }).accountId;
+    ids.paypal = takeOverAccount(db(), psd2, psd2Login, paypalAccount, {}).accountId;
     setConsent(db(), psd2Login, psd2Key, { state: "state", validUntil: "2027-02-20T00:00:00.000Z", accounts: [paypalAccount] });
 
     // An offline account with an opening balance
-    ids.cash = createOfflineAccount(db(), { name: "Bargeld", icon: "wallet", color: "teal", groupId: null, openingBalance: 15000 }).id;
+    ids.cash = createOfflineAccount(db(), { name: "Bargeld", icon: "wallet", color: "teal", openingBalance: 15000 });
 
     // Rules: a category, and counter bookings in PayPal for its debits that find the payment
     const rule = async (body: object) => {
@@ -276,7 +276,8 @@ describe("comparison data for the reordering of the database", () => {
     });
 
     it("gives the same answers as before the reordering", async () => {
-        const json = `${JSON.stringify(await answers(), null, 2)}\n`;
+        // An ident is random: the same answers with it as a word
+        const json = `${JSON.stringify(await answers(), (key, value: unknown) => (key === "ident" ? "zufällig" : value), 2)}\n`;
         await expect(json).toMatchFileSnapshot("./__snapshots__/neuordnung.json");
     });
 });

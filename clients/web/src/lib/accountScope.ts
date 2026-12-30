@@ -1,26 +1,24 @@
-// Where a rule applies, or what a card or the list of bookings shows: all accounts, or chosen accounts
-// and groups. A group stands for everything in it and below it, so what lies in a chosen group is not
+// What a card or the list of bookings shows: all accounts, or chosen accounts and groups (a rule knows
+// accounts only, see ruleAccounts.ts). A group stands for everything in it and below it, so what lies in a chosen group is not
 // chosen on its own as well.
 
 import { joinScope, scopeParts, type Account, type AccountGroup, type AccountScope } from "@mbm/shared";
 import { groupSubtree } from "./tree";
 
-export interface RuleScope {
+export interface PickedScope {
     /** null: all accounts; then there are no groups either. */
     accountIds: number[] | null;
     groupIds: number[];
 }
 
-export const ALL_ACCOUNTS: RuleScope = { accountIds: null, groupIds: [] };
-
-export const scopeMissing = (s: RuleScope): boolean => s.accountIds?.length === 0 && s.groupIds.length === 0;
+export const ALL_ACCOUNTS: PickedScope = { accountIds: null, groupIds: [] };
 
 /** The chosen values as the picker names them. */
-export const scopeValues = (s: RuleScope): string[] =>
+export const scopeValues = (s: PickedScope): string[] =>
     s.accountIds === null ? ["all"] : [...s.groupIds.map((id) => `group:${id}`), ...s.accountIds.map((id) => `account:${id}`)];
 
 /** Values of the accounts and groups below a chosen group. */
-export function coveredValues(s: RuleScope, groups: AccountGroup[], accounts: Account[]): Set<string> {
+export function coveredValues(s: PickedScope, groups: AccountGroup[], accounts: Account[]): Set<string> {
     const out = new Set<string>();
     for (const id of s.groupIds) {
         const below = groupSubtree(groups, id);
@@ -30,8 +28,8 @@ export function coveredValues(s: RuleScope, groups: AccountGroup[], accounts: Ac
     return out;
 }
 
-/** The choice after a click on a value; without any choice left the rule applies to all accounts. */
-export function toggleScope(s: RuleScope, value: string, groups: AccountGroup[], accounts: Account[]): RuleScope {
+/** The choice after a click on a value; without any choice left it is all accounts. */
+export function toggleScope(s: PickedScope, value: string, groups: AccountGroup[], accounts: Account[]): PickedScope {
     if (value === "all") return ALL_ACCOUNTS;
     const [kind, raw] = value.split(":");
     const id = Number(raw);
@@ -52,27 +50,17 @@ export function toggleScope(s: RuleScope, value: string, groups: AccountGroup[],
     };
 }
 
-/** The choice in words; empty for all accounts. */
-export function scopeText(s: RuleScope, groups: AccountGroup[], accounts: Account[]): string {
-    if (s.accountIds === null) return "";
-    if (scopeMissing(s)) return "Konto oder Gruppe fehlt";
-    return [
-        ...s.groupIds.map((id) => groups.find((g) => g.id === id)?.name ?? "Gruppe"),
-        ...s.accountIds.map((id) => accounts.find((a) => a.id === id)?.name ?? "Konto"),
-    ].join(", ");
-}
-
 // ---------- The same as text (cards, list of bookings) ----------
 
-/** A scope as text in the form of a rule's scope. */
-export function fromAccountScope(scope: AccountScope): RuleScope {
+/** A scope as the picker holds it, from its text. */
+export function fromAccountScope(scope: AccountScope): PickedScope {
     if (scope === "all") return ALL_ACCOUNTS;
     const parts = scopeParts(scope);
     return { groupIds: parts.filter((p) => p.kind === "group").map((p) => p.id), accountIds: parts.filter((p) => p.kind === "account").map((p) => p.id) };
 }
 
-/** A rule's scope as text. */
-export const toAccountScope = (s: RuleScope): AccountScope =>
+/** The scope as text. */
+export const toAccountScope = (s: PickedScope): AccountScope =>
     s.accountIds === null ? "all" : joinScope([...s.groupIds.map((id) => ({ kind: "group" as const, id })), ...s.accountIds.map((id) => ({ kind: "account" as const, id }))]);
 
 /** The scope after a click on a value of the picker, see `toggleScope`. */

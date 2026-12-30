@@ -22,7 +22,7 @@ const CHOICES = [{ value: "none" as Choice, label: "Kein Zugriff" }, ...ACCESS_L
 export function LevelHelp() {
     return (
         <p className="muted small">
-            <b>Ansehen:</b> Umsätze, Salden und Aufträge. <b>Bearbeiten:</b> dazu Kategorien zuordnen, buchen, importieren und mit eigener Bank-Anmeldung überweisen. <b>Verwalten:</b> dazu das Konto umbenennen, auflösen und löschen.
+            <b>Ansehen:</b> Umsätze, Salden und Aufträge. <b>Bearbeiten:</b> dazu Kategorien zuordnen, buchen, importieren und mit eigener Bank-Anmeldung überweisen. <b>Verwalten:</b> dazu Infos und Anfangssaldo ändern, das Konto auflösen und löschen.
         </p>
     );
 }

@@ -34,6 +34,7 @@ import {
     type Transaction,
 } from "@mbm/shared";
 import type { Viewer } from "./access.js";
+import { SYSTEM } from "./access.js";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
@@ -437,7 +438,7 @@ function sourceBlocker(db: Db, p: Booking): SourceBlocker | null {
     if (p.status === "pending") return "pending";
     // Linked to something else than a booking of the matcher: the link says where the money went
     if (p.counter && p.counter.origin !== "matcher") return "has_counter";
-    if (!getAccount(db, p.accountId).fundingActive) return "inactive";
+    if (!getAccount(db, SYSTEM, p.accountId).fundingActive) return "inactive";
     return null;
 }
 

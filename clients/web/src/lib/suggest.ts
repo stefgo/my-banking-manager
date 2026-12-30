@@ -22,9 +22,20 @@ export interface SuggestResult {
     items: Suggestion[];
 }
 
+export interface SuggestAccount {
+    name: string;
+    /** Another name it is found by. */
+    alias?: string;
+    /** The IBAN or what the bank has instead; typing it offers the account too. */
+    number?: string | null;
+    ident?: string;
+    /** Goes into the search with its ident: a stored search does not find names. */
+    byIdent?: boolean;
+}
+
 export interface SuggestContext {
     categories: readonly string[];
-    accounts: readonly string[];
+    accounts: readonly SuggestAccount[];
     /** Where the field sits: rules have no "kategorie:", only the transaction list has "ist:". */
     mode?: QueryMode;
     /** The values a rule extracts and the ones it always has, for {name} in counter mode. */
@@ -123,7 +134,8 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
         return items.length ? { from, to, items } : null;
     }
     const special = counter && kind ? Object.entries(COUNTER_VALUES[kind] ?? {}).filter(([v]) => v.startsWith(typed)) : [];
-    const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "origin" ? TX_QUERY_ORIGINS : kind === "account" ? ctx.accounts : null;
+    const names = !kind || !fieldFits(kind, mode) ? null : kind === "category" ? ctx.categories : kind === "flag" ? TX_QUERY_FLAGS : kind === "origin" ? TX_QUERY_ORIGINS : null;
+    if (kind === "account") return accountItems(typed, field, ctx.accounts, special, { from, to });
     if (!names && !special.length) return null;
     const unique = [...new Set(names ?? [])];
     const starts = unique.filter((n) => foldText(n).startsWith(typed));
@@ -138,6 +150,30 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
     // Nothing to offer once the value is written out in full
     if (items.length === 1 && foldText(items[0]!.label) === typed) return null;
     return items.length ? { from, to, items } : null;
+}
+
+/** A value as the search takes it. */
+const written = (v: string): string => (/^[^\s"()]+$/.test(v) ? v : quoteTxQueryValue(v));
+
+/** Accounts by their names, their number or their ident; `special` are the values that come first. */
+function accountItems(typed: string, field: string, accounts: readonly SuggestAccount[], special: readonly (readonly [string, string])[], at: { from: number; to: number }): SuggestResult | null {
+    const bare = typed.replace(/ /g, "");
+    const digits = (a: SuggestAccount) => [a.number, a.ident].flatMap((n) => (n ? [foldText(n).replace(/ /g, "")] : []));
+    // The number or ident written out in full is a search of its own
+    if (accounts.some((a) => digits(a).includes(bare))) return null;
+    const names = (a: SuggestAccount) => [a.name, ...(a.alias ? [a.alias] : [])].map(foldText);
+    const starts = accounts.filter((a) => names(a).some((n) => n.startsWith(typed)));
+    const contains = accounts.filter((a) => !starts.includes(a) && (names(a).some((n) => n.includes(typed)) || (bare.length > 2 && digits(a).some((n) => n.includes(bare)))));
+    const items = new Map<string, Suggestion>();
+    for (const a of [...starts, ...contains]) {
+        const value = a.byIdent && a.ident ? a.ident : a.name;
+        const hint = [a.alias !== a.name && a.alias, a.number, value === a.ident && `Ident ${value}`].filter(Boolean).join(" · ");
+        if (!items.has(value)) items.set(value, { label: a.name, ...(hint && { hint }), insert: `${field}${written(value)} ` });
+    }
+    const all = [...special.map(([v, hint]) => ({ label: v, hint, insert: `${field}${v} ` })), ...items.values()].slice(0, MAX);
+    // Nothing to offer once the value is written out in full
+    if (all.length === 1 && [...items.keys(), ...special.map(([v]) => v)].some((v) => foldText(v) === typed)) return null;
+    return all.length ? { ...at, items: all } : null;
 }
 
 /** The text after taking a suggestion, and where the cursor goes. */

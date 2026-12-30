@@ -24,7 +24,7 @@ const bankAccount = (name: string, accepts: boolean) => {
     );
     return Number(
         db()
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at, accepts_counters) VALUES (?, ?, 'giro', ?, 'landmark', 'blue', 0, ?, ?)")
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at, accepts_counters) VALUES (?, ?, 'giro', ?, 'landmark', 'blue', ?, ?)")
             .run(conn, name, name, NOW, accepts ? 1 : 0).lastInsertRowid,
     );
 };

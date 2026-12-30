@@ -335,13 +335,20 @@ export const PairResponse = z.object({ user: Me, token: z.string().describe("The
 
 export const ActivityRefKind = z.enum(ACTIVITY_REF_KINDS);
 export type ActivityRefKind = z.infer<typeof ActivityRefKind>;
-export const ActivityValue = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+export const ActivityAccount = z
+    .object({
+        ident: z.string().nullable().describe("Ident of the account; null: not known (entries of earlier versions) or not visible to the signed-in user"),
+        name: z.string().describe("As the signed-in user calls it; of an account that is gone the name at the time"),
+    })
+    .describe("An account the log names");
+export type ActivityAccount = z.infer<typeof ActivityAccount>;
+export const ActivityValue = z.union([z.string(), z.number(), z.boolean(), z.null(), ActivityAccount]);
 export type ActivityValue = z.infer<typeof ActivityValue>;
 export const ActivityChange = z.object({ field: z.string().describe("See ACTIVITY_FIELDS"), before: ActivityValue, after: ActivityValue });
 export type ActivityChange = z.infer<typeof ActivityChange>;
 export const ActivitySnapshot = z
     .object({
-        account: z.string().optional(),
+        account: ActivityAccount.optional(),
         bookingDate: IsoDate.optional(),
         amount: Cents.optional(),
         counterparty: z.string().optional(),
@@ -367,6 +374,7 @@ export const ActivityEntry = z.object({
     userName: z.string().nullable(),
     action: z.string(),
     target: z.string().nullable(),
+    targetIdent: z.string().nullable().describe("The target is this account"),
     details: z.string().nullable(),
     refCount: z.number().int().describe("Records the entry names"),
     refs: z.array(ActivityRef).describe(`The first ${ACTIVITY_REFS_INLINE} of them; all through activityRefs`),

@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { Folder } from "lucide-react";
 import type { AccountScope } from "@mbm/shared";
 import { useAccounts, useGroups } from "../lib/queries";
-import { coveredValues, fromAccountScope, scopeValues, toggleAccountScope } from "../lib/ruleScope";
+import { coveredValues, fromAccountScope, scopeValues, toggleAccountScope } from "../lib/accountScope";
 import { scopeName } from "../lib/tree";
 import { Ic } from "./icons";
 import { useScopeItems } from "./pickItems";

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { ChevronDown, ChevronRight, FileUp, ReceiptText } from "lucide-react";
 import type { ActivityChange, ActivityEntry, ActivityRef } from "@mbm/shared";
-import { changeLine, isCreation, type Shown } from "../lib/activity";
+import { accountText, changeLine, isCreation, type Shown } from "../lib/activity";
 import { dateText, plural } from "../lib/format";
 import { useActivityRefs } from "../lib/queries";
 import { ui } from "../lib/ui";
@@ -53,15 +53,16 @@ export function ActivityRefItem({ r, showChanges = true }: { r: ActivityRef; sho
     const showTx = useShowTx();
     const navigate = useNavigate();
     const s = r.snapshot;
+    const account = s.account && accountText(s.account);
     const label =
         r.kind === "transaction" ? (
             <>
-                {[s.account, s.bookingDate ? dateText(s.bookingDate) : null].filter(Boolean).join(" · ")}
+                {[account, s.bookingDate ? dateText(s.bookingDate) : null].filter(Boolean).join(" · ")}
                 {s.amount !== undefined && <> · <Amt cents={s.amount} signed /></>}
                 {s.counterparty ? ` · ${s.counterparty}` : ""}
             </>
         ) : (
-            <>{[s.name, s.account].filter(Boolean).join(" · ")}</>
+            <>{[s.name, account].filter(Boolean).join(" · ")}</>
         );
     const open = () => {
         if (r.kind === "import") void navigate({ to: "/settings", search: { tab: "imports" } });

@@ -22,7 +22,7 @@ const link = (fromId: number) => db().prepare("SELECT to_id AS t, edited AS e, p
 beforeEach(async () => {
     t = await createTestApp();
     await setUpSignedIn(t);
-    account = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('other', 'Konto', 'wallet', 'teal', 0, 0, ?)").run(NOW).lastInsertRowid);
+    account = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, opening_balance, created_at) VALUES ('other', 'Konto', 'wallet', 'teal', 0, ?)").run(NOW).lastInsertRowid);
 });
 afterEach(() => t.close());
 

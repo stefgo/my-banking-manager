@@ -208,8 +208,8 @@ export class Vault {
             let opened: Opened | null = null;
             try {
                 opened = await this.open(dataKey);
-                seedDefaults(opened.db, seed);
                 if (createFirstUser(opened.db) !== FIRST_USER_ID) throw new Error("first user has an unexpected id");
+                seedDefaults(opened.db, FIRST_USER_ID, seed);
             } catch (err) {
                 // Nothing of a failed set-up stays behind, so it can be tried again
                 if (opened) Vault.discard(opened);

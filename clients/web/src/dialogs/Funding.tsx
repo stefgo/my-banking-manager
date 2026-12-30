@@ -3,7 +3,7 @@ import { Check, CheckCheck, GraduationCap, RotateCcw, Settings2, Undo2 } from "l
 import { parseNeverCredit, routes, TXQUERY_MAX_LENGTH, type FundingCaseView, type FundingOverview, type FundingSettingsData, type FundingSource, type Transaction } from "@mbm/shared";
 import { can } from "../lib/rights";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useMe, useTransactions } from "../lib/queries";
+import { useAccounts, useAction, useFundingModel, useFundingOverview, useFundingSettings, useGroups, useMe, useTransactions } from "../lib/queries";
 import { dateText, fmt, fmtSigned, plural, shownParty, shownPurpose } from "../lib/format";
 import { confirmationText, decidedText, featureName, featureValue, labelName, LEVEL_NAME, mixedText, percent, pointsText, SOURCE_NAME, STALE_TEXT } from "../lib/funding";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
@@ -15,6 +15,8 @@ import { Button, Hint, Modal, ModalFooter, Switch } from "../components/common";
 import { Field } from "../components/form";
 import { Ic } from "../components/icons";
 import { QueryHelp } from "../components/QueryHelp";
+import { StoredQueryHint } from "../components/StoredQueryHint";
+import { storedAccountHint } from "../lib/storedQuery";
 import { LoadFailed } from "../components/Loaded";
 import { SkeletonRows } from "../components/Skeleton";
 import { SuggestList } from "../components/SuggestList";
@@ -431,12 +433,16 @@ function SettingsForm({ accountId, initial, onDone }: { accountId: number; initi
 /** "Nie auf Kredit": a search for payments that never run on credit, with how many it finds now. */
 function NeverCredit({ accountId, value, onChange }: { accountId: number; value: string; onChange: (v: string) => void }) {
     const ref = useRef<HTMLInputElement>(null);
-    const hints = useSuggest({ value, onChange, inputRef: ref });
+    const hints = useSuggest({ value, onChange, inputRef: ref, stored: true });
     const open = useOpenTransactions();
     const q = value.trim();
     const parsed = q ? parseNeverCredit(q) : null;
     const scope = `account:${accountId}`;
-    const hits = useTransactions({ scope, q, range: "all", dir: "out", limit: 1 }, parsed?.ok === true);
+    const hits = useTransactions({ scope, q, range: "all", dir: "out", stored: "true", limit: 1 }, parsed?.ok === true);
+    // The list finds names and groups too: with one in the search it would show other payments
+    const accounts = useAccounts().data;
+    const groups = useGroups().data;
+    const named = !accounts || !groups || storedAccountHint(q, "search", accounts, groups) !== null;
     return (
         <div className="field">
             <label className="flabel" htmlFor="fs-never">
@@ -458,9 +464,10 @@ function NeverCredit({ accountId, value, onChange }: { accountId: number; value:
                     }}
                     onKeyDown={(e) => void hints.onKeyDown(e)}
                 />
-                <QueryHelp />
+                <QueryHelp stored />
                 <SuggestList list={hints.list} />
             </span>
+            <StoredQueryHint query={value} />
             {parsed && !parsed.ok ? (
                 <p className="hint bad">{parsed.error}</p>
             ) : (
@@ -471,9 +478,11 @@ function NeverCredit({ accountId, value, onChange }: { accountId: number; value:
                             <>
                                 {" "}
                                 Trifft jetzt {plural(hits.data.count, "Zahlung", "Zahlungen")}.{" "}
-                                <button type="button" className="link" onClick={() => void open({ kind: "query", q, scope }).then(() => ui.close())}>
-                                    Zeigen
-                                </button>
+                                {!named && (
+                                    <button type="button" className="link" onClick={() => void open({ kind: "query", q, scope }).then(() => ui.close())}>
+                                        Zeigen
+                                    </button>
+                                )}
                             </>
                         )}
                     </span>

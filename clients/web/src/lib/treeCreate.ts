@@ -10,7 +10,7 @@ type Action = ReturnType<typeof useAction>;
 
 /** Adds a group below `parentId` (null: top level), unfolds the parent and starts renaming. */
 export async function createGroupAndRename(action: Action, parentId: number | null): Promise<void> {
-    const g = await action.run(() => call(routes.createGroup, { body: { name: "Neue Gruppe", parentId } }), { topics: ["groups"] });
+    const g = await action.run(() => call(routes.createGroup, { body: { name: "Neue Gruppe", parentId } }), { topics: ["groups", "accounts"] });
     if (!g) return;
     if (parentId !== null) writeLocalSetting("collapsedGroups", readLocalSetting("collapsedGroups").filter((id) => id !== parentId));
     ui.setEditing("acc", true);
