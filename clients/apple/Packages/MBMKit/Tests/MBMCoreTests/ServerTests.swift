@@ -77,6 +77,17 @@ struct ServerTests {
         #expect(!profile.cards.isEmpty)
     }
 
+    /// Names and groups are each user's own: the app shows those of its user, and nothing of the other one's.
+    @Test func ownNamesAndGroups() async throws {
+        let accounts = try await service.accounts()
+        let groups = try await service.groups()
+        let savings = try #require(accounts.first { $0.name == "Notgroschen" })
+        #expect(savings.color == "red")
+        #expect(groups.first { $0.id == savings.groupId }?.name == "Annas Gruppe")
+        #expect(!groups.contains { $0.name == "Bens Gruppe" })
+        #expect(!accounts.contains { ["Tagesgeld", "Bens Sparkonto"].contains($0.name) })
+    }
+
     /// The appearance is kept in the profile for the device class iOS and shown at once.
     @MainActor @Test func themeIsKeptInTheProfile() async throws {
         let session = AppSession(store: MemoryStore(), deviceName: "Test")
