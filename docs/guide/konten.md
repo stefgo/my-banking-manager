@@ -452,8 +452,8 @@ Diese Buchungen sind weder Einnahme noch Ausgabe. Gib ihnen über eine
 
 - die Gegenbuchungen der Lastschriften und Kartenumsätze; die Vorlagen geben ihnen schon so eine
   Kategorie
-- die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs. Den Kredit dazu
-  bucht MBM schon mit so einer Kategorie.
+- die **Rückzahlung Später bezahlen**: Gezählt wird der Kauf, am Tag des Kaufs. Der Kredit dazu
+  braucht keine Kategorie, MBM zählt ihn nie mit.
 - die **Auszahlung auf Bankkonto**
 
 Eine Zahlung, die PayPal als **abgelehnt** gemeldet hat, und eine **Erstattung** zählen in
