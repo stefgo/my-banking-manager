@@ -11,7 +11,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import QRCode from "qrcode";
 import { PAIR_URI_PREFIX, pairUri } from "@mbm/shared";
-import { confirmCode, createTestApp, pairDevice, setUpSignedIn } from "../server/src/testing/testApp.js";
+import { type apiFor, confirmCode, createTestApp, pairDevice, setUpSignedIn, signInCreatedUser } from "../server/src/testing/testApp.js";
 import { GIRO_IBAN, SAVINGS_IBAN, startFakeBank } from "./apple-fake-bank.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -43,6 +43,7 @@ for (const booking of [
 }
 if (!run) await addShowcase();
 await addBank();
+if (run) await addOwnTrees();
 // Its session has never entered a password: the server asks for it before a transfer
 const freshToken = await pairDevice(t, api, secret, "iPhone (ohne Passwort)");
 const token = await pairDevice(t, api, secret, "iPhone (Test)");
@@ -58,6 +59,22 @@ async function addBank() {
     await must("offered accounts", api("POST", `/api/bank-connections/${id}/login/accounts`));
     await must("accounts", api("POST", `/api/bank-connections/${id}/accounts`, { accounts: [GIRO_IBAN, SAVINGS_IBAN].map((externalId) => ({ externalId })) }));
     if (!run) await must("fetch", api("POST", "/api/sync", {}));
+}
+
+/**
+ * For the Swift tests: Anna and Ben, both administrators, each call the savings account differently and
+ * keep it in a group of their own. The app of Anna must show hers and nothing of Ben's.
+ */
+async function addOwnTrees() {
+    const id = (await must("accounts", api<{ id: number; accountName: string }[]>("GET", "/api/accounts"))).find((a) => a.accountName === "Tagesgeld")!.id;
+    const arrange = async (user: ReturnType<typeof apiFor>, group: string, name: string) => {
+        const { id: parentId } = await must("group", user<{ id: number }>("POST", "/api/account-groups", { name: group }));
+        await must("move", user("POST", "/api/account-tree/move", { kind: "account", id, parentId, index: 0 }));
+        await must("view", user("PATCH", `/api/accounts/${id}/view`, { name, color: "red" }));
+    };
+    await must("user", api("POST", "/api/users", { name: "Ben", password: "bens-langes-passwort", role: "admin", code: confirmCode(t, secret) }));
+    await arrange(api, "Annas Gruppe", "Notgroschen");
+    await arrange((await signInCreatedUser(t, "Ben", "bens-langes-passwort")).api, "Bens Gruppe", "Bens Sparkonto");
 }
 
 /**

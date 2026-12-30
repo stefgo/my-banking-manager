@@ -53,12 +53,13 @@ import { AppError, notFound } from "../errors.js";
 import type { Clock } from "../clock.js";
 import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
+import { findAccountTag } from "./accountviews.js";
 import { accountClosed, isOpen } from "./accounts.js";
 import { accountFilter, can, type Viewer } from "./access.js";
 import * as bank from "./bankaccess.js";
 import { orderRow, type ScheduledRow, type StandingRow } from "./orders.js";
 import { upsertPayee } from "./payees.js";
-import { logActivity, passwordEnteredAt, type Session } from "./users.js";
+import { type AccountTag, logActivity, passwordEnteredAt, type Session } from "./users.js";
 import type { SyncManager } from "./sync.js";
 
 type Outcome = ConnectorOutcome;
@@ -340,10 +341,10 @@ export class TransferManager {
      * by the use case, which logs it and announces it (`usecases/transfers.ts`). Returns account and
      * description for the log, as the log names a transfer when it ends.
      */
-    remove(db: Db, id: number): { account: string | null; details: string } {
+    remove(db: Db, id: number): { account: AccountTag | null; details: string } {
         const row = requireRow(db, id);
         if (this.runs.has(id) || RUNNING.has(row.status)) throw new AppError("conflict", "transfer_running", "Diese Überweisung läuft noch. Brich sie zuerst ab.");
-        const account = (db.prepare("SELECT name FROM accounts WHERE id = ?").get(row.account_id) as { name: string } | undefined)?.name ?? null;
+        const account = findAccountTag(db, row.account_id);
         db.prepare("DELETE FROM transfers WHERE id = ?").run(id);
         this.removed.add(row.request_id);
         return { account, details: `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}` };
@@ -517,11 +518,11 @@ export class TransferManager {
 
         const target = db
             .prepare(
-                `SELECT l.*, bla.account_ref, bla.allowed_operations, a.iban AS account_iban, a.name AS account_name
+                `SELECT l.*, bla.account_ref, bla.allowed_operations, a.iban AS account_iban, a.name AS account_name, a.ident AS account_ident
                  FROM bank_login_accounts bla JOIN bank_logins l ON l.id = bla.login_id JOIN accounts a ON a.id = bla.account_id
                  WHERE bla.account_id = ? AND l.user_id = ? AND bla.missing_since IS NULL`,
             )
-            .get(d.accountId, session.userId) as (bank.LoginRow & { account_ref: string; allowed_operations: string; account_iban: string | null; account_name: string }) | undefined;
+            .get(d.accountId, session.userId) as (bank.LoginRow & { account_ref: string; allowed_operations: string; account_iban: string | null; account_name: string; account_ident: string }) | undefined;
         if (!target) {
             const exists = db.prepare("SELECT connection_id FROM accounts WHERE id = ?").get(d.accountId) as { connection_id: number | null } | undefined;
             if (!exists) throw notFound("Konto");
@@ -562,7 +563,7 @@ export class TransferManager {
                     d.execution === "standing" ? d.orderId : null, d.execution === "date" ? d.orderId : null, d.bankOrderId, d.previous ? JSON.stringify(d.previous) : null,
                 ).lastInsertRowid,
         );
-        logActivity(db, { userId: session.userId, userName: session.userName, deviceId: session.deviceId }, "transfer_submitted", target.account_name, `${describe(d)} an ${d.payeeName}, ${formatCents(d.amount)}`);
+        logActivity(db, { userId: session.userId, userName: session.userName, deviceId: session.deviceId }, "transfer_submitted", { ident: target.account_ident, name: target.account_name }, `${describe(d)} an ${d.payeeName}, ${formatCents(d.amount)}`);
 
         const run: Run = {
             transferId: id,
@@ -860,7 +861,7 @@ export class TransferManager {
         if (d?.bankOrderId) db.prepare("UPDATE transfers SET bank_order_id = ? WHERE id = ?").run(d.bankOrderId, run.transferId);
         const row = requireRow(db, run.transferId);
         if (f.status === "executed" && row.action !== "delete") upsertPayee(db, row.payee_name, row.payee_iban, row.payee_bic);
-        const account = (db.prepare("SELECT name FROM accounts WHERE id = ?").get(row.account_id) as { name: string } | undefined)?.name ?? null;
+        const account = findAccountTag(db, row.account_id);
         const action = ({ executed: "transfer_executed", rejected: "transfer_rejected", failed: "transfer_failed", cancelled: "transfer_cancelled", unknown: "transfer_unknown" } as const)[f.status as "executed"] ?? "transfer_failed";
         logActivity(db, { userId: run.userId, userName: run.userName, deviceId: run.deviceId }, action, account, `${describeRow(row)} an ${row.payee_name}, ${formatCents(row.amount)}`);
     }

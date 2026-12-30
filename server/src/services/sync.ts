@@ -22,7 +22,8 @@ import type { Notifier } from "../notify.js";
 import type { Vault } from "../vault.js";
 import * as bank from "./bankaccess.js";
 import { can, requireAccess, viewerOf } from "./access.js";
-import { accountClosed, accountsInScope, isOpen, requireGroup } from "./accounts.js";
+import { accountClosed, accountsInScope, isOpen } from "./accounts.js";
+import { requireGroup } from "./accountviews.js";
 import { applyFetch } from "./fetchimport.js";
 import { markOrdersFetched, replaceScheduledTransfers, replaceStandingOrders } from "./orders.js";
 import { hasBalances, markTransactionsFetched, markTransactionsIncomplete, newestBankDay, oldestBankDay, syncState } from "./syncstate.js";
@@ -255,7 +256,7 @@ export class SyncManager {
         // A group or a list narrows each login to its accounts in it; bank accounts without an own login stay out
         let inGroup: (id: number) => boolean = () => true;
         if (req.groupId !== undefined && req.connectionId === undefined) {
-            requireGroup(db, req.groupId);
+            requireGroup(db, viewer, req.groupId);
             const ids = new Set(accountsInScope(db, viewer, `group:${req.groupId}`));
             inGroup = (id) => ids.has(id);
         } else if (req.accountIds !== undefined && req.connectionId === undefined) {
@@ -349,7 +350,7 @@ export class SyncManager {
         const now = new Date().toISOString();
         for (const r of bank.linkedAccounts(db(), run.loginId)) {
             const acc = accounts.find((a) => a.externalId === r.externalId);
-            if (acc) bank.takeOverAccount(db(), conn.id, run.loginId, acc, { groupId: null });
+            if (acc) bank.takeOverAccount(db(), conn.id, run.loginId, acc, {});
             // That the bank no longer lists a closed account is no news
             else if (isOpen(db(), r.accountId)) {
                 bank.markMissing(db(), run.loginId, r.accountId, now);

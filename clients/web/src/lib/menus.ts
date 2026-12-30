@@ -2,13 +2,14 @@
 // the header of the transaction list. And the further actions of a booking, for its details and any
 // other place that offers them.
 
-import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Ungroup, Users, Wand2 } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowDown, ArrowLeftRight, ArrowUp, CheckCheck, CircleDot, Coins, Copy, FileUp, FolderPlus, Link2, MoveRight, NotebookPen, Palette, Pencil, Plus, Route, Scale, Send, Trash2, Undo2, Ungroup, Users, Wand2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup } from "@mbm/shared";
 import { call } from "./api";
 import { invalidate, type useAction } from "./queries";
 import { plural } from "./format";
 import { openImport } from "./importNav";
 import { createGroupAndRename } from "./treeCreate";
+import { changeAccountView, hasOwnName } from "./accountView";
 import { can, isAdmin } from "./rights";
 import { ui } from "./ui";
 import { markAccountsRead } from "./unread";
@@ -69,16 +70,14 @@ export function accountMenu(a: Account, action: Action, openStyle: () => void, o
     return tidyMenu([
         { label: "Alle als gelesen markieren", icon: CheckCheck, disabled: unread === 0, run: () => void markAccountsRead(`account:${a.id}`, [a.id]) },
         { separator: true },
-        ...only(
-            manage,
-            { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
-            { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
-            { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "account", id: a.id }) },
-        ),
+        // Name, symbol, colour and the place in the tree are the user's own
+        { label: "Anzeigename ändern", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
+        ...only(hasOwnName(a), { label: "Ursprünglichen Namen anzeigen", icon: Undo2, run: () => changeAccountView(action, a.id, { name: null }) }),
+        { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
+        ...only(manage, { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "account", id: a.id }) }),
         ...only(isAdmin(), { label: "Zugriff …", icon: Users, run: () => ui.open({ kind: "accountAccess", accountId: a.id }) }),
         ...(funding ? [{ label: "Herkunft von Zahlungen …", icon: Route, run: () => ui.open({ kind: "funding", accountId: a.id }) }] : []),
-        // The tree is shared by everybody
-        ...orderEntries(isAdmin() ? order : undefined),
+        ...orderEntries(order),
         ...(offline
             ? [
                   ...(order ? [{ separator: true }] : []),
@@ -132,7 +131,6 @@ export function confirmDeleteAccount(a: Account) {
 
 export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder, rename?: () => void): MenuEntry[] {
     const key = `group:${g.id}`;
-    if (!isAdmin()) return NOTHING;
     return [
         { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
@@ -148,7 +146,7 @@ export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void
                     title: `„${g.name}“ auflösen?`,
                     text: "Die Konten und Untergruppen rücken eine Ebene nach oben. Es geht nichts verloren.",
                     confirm: "Auflösen",
-                    onConfirm: () => action.succeeds(() => call(routes.deleteGroup, { params: { id: g.id } }), { topics: ["groups", "accounts", "rules"], ok: "Gruppe aufgelöst" }),
+                    onConfirm: () => action.succeeds(() => call(routes.deleteGroup, { params: { id: g.id } }), { topics: ["groups", "accounts"], ok: "Gruppe aufgelöst" }),
                 }),
         },
     ];

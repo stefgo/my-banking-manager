@@ -6,7 +6,9 @@ import { useNavigate } from "@tanstack/react-router";
 import { AlertTriangle, BarChart3, ChartColumn, ChartLine, ChartNoAxesCombined, ChevronDown, Folder, Plus, RefreshCw, Route, Scale, Send, Sigma, Wand2 } from "lucide-react";
 import { groupCardNumber, groupIban, isClosed, isOffline, isScopeList, routes, singleAccount, singleGroup, type AccountScope, type Transaction, type TxDateBounds, type TxRange } from "@mbm/shared";
 import { can, useIsAdmin } from "../../lib/rights";
+import { changeAccountView } from "../../lib/accountView";
 import { call } from "../../lib/api";
+import { copyText } from "../../lib/clipboard";
 import { canFetch, isActive, startSync, useConnections, useSyncRuns } from "../../lib/bank";
 import { useAccounts, useAction, useCategoryIndex, useFundingSummary, useGroups, useRules, useTransferAccounts } from "../../lib/queries";
 import { fundingHint } from "../../lib/funding";
@@ -202,11 +204,18 @@ export function ContextHeader({
     const pendingSum = openIds.reduce((s, a) => s + a.pendingSum, 0);
     const closedNote = ids.length === 0 || openIds.length > 0 ? null : account ? `Aufgelöst am ${dateText(account.closedOn!)}` : "Alle Konten aufgelöst";
     const node = account ?? group;
-    // Name, symbol and infos: of an account with the level "manage", of a group for administrators
-    const ownNode = account ? can(account, "manage") : admin;
+    // Name, symbol and the groups are the user's own; the infos and the opening balance of an account take rights
+    const ownNode = !account || can(account, "manage");
     const offline = !!account && isOffline(account);
     const connection = account?.connectionId != null ? connections?.find((c) => c.id === account.connectionId) : undefined;
     const bankName = connection?.bankName;
+    const ident = account && (
+        <span key="ident" className="part">
+            <button className="link" title="Ident kopieren: die feste Nummer dieses Kontos in MBM" onClick={() => copyText(account.ident)}>
+                Ident&nbsp;<span className="mono">{account.ident}</span>
+            </button>
+        </span>
+    );
     // Only an own login that can fetch reaches an account: without one there is no "Abrufen"
     const fetchable = (a: { connectionId: number | null }) => {
         const c = a.connectionId === null ? undefined : connections?.find((x) => x.id === a.connectionId);
@@ -234,11 +243,7 @@ export function ContextHeader({
             </HeadPeek>
             <ContextHead
                 icon={
-                    node && !ownNode ? (
-                        <span className={`ctx-ic tone k-${node.color}`}>
-                            <Sym name={node.icon} size={22} />
-                        </span>
-                    ) : node ? (
+                    node ? (
                         <StylePicker
                             open={styleOpen}
                             onOpenChange={setStyleOpen}
@@ -254,13 +259,9 @@ export function ContextHeader({
                             icon={node.icon}
                             color={node.color}
                             onChange={(patch) =>
-                                void action.run<unknown>(
-                                    () =>
-                                        account
-                                            ? call(routes.updateAccount, { params: { id: account.id }, body: { icon: patch.icon, color: patch.color ?? undefined } })
-                                            : call(routes.updateGroup, { params: { id: group!.id }, body: { icon: patch.icon, color: patch.color ?? undefined } }),
-                                    { topics: ["accounts", "groups"] },
-                                )
+                                account
+                                    ? changeAccountView(action, account.id, patch)
+                                    : void action.run(() => call(routes.updateGroup, { params: { id: group!.id }, body: { icon: patch.icon, color: patch.color ?? undefined } }), { topics: ["groups"] })
                             }
                         />
                     ) : (
@@ -276,10 +277,7 @@ export function ContextHeader({
                                 value={node.name}
                                 onDone={() => setRenaming(null)}
                                 onSave={(name) =>
-                                    void action.run<unknown>(
-                                        () => (account ? call(routes.updateAccount, { params: { id: account.id }, body: { name } }) : call(routes.updateGroup, { params: { id: group!.id }, body: { name } })),
-                                        { topics: ["accounts", "groups"] },
-                                    )
+                                    account ? changeAccountView(action, account.id, { name }) : void action.run(() => call(routes.updateGroup, { params: { id: group!.id }, body: { name } }), { topics: ["groups"] })
                                 }
                             />
                         ) : (
@@ -290,12 +288,16 @@ export function ContextHeader({
                     <Parts className="ctx-lines">
                         {account && !offline ? (
                             [
-                                <span key="number" className="part mono">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : "Ohne IBAN"}</span>,
+                                <span key="number" className="part mono">{account.kind === "credit_card" ? (account.cardNumber ? groupCardNumber(account.cardNumber) : "Kreditkarte") : account.iban ? groupIban(account.iban) : connection?.kind === "psd2" ? "PSD2 über Enable Banking" : (account.bankId ?? "Ohne IBAN")}</span>,
+                                // PayPal: the id rules find the account by, to copy
+                                !account.iban && account.kind !== "credit_card" && connection?.kind === "psd2" && account.bankId && <span key="id" className="part mono">{account.bankId}</span>,
                                 bankName && <span key="bank" className="part">{bankName}</span>,
+                                ident,
                             ]
                         ) : account ? (
                             [
                                 <span key="kind" className="part">Offline-Konto</span>,
+                                ident,
                                 !!account.openingBalance && !isClosed(account) && (
                                     <span key="opening" className="part">
                                         {ownNode ? (

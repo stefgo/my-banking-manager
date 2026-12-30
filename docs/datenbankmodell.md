@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0059-permissions`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0062-account-tree`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -9,9 +9,9 @@ Stand: Schema nach Migration `0059-permissions`. Maßgeblich bleibt der Code in
 | --- | --- |
 | Datenbank | SQLite über better-sqlite3-multiple-ciphers |
 | Verschlüsselung | die ganze Datei samt WAL, SQLCipher-kompatibel (AES-256 + HMAC) |
-| Tabellen | 42, davon `migrations` für Umzug |
+| Tabellen | 43, davon `migrations` für Umzug |
 | Views | 4: `counter_sides`, `transactions_full`, `live_transactions`, `account_balances` |
-| Migrationen | 59 |
+| Migrationen | 63 |
 
 ## Speicher und Schlüssel
 
@@ -80,7 +80,7 @@ Regeln steht `→ tabelle` für einen Fremdschlüssel mit seiner Löschregel.
 
 ### Benutzer und Sitzungen
 
-Wer sich anmeldet, mit welchem Gerät, und was jeder für sich eingestellt hat. Konten, Buchungen und Kategorien haben keinen Besitzer: Sie gehören der Instanz. Verwalter sehen alles; was ein Mitglied mit einem Konto darf, steht in `account_access`. Nur Bankanmeldungen, Lesestatus, Einstellungen und Übersichtskarten sind persönlich.
+Wer sich anmeldet, mit welchem Gerät, und was jeder für sich eingestellt hat. Konten, Buchungen und Kategorien haben keinen Besitzer: Sie gehören der Instanz. Kontogruppen gehören dem Benutzer. Verwalter sehen alles; was ein Mitglied mit einem Konto darf, steht in `account_access`. Persönlich sind nur Bankanmeldungen, Lesestatus, Einstellungen, Übersichtskarten und wie jemand ein Konto nennt und darstellt (`account_views`).
 
 #### `users`
 
@@ -113,6 +113,26 @@ Was ein Mitglied mit einem Konto darf. Ohne Zeile sieht es das Konto nicht. Verw
 
 - `account_access_account (account_id)`
 - `account_access_granted_by (granted_by)`
+
+#### `account_views`
+
+Wie ein Benutzer ein Konto für sich nennt, darstellt und einordnet. Gespeichert ist nur, was vom Konto abweicht: Ohne Zeile sieht er es wie in `accounts`, am Ende der obersten Ebene. Eine Zeile bleibt, wenn er den Zugriff verliert; bekommt er ihn wieder, steht das Konto am alten Platz. Regeln und Protokoll lesen die Tabelle nie, nur `server/src/services/accountviews.ts` greift auf sie zu. *Seit 0062.*
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `user_id` | INTEGER | `PK` `→ users CASCADE` | Der Benutzer. |
+| `account_id` | INTEGER | `PK` `→ accounts CASCADE` | Das Konto. |
+| `group_id` | INTEGER | `→ account_groups`, zusammen mit `user_id` | Eigene Gruppe; NULL: oberste Ebene. |
+| `position` | INTEGER |  | Reihenfolge unter Geschwistern; NULL: noch nicht einsortiert, am Ende. |
+| `name` | TEXT | `CHECK nicht leer` | Anzeigename, muss nicht eindeutig sein; NULL: der Startname (`accounts.name`). |
+| `icon` | TEXT |  | Eigenes Symbol; NULL: wie am Konto. |
+| `color` | TEXT |  | Eigene Farbe; NULL: wie am Konto. |
+| `hidden` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Ausgeblendet: steht in der Auswahl zum Überweisen zuletzt. |
+
+**Indizes:**
+
+- `account_views_account (account_id)`
+- `account_views_group (group_id, user_id)`
 
 #### `devices`
 
@@ -192,8 +212,9 @@ beim Öffnen der Datenbank, einmal täglich und direkt nach dem Ändern der Daue
 | `user_name` | TEXT |  | Name zum Zeitpunkt des Eintrags; bleibt, wenn der Benutzer gelöscht wird. |
 | `device_id` | INTEGER | `→ devices SET NULL` |  |
 | `action` | TEXT | `NOT NULL` | Was geschah, z. B. login_failed, password_changed, totp_set_up, import, import_undone, sync, sync_failed, transaction_deleted, transaction_purged, rules_applied, user_created. |
-| `target` | TEXT |  | Worauf es sich bezog, z. B. der Name des Bankzugangs. |
+| `target` | TEXT |  | Worauf es sich bezog, z. B. der Name des Bankzugangs; bei einem Konto sein Startname zum Zeitpunkt. |
 | `details` | TEXT |  | Kurzer Text, z. B. »12 neue Umsätze« oder die Fehlermeldung. |
+| `account_ident` | TEXT |  | Das Konto, um das es geht (`accounts.ident`), ohne Fremdschlüssel: Der Ident bleibt, wenn das Konto geht. NULL: kein Konto, oder ein Eintrag von vorher. *Seit 0060.* |
 
 **Indizes:**
 
@@ -212,8 +233,8 @@ wird am Ende, nach dem Zuordner, mit dem, was gespeichert ist. *Seit 0054.*
 | `activity_id` | INTEGER | `PK` `NOT NULL` `→ activity_log CASCADE` |  |
 | `kind` | TEXT | `PK` `NOT NULL` | Art des Datensatzes: `transaction`, `import` (Liste `ACTIVITY_REF_KINDS` in shared/src/activity.ts). Kein CHECK, damit eine neue Art keinen Umbau braucht. |
 | `ref_id` | INTEGER | `PK` `NOT NULL` | Kennung des Datensatzes, ohne Fremdschlüssel: Sie bleibt, wenn der Datensatz geht. Kennungen werden nie neu vergeben. |
-| `snapshot` | TEXT | `NOT NULL` | JSON: der Datensatz zum Zeitpunkt, rohe Werte (Konto, Buchungstag, Betrag in Cent, Gegenseite; bei einem Import der Dateiname). |
-| `changes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ field, before, after }]: geänderte Felder mit rohen Werten (`ACTIVITY_FIELDS`); eine neue Buchung mit allen Werten, eine endgültig gelöschte mit `purged`. |
+| `snapshot` | TEXT | `NOT NULL` | JSON: der Datensatz zum Zeitpunkt, rohe Werte (Konto als { ident, name }, Buchungstag, Betrag in Cent, Gegenseite; bei einem Import der Dateiname). |
+| `changes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ field, before, after }]: geänderte Felder mit rohen Werten (`ACTIVITY_FIELDS`); eine neue Buchung mit allen Werten, eine endgültig gelöschte mit `purged`. Das Konto einer Gegenbuchung als { ident, name }; ident NULL: aus einem älteren Eintrag nicht belegbar. |
 
 **Indizes:**
 
@@ -360,7 +381,8 @@ alle nicht gelöschten Buchungen. Liefert die Bank keinen Saldo, ist es die Summ
 
 #### `accounts`
 
-Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst geführtes Konto.
+Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst geführtes Konto. Wo
+es in der Seitenleiste steht, legt jeder Benutzer für sich fest (`account_views`, bis 0062 hier).
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
@@ -369,14 +391,11 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `external_id` | TEXT |  | Kennung des Kontos beim Konnektor. |
 | `iban` | TEXT |  |  |
 | `card_number` | TEXT |  | Kreditkarten: volle Kartennummer, statt der IBAN angezeigt. |
-| `name` | TEXT | `NOT NULL` |  |
+| `name` | TEXT | `NOT NULL` | Startname: was die Bank meldete oder beim Anlegen eingetragen wurde. Nicht eindeutig und nicht änderbar; ihn sieht, wer dem Konto keinen eigenen Namen gibt (`account_views`). Regeln und Protokoll verwenden `ident`. |
 | `currency` | TEXT | `NOT NULL` `DEFAULT EUR` | Währung des Kontos, wie die Bank sie meldet. Ein Abruf übernimmt nur Buchungen in dieser Währung. |
 | `kind` | TEXT | `NOT NULL` `CHECK` | giro, savings, credit_card, loan, other (bis 0013 auch offline). |
-| `group_id` | INTEGER | `→ account_groups SET NULL` | Gruppe in der Seitenleiste; NULL: ohne Gruppe. |
-| `icon` | TEXT | `NOT NULL` |  |
-| `color` | TEXT | `NOT NULL` |  |
-| `position` | INTEGER | `NOT NULL` | Reihenfolge innerhalb der Gruppe. |
-| `hidden` | INTEGER | `NOT NULL` `DEFAULT 0` `CHECK 0 / 1` | Ausgeblendet. |
+| `icon` | TEXT | `NOT NULL` | Symbol für alle ohne eigenes. |
+| `color` | TEXT | `NOT NULL` | Farbe für alle ohne eigene. |
 | `opening_balance` | INTEGER |  | Saldo vor der ersten Buchung, in Cent; nur bei Offline-Konten, dort immer gesetzt. Bankkonten haben keinen (*seit 0044*; vorher so gesetzt, dass die Buchungen zum Saldo der Bank führen). Wird ein Bankkonto zum Offline-Konto, ist es der letzte Saldo der Bank minus die Buchungen. |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]: eigene Angaben, z. B. Vertragsnummer. |
@@ -385,6 +404,8 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount, balance }]: eigene Termine, nach Datum sortiert; amount in Cent oder NULL; balance: statt eines Betrags den aktuellen Saldo zeigen (fehlt bei älteren Einträgen: false). *Seit 0025.* |
 | `accepts_counters` | INTEGER | `NOT NULL` `DEFAULT 0` | 1: MBM darf in diesem Bankkonto Gegenbuchungen anlegen (von Hand oder per Regel); setzt nur der Server, bei Konten eines PayPal-Zugangs (seit 0028). Offline-Konten dürfen es immer. *Seit 0027.* |
 | `owner` | TEXT |  | Kontoinhaber, wie die Bank ihn meldet; setzt das Übernehmen und jeder Abruf. Vorbelegung des Empfängers bei einer Umbuchung. NULL: unbekannt (Offline-Konto oder seither nicht abgerufen). *Seit 0056.* |
+| `ident` | TEXT | `NOT NULL` `UNIQUE` | Zehn zufällige Ziffern, die erste nie 0. Vergibt die Datenbank beim Anlegen (Vorgabewert der Spalte); kein Code ändert ihn. Das Protokoll nennt das Konto damit, `konto:` in Regeln findet es darüber. *Seit 0060.* |
+| `bank_number` | TEXT |  | Womit die Bank ein Konto ohne IBAN kennt (Karten- oder Kontonummer, Konto-ID von PayPal); `konto:` findet es wie eine IBAN. Bleibt, wenn das Konto vom Bankzugang gelöst wird. NULL: mit IBAN oder nie an einer Bank. *Seit 0060.* |
 
 **Bedingungen:**
 
@@ -394,6 +415,7 @@ Ein Konto: Girokonto, Sparkonto, Kreditkarte, Darlehen, PayPal oder ein selbst g
 **Indizes:**
 
 - `accounts_external UNIQUE (connection_id, external_id) WHERE connection_id IS NOT NULL`
+- `accounts_ident UNIQUE (ident)`, *seit 0060*
 
 #### `account_sync_state`
 
@@ -410,19 +432,28 @@ nichts vorgemerkt. Nur `server/src/services/syncstate.ts` schreibt die Tabelle.
 
 #### `account_groups`
 
-Baum der Kontogruppen in der Seitenleiste, beliebig tief.
+Baum der Kontogruppen in der Seitenleiste, höchstens vier Ebenen tief. Jeder Benutzer hat seinen eigenen (*seit 0062*, vorher einer für alle). Nur `server/src/services/accountviews.ts` greift auf die Tabelle zu, dazu die Einrichtung mit den Startgruppen.
 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `parent_id` | INTEGER | `→ account_groups SET NULL` | Übergeordnete Gruppe; NULL: oberste Ebene. Wird sie gelöscht, rücken die Untergruppen nach oben. |
+| `user_id` | INTEGER | `NOT NULL` `→ users CASCADE` | Wessen Baum. *Seit 0062.* |
+| `parent_id` | INTEGER | `→ account_groups`, zusammen mit `user_id` | Übergeordnete Gruppe desselben Benutzers; NULL: oberste Ebene. Ohne Löschregel: `deleteGroup` rückt den Inhalt vorher nach oben. |
 | `name` | TEXT | `NOT NULL` |  |
 | `icon` | TEXT | `NOT NULL` |  |
 | `color` | TEXT | `NOT NULL` |  |
-| `position` | INTEGER | `NOT NULL` | Reihenfolge unter Geschwistern. |
+| `position` | INTEGER | `NOT NULL` | Reihenfolge unter Geschwistern, Gruppen und Konten gemeinsam. |
 | `info_attributes` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, value }]. |
 | `info_notes` | TEXT | `NOT NULL` `DEFAULT ''` |  |
 | `info_dates` | TEXT | `NOT NULL` `DEFAULT []` | JSON [{ key, date, amount, balance }], wie bei `accounts`; der Saldo ist der der offenen Konten samt Untergruppen. *Seit 0025.* |
+
+**Bedingungen:**
+
+- `UNIQUE (id, user_id)`: Ziel der zusammengesetzten Fremdschlüssel. So liegt nichts in der Gruppe eines anderen Benutzers.
+
+**Indizes:**
+
+- `account_groups_parent (user_id, parent_id)`
 
 #### `balance_points`
 
@@ -884,7 +915,7 @@ Regel als ein Dokument in `definition`; vorher waren das neun Spalten, `rule_acc
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
 | `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
-| `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: abgeschaltet, von Hand oder weil ihr nach dem Löschen einer Kategorie, eines Kontos oder einer Gruppe keine Aktion oder kein Konto mehr blieb. |
+| `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: abgeschaltet, von Hand oder weil ihr nach dem Löschen einer Kategorie oder eines Kontos keine Aktion oder kein Konto mehr blieb. |
 | `definition` | TEXT | `NOT NULL` `CHECK json_valid` | JSON: die Felder des Formulars, mit den Namen der API (`RuleDocument` in `shared/src/ruleDocument.ts`). `name`; `query` (Suchanfrage in der Syntax der Umsatzliste); `categoryId`; `accountIds` (null: alle Konten) und `groupIds` (Kontogruppen, je mit ihren Untergruppen; nur mit gewählten Konten); `extracts` (Auszüge aus Textfeldern mit benannten Teilen); `edits` (Änderungen an Gegenseite oder Verwendungszweck mit Platzhaltern); `link` (Aktion „Mit Gegenbuchung verknüpfen“: `query`, die Suche der Gegenseite); `create` (Aktion „Gegenbuchung anlegen“: `accountId` und `matchQuery`, die Suche der Zahlung). *Seit 0042.* |
 | `version` | INTEGER | `NOT NULL` | Format von `definition`. Ein neues Feld mit Vorgabewert braucht keine Migration; passt ein älteres Dokument nicht mehr, schreibt eine Migration es über `upgradeRuleDocument` um. Eine Regel in einem Format, das der Server nicht kennt, lässt er aus. *Seit 0042.* |
 | `created_at` | TEXT | `NOT NULL` |  |
@@ -892,7 +923,7 @@ Regel als ein Dokument in `definition`; vorher waren das neun Spalten, `rule_acc
 
 #### `rule_refs`
 
-Jede Kategorie, jedes Konto und jede Gruppe, die eine Regel nennt, *seit 0042*. `saveRule` in
+Jede Kategorie und jedes Konto, die eine Regel nennt, *seit 0042*. `saveRule` in
 `server/src/services/rulestore.ts` leitet die Zeilen bei jedem Speichern aus dem Dokument ab
 (`ruleRefs` in `shared`). Ohne Löschregel: Was eine Regel nennt, lässt sich erst löschen, wenn
 `releaseRuleRefs` die Regel davon gelöst hat (siehe [Was beim Löschen passiert](#was-beim-löschen-passiert)).
@@ -900,20 +931,18 @@ Jede Kategorie, jedes Konto und jede Gruppe, die eine Regel nennt, *seit 0042*. 
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `rule_id` | INTEGER | `NOT NULL` `→ rules CASCADE` |  |
-| `role` | TEXT | `NOT NULL` `CHECK category / scope / create` | Die Kategorie, die sie setzt; ein Konto oder eine Gruppe, für die sie gilt; das Konto, in dem sie Gegenbuchungen anlegt. |
+| `role` | TEXT | `NOT NULL` `CHECK category / scope / create` | Die Kategorie, die sie setzt; ein Konto, für das sie gilt; das Konto, in dem sie Gegenbuchungen anlegt. |
 | `category_id` | INTEGER | `→ categories`, ohne Löschregel | Bei `category`. |
-| `account_id` | INTEGER | `→ accounts`, ohne Löschregel | Bei `scope` (ein Konto) und `create`. |
-| `group_id` | INTEGER | `→ account_groups`, ohne Löschregel | Bei `scope` (eine Gruppe). |
+| `account_id` | INTEGER | `→ accounts`, ohne Löschregel | Bei `scope` und `create`. |
 
 **Bedingungen:**
 
-- genau eine der drei Kennungen
+- genau eine der beiden Kennungen
 - (role = 'category') = (category_id IS NOT NULL)
-- role <> 'create' OR account_id IS NOT NULL
 
 **Indizes:**
 
-- `rule_refs_rule (rule_id)`, `rule_refs_category (category_id)`, `rule_refs_account (account_id, role)`, `rule_refs_group (group_id)`
+- `rule_refs_rule (rule_id)`, `rule_refs_category (category_id)`, `rule_refs_account (account_id, role)`
 
 #### `uncategorized_slot`
 
@@ -1133,15 +1162,15 @@ Die Löschregeln der Fremdschlüssel, nach dem Gelöschten geordnet. SQLite prü
 
 | Gelöscht wird | Geht mit (CASCADE) | Verweis wird geleert (SET NULL) | Hinweis |
 | --- | --- | --- | --- |
-| Benutzer | `account_access`, `devices`, `passkeys`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
+| Benutzer | `account_access`, `account_views`, `account_groups`, `devices`, `passkeys`, `user_settings`, `dashboard_cards`, `bank_logins` (und deren `bank_login_accounts` und `bank_consents`), `transaction_unread` | `imports.user_id`, `transactions.created_by`, `funding_decisions.user_id`, `activity_log.user_id`, `transfers.created_by` | Namen bleiben in `activity_log.user_name` und `transfers.created_by_name`. |
 | Bankzugang | `fints_connections`, `psd2_connections` oder `web_connections`, `bank_logins` (und deren `bank_consents`), `bank_ignored_accounts` | – | Gesperrt, solange Konten daran hängen: `deleteConnection` löst sie vorher (dann Offline-Konten) oder löscht sie. |
-| Konto | `account_access`, `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
+| Konto | `account_access`, `account_views`, `transactions` mit allem, was daran hängt, `transaction_records`, `account_sync_state`, `imports`, `balance_points`, `funding_decisions` (mit Beteiligten und Verworfenem), `funding_settings`, `bank_login_accounts`, `standing_orders`, `scheduled_transfers`, `transfers` | `transactions.counter_dropped_account_id` | Vorher löst `releaseRuleRefs` die Regeln: Das Konto geht aus ihrem Geltungsbereich, „Gegenbuchung anlegen“ dorthin entfällt. Ohne Aktion oder ohne Konto im Geltungsbereich wird eine Regel abgeschaltet. |
 | Buchung, endgültig | ihr Datensatz in `transaction_records` (durch `deleteBookings`, nicht durch eine Löschregel), `transaction_categories`, `transaction_edits`, `transaction_unread`, ihre `transaction_links`, ihre Zeilen in `funding_decision_members` und `funding_rejections` | `transfers.transaction_id` | Buchungen von Bank und Import löscht MBM nur weich (`deleted_at`); endgültig die von Hand angelegten und, auf Wunsch, weich gelöschte Import-Buchungen. |
 | Import | – | `transactions.import_id` | Die Buchungen bleiben. „Import rückgängig“ löscht sie im Dienst ausdrücklich. |
 | Dauer- oder Terminauftrag (ein Abruf findet ihn nicht mehr) | – | `transfers.standing_order_id` bzw. `transfers.scheduled_transfer_id` | Ein Abruf behält die Zeile eines Auftrags, den die Bank unter derselben Kennung weiter meldet, mit ihrer ID. |
 | Kategorie | Unterkategorien, `transaction_categories` | `uncategorized_slot.parent_id` | Betroffene Buchungen stehen danach unter „Ohne Kategorie“. Vorher löst `releaseRuleRefs` die Regeln der Kategorie und ihrer Unterkategorien: Sie setzen die Zielkategorie oder keine; ohne Aktion wird eine Regel abgeschaltet. |
 | Regel | `rule_refs` | `transaction_categories.rule_id`, `transaction_links.rule_id` | Gesetzte Kategorien und Texte bleiben, verknüpfte Paare auch. |
-| Kontogruppe | – | `accounts.group_id`, `account_groups.parent_id` | Konten stehen danach ohne Gruppe, Untergruppen auf der obersten Ebene. `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben; `releaseRuleRefs` setzt ihn in den Regeln an die Stelle der Gruppe und schaltet eine Regel ohne Konto im Geltungsbereich ab. |
+| Kontogruppe | – | – | Gesperrt, solange etwas in ihr liegt: `deleteGroup` rückt den Inhalt vorher eine Ebene nach oben. Regeln kennen keine Gruppen. |
 | Gerät oder Sitzung | – | `activity_log.device_id` | Normal wird eine Sitzung nur widerrufen (`revoked_at`). |
 | Eintrag des Protokolls (nach der Aufbewahrungsdauer) | `activity_refs` | – | Die genannten Datensätze bleiben; `activity_refs` hat keinen Fremdschlüssel auf sie. |
 
@@ -1213,6 +1242,9 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0057-settings-ios` | user_settings neu gebaut: Geltungsbereich `ios`. |
 | `0058-several-fints` | `fints_connections` ohne `UNIQUE (blz, fints_url)` neu gebaut, dafür Index auf `blz`: mehrere Zugänge zur selben Bank. |
 | `0059-permissions` | Neue Spalte users.role, vorhandene Benutzer werden Verwalter; neue Tabelle `account_access`: die Stufe eines Mitglieds je Konto. |
+| `0060-account-ident` | Neue Spalte accounts.ident (Tabelle neu gebaut): eine zufällige, eindeutige Nummer je Konto; dazu accounts.bank_number, die Nummer der Bank bei Konten ohne IBAN. Das Protokoll nennt Konten mit dem Ident: neue Spalte activity_log.account_ident, in `activity_refs` steht { ident, name } statt des Namens. Gibt es Buchung oder Import nicht mehr, bleibt der Ident leer; solche Einträge sehen nur Verwalter. |
+| `0061-rule-accounts` | Regeln kennen nur noch Konten (Format 2): Eine Gruppe im Geltungsbereich wird zu ihren Konten samt Untergruppen. `konto:` in Regeln und „nie auf Kredit“ findet Konten nur noch über Ident und Nummer der Bank: Namen und Gruppen werden durch die Idents der gemeinten Konten ersetzt. Geht das nicht, bleibt kein Konto oder steht dort `konto:{…}`, wird die Regel abgeschaltet; was sich ändert, steht im Protokoll. `rule_refs` verliert `group_id` (neu gebaut). |
+| `0062-account-tree` | Jeder Benutzer bekommt einen eigenen Kontobaum und eigene Anzeigenamen: `account_groups.user_id`, dazu die neue Tabelle `account_views` mit Name, Symbol, Farbe, `group_id`, `position` und `hidden`; die letzten drei verliert `accounts` (`account_groups` und `accounts` neu gebaut). Der Verwalter mit der kleinsten ID behält die Gruppen, jeder andere bekommt eine Kopie von dem, was er sah; seine Karten der Übersicht (`dashboard_cards.config`) nennen die neuen IDs. |
 
 ## Diese Seite pflegen
 

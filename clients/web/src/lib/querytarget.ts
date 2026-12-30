@@ -3,17 +3,16 @@
 import { compileRules, evaluateRules, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleResult, type Transaction } from "@mbm/shared";
 import { categoryAncestors, type CategoryIndex } from "./tree";
 
-/** Name of an account and of all its groups (for `konto:`), the groups' ids and its IBAN. */
-export function accountPathOf(accountId: number, accounts: readonly Account[], groups: readonly AccountGroup[]): { path: string[]; groupIds: number[]; iban: string | null } {
+/** The number `konto:` finds an account by besides its names: the IBAN, or what the bank has instead. */
+export const accountNumberOf = (a: Pick<Account, "iban" | "bankId"> | undefined): string | null => a?.iban ?? a?.bankId ?? null;
+
+/** What `konto:` in a list finds an account by: the name it started with, the user's own, those of its groups, its number and its ident. */
+export function accountPathOf(accountId: number, accounts: readonly Account[], groups: readonly AccountGroup[]): { path: string[]; number: string | null; ident: string | null } {
     const account = accounts.find((a) => a.id === accountId);
     const byId = new Map(groups.map((g) => [g.id, g]));
-    const path: string[] = account ? [account.name] : [];
-    const groupIds: number[] = [];
-    for (let g = account?.groupId != null ? byId.get(account.groupId) : undefined; g && path.length < 100; g = g.parentId != null ? byId.get(g.parentId) : undefined) {
-        path.push(g.name);
-        groupIds.push(g.id);
-    }
-    return { path, groupIds, iban: account?.iban ?? null };
+    const path: string[] = account ? [...new Set([account.accountName, account.name])] : [];
+    for (let g = account?.groupId != null ? byId.get(account.groupId) : undefined; g && path.length < 100; g = g.parentId != null ? byId.get(g.parentId) : undefined) path.push(g.name);
+    return { path, number: accountNumberOf(account), ident: account?.ident ?? null };
 }
 
 /**
@@ -27,12 +26,11 @@ export function categoryNames(idx: CategoryIndex, id: number | null): string[] {
     return slot ? [slot.name, ...categoryAncestors(idx, slot.id).map((a) => a.name)] : [];
 }
 
-/** The bank's values of a booking: no stored category and no adjusted text. */
-export function ruleBooking(tx: Transaction, accounts: Account[], groups: AccountGroup[]): RuleBooking {
-    const { path, groupIds, iban } = accountPathOf(tx.accountId, accounts, groups);
+/** The bank's values of a booking: no stored category, no adjusted text, and of its account no name. */
+export function ruleBooking(tx: Transaction, accounts: Account[]): RuleBooking {
+    const account = accounts.find((a) => a.id === tx.accountId);
     return {
         accountId: tx.accountId,
-        groupIds,
         counterpartyName: tx.counterpartyName,
         ultimateParty: tx.ultimateParty,
         remittance: tx.remittance,
@@ -50,13 +48,14 @@ export function ruleBooking(tx: Transaction, accounts: Account[], groups: Accoun
             category: "",
             categoryPath: [],
             uncategorized: true,
-            accountPath: path,
-            accountIban: iban,
+            accountPath: [],
+            accountNumber: accountNumberOf(account),
+            accountIdent: account?.ident ?? null,
             bookingDate: tx.bookingDate,
         }),
     };
 }
 
 /** The first active rule that hits the booking, as a run would find it. */
-export const firstRuleFor = (rules: Rule[], tx: Transaction, accounts: Account[], groups: AccountGroup[]): RuleResult<Rule> | null =>
-    evaluateRules(compileRules(rules.filter((r) => r.active)), ruleBooking(tx, accounts, groups));
+export const firstRuleFor = (rules: Rule[], tx: Transaction, accounts: Account[]): RuleResult<Rule> | null =>
+    evaluateRules(compileRules(rules.filter((r) => r.active)), ruleBooking(tx, accounts));

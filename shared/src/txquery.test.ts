@@ -15,6 +15,7 @@ import {
     txQueryParts,
     type TxQueryInput,
     type TxQueryRef,
+    txQueryTerms,
 } from "./txquery.js";
 
 const TODAY = "2026-11-14"; // a Saturday
@@ -28,7 +29,7 @@ const base: TxQueryInput = {
     categoryPath: ["Lebensmittel", "Haushalt"],
     uncategorized: false,
     accountPath: ["Girokonto", "Alltag", "Privat"],
-    accountIban: "DE12 5001 0517 0000 1234 56",
+    accountNumber: "DE12 5001 0517 0000 1234 56",
     bookingDate: "2026-03-14",
 };
 
@@ -41,7 +42,7 @@ const salary: TxQueryInput = {
     categoryPath: [],
     uncategorized: true,
     accountPath: ["Bargeld"],
-    accountIban: null,
+    accountNumber: null,
     bookingDate: "2026-02-27",
 };
 
@@ -354,6 +355,10 @@ describe("account field", () => {
         expect(matches("konto:privat")).toBe(true);
         expect(matches("konto:DE12*")).toBe(true);
         expect(matches('konto:"DE12 5001"')).toBe(true);
+        // The ident only as a whole, a pattern does not find it
+        const input: TxQueryInput = { ...base, accountIdent: "4830175926" };
+        expect(["konto:4830175926", 'konto:"4830 175 926"', "konto:483017592", "konto:830175926", "konto:4830*"].map((q) => matches(q, input))).toEqual([true, true, false, false, false]);
+        expect(matches("4830175926", input)).toBe(false);
         expect(matches("konto:bargeld")).toBe(false);
         expect(matches("NICHT konto:bargeld")).toBe(true);
         expect(matches("konto:bargeld", salary)).toBe(true);
@@ -724,5 +729,14 @@ describe("the search for the other side (counter mode)", () => {
         // Elsewhere these are ordinary texts
         expect(matches("konto:gleich")).toBe(false);
         expect(matches("{haendler}", { ...base, remittance: "x {haendler} y" })).toBe(true);
+    });
+});
+
+describe("txQueryTerms", () => {
+    it("gives each term with its place in the text", () => {
+        const text = 'gegenseite:"a b" -(konto: Giro ODER "c d") >5';
+        expect(txQueryTerms(text, { mode: "rule" }).map((t) => text.slice(t.from, t.to))).toEqual(['gegenseite:"a b"', "konto: Giro", '"c d"', ">5"]);
+        expect(txQueryTerms("konto:(", { mode: "rule" })).toEqual([]);
+        expect(txQueryTerms("")).toEqual([]);
     });
 });

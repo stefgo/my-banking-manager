@@ -2,10 +2,12 @@
 
 Unter **Umsätze** stehen alle Buchungen. Links wählst du im **Kontenbaum** ein Konto oder eine
 Gruppe, auch [mehrere zusammen](#mehrere-konten-und-gruppen), im **Kategorienbaum** eine Kategorie. Oben stehen das [Suchfeld](#suche) und die
-[Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN und die
+[Filter](#filter), darunter der Kopf und die Liste. Der Kopf zeigt Kontostand, IBAN, den
+[Ident](konten.md#name-und-ident) (ein Klick kopiert ihn) und die
 Aktionen dazu: Abrufen, Überweisen, Verlauf und Infos. **Abrufen** steht nur da, wenn du für das Konto eine
 nutzbare eigene Bank-Anmeldung hast, bei einer Gruppe oder Auswahl für mindestens ein Konto darin. Das Menü „…“ daneben hält die übrigen Aktionen
-des Kontos oder der Gruppe; **Umbenennen** darin öffnet das Namensfeld direkt im Kopf. Bei einem Bankkonto steht unter dem Kontostand,
+des Kontos oder der Gruppe; **Anzeigename ändern** (bei einer Gruppe **Umbenennen**) darin öffnet das Namensfeld direkt im Kopf.
+Hat ein Konto keine IBAN, steht dort seine Kartennummer oder Kontonummer, bei PayPal die Konto-ID. Bei einem Bankkonto steht unter dem Kontostand,
 wann MBM die Umsätze zuletzt abgerufen hat, etwa „zuletzt abgerufen 09.12.2026, 07:45“.
 
 Der Kopf richtet sich nach der Breite der Liste: Ist viel Platz, stehen die Knöpfe neben dem Namen und der
@@ -525,7 +527,7 @@ Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel))
 | `gegenseite:rewe` · `zweck:miete` · `iban:DE89*` | nur in diesem Feld (Gegenseite: auch der abweichende Empfänger) |
 | `umsatzart:lastschrift` · `art:karten*` | nur in der Umsatzart der Bank; ohne Feld sucht MBM nicht darin |
 | `mandat:PP-1234*` | nur im Mandat einer Lastschrift; Leerzeichen zählen nicht, ohne Feld sucht MBM nicht darin. Die Vorschläge nennen zu jedem Mandat Gegenseite, Konto, Anzahl und Zeitraum |
-| `konto:giro` · `kategorie:Wohnen` | Konto oder Gruppe, Kategorie samt Unterkategorien |
+| `konto:giro` · `kategorie:Wohnen` | Konto (Name, [Ident](konten.md#name-und-ident), IBAN oder Kontonummer) oder Gruppe, Kategorie samt Unterkategorien. In Regeln findet `konto:` [keine Namen und Gruppen](kategorien-regeln.md#konten-in-regeln) |
 | `kategorie=Wohnen` · `kat=Wohnen` | nur Umsätze direkt in dieser Kategorie, ohne Unterkategorien und ohne ein „Ohne Kategorie“ darunter; `-kat=Wohnen` lässt nur diese weg |
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |

@@ -41,7 +41,7 @@ type Cmp = ">" | ">=" | "<" | "<=" | "=";
 export type TxQueryNode =
     | { k: "and" | "or"; items: TxQueryNode[] }
     | { k: "not"; item: TxQueryNode }
-    | { k: "text"; field: TextField | null; test: (s: string) => boolean; testCompact: (s: string) => boolean }
+    | { k: "text"; field: TextField | null; test: (s: string) => boolean; testCompact: (s: string) => boolean; /** The whole text without spaces, not a part of it. */ whole: (s: string) => boolean }
     | { k: "amount"; op: Cmp; cents: number; signed: boolean }
     | { k: "date"; op: Cmp | ":"; from: string; to: string }
     | { k: "nocat" }
@@ -101,7 +101,10 @@ export interface TxQueryTarget {
     categoryPath: string[];
     uncategorized: boolean;
     accountPath: string[];
-    accountIban: string;
+    /** The number the bank knows the account by: the IBAN, or what it has instead (a card number, an id). */
+    accountNumber: string;
+    /** The ident of the account; only written out in full it is found. "" where it is not known. */
+    accountIdent: string;
     bookingDate: string;
     /** The bank's day, before any change by hand; what the distance of a pair counts by. */
     bankDate: string;
@@ -155,9 +158,11 @@ export interface TxQueryInput {
     /** Names of the own category and all its parents (for `kategorie:`). */
     categoryPath: string[];
     uncategorized: boolean;
-    /** Name of the account and of all its groups (for `konto:`). */
+    /** The names `konto:` finds the account by; none in stored searches, whose result must not depend on names. */
     accountPath: string[];
-    accountIban: string | null;
+    accountNumber: string | null;
+    /** Ten digits MBM gave the account (`Account.ident`). */
+    accountIdent?: string | null;
     bookingDate: string;
     /** The bank's day where the booking date was changed; default: the booking date. */
     bankDate?: string | null;
@@ -203,7 +208,8 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         categoryPath: t.categoryPath.map(foldText),
         uncategorized: t.uncategorized,
         accountPath: t.accountPath.map(foldText),
-        accountIban: compact(t.accountIban),
+        accountNumber: compact(t.accountNumber),
+        accountIdent: t.accountIdent ?? "",
         bookingDate: t.bookingDate,
         bankDate: t.bankDate || t.bookingDate,
         accountId: t.accountId ?? null,
@@ -261,7 +267,7 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             const pattern = foldText(value).trim();
             if (!pattern) return false;
             const compact = pattern.replace(/ /g, "");
-            return matchTerm({ k: "text", field: node.field, test: (s) => s.includes(pattern), testCompact: (s) => s.includes(compact) }, t);
+            return matchTerm({ k: "text", field: node.field, test: (s) => s.includes(pattern), testCompact: (s) => s.includes(compact), whole: (s) => s === compact }, t);
         }
         case "nocat":
             return t.uncategorized;
@@ -316,7 +322,7 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
                 case "mandate":
                     return node.testCompact(t.mandate);
                 case "account":
-                    return t.accountPath.some(node.test) || (!!t.accountIban && node.testCompact(t.accountIban));
+                    return t.accountPath.some(node.test) || (!!t.accountNumber && node.testCompact(t.accountNumber)) || (!!t.accountIdent && node.whole(t.accountIdent));
                 case "category":
                     return t.categoryPath.some(node.test);
                 case "ownCategory":
@@ -601,7 +607,7 @@ export function txQueryField(name: string): QueryField | undefined {
 
 const OPERATORS: Record<string, "and" | "or" | "not"> = { UND: "and", AND: "and", ODER: "or", OR: "or", NICHT: "not", NOT: "not" };
 
-type Token = { t: "lp"; at: number } | { t: "rp"; at: number } | { t: "and" | "or" | "not"; at: number; word: string } | { t: "term"; at: number; node: TxQueryNode };
+type Token = { t: "lp"; at: number } | { t: "rp"; at: number } | { t: "and" | "or" | "not"; at: number; word: string } | { t: "term"; at: number; end?: number; node: TxQueryNode };
 
 class QueryError extends Error {
     constructor(
@@ -644,7 +650,8 @@ function matcher(pattern: string): (s: string) => boolean {
 
 function textNode(field: TextField | null, raw: string): TxQueryNode {
     const pattern = foldText(raw).trim();
-    return { k: "text", field, test: matcher(pattern), testCompact: matcher(pattern.replace(/ /g, "")) };
+    const compact = pattern.replace(/ /g, "");
+    return { k: "text", field, test: matcher(pattern), testCompact: matcher(compact), whole: (s) => s === compact };
 }
 
 function amountNode(op: Cmp, value: string, at: number): TxQueryNode {
@@ -702,6 +709,8 @@ class Lexer {
             } else {
                 this.word(at);
             }
+            const last = this.tokens.at(-1);
+            if (last?.t === "term") last.end = this.i;
         }
         return this.tokens;
     }
@@ -986,6 +995,20 @@ export function parseTxQuery(input: string, options: TxQueryOptions = {}): TxQue
         if (e instanceof QueryError) return { ok: false, error: e.message, at: e.at };
         throw e;
     }
+}
+
+/** A term of a search with its place in the text, for replacing it. */
+export interface TxQueryTerm {
+    from: number;
+    to: number;
+    node: TxQueryNode;
+}
+
+/** The terms of a search in the order of the text; none for a text that is no valid search. */
+export function txQueryTerms(input: string, options: TxQueryOptions = {}): TxQueryTerm[] {
+    if (!parseTxQuery(input, options).ok) return [];
+    const counter = options.mode === "counter";
+    return new Lexer(input, options.today ?? todayIso(), options.mode === "rule" || counter, counter, options.noFlags).run().flatMap((t) => (t.t === "term" ? [{ from: t.at, to: t.end!, node: t.node }] : []));
 }
 
 /** Whether the search has a term of one of these kinds. */

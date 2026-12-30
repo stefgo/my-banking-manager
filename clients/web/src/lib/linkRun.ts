@@ -229,7 +229,8 @@ export function sideTarget(side: CounterLinkSide, ctx: PairTargetContext): TxQue
         categoryPath: categoryNames(ctx.index, category ? category.id : null),
         uncategorized: !category,
         accountPath: account.path,
-        accountIban: account.iban,
+        accountNumber: account.number,
+        accountIdent: account.ident,
         bookingDate: side.bookingDate,
     });
 }

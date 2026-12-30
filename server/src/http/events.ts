@@ -104,7 +104,7 @@ export class EventHub implements Notifier {
         for (const c of this.clients) this.send(c, { type: "changed", topics });
     }
 
-    /** Data of one user changed on `fromDevice` (what is new for them); their other clients refetch it. */
+    /** Data of one user changed on `fromDevice` (what is new for them); their other clients refetch it, with null all of theirs. */
     changedForUser(userId: number, fromDevice: number | null, ...topics: Topic[]): void {
         for (const c of this.clients) if (c.userId === userId && c.deviceId !== fromDevice) this.send(c, { type: "changed", topics });
     }

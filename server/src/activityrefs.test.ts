@@ -34,7 +34,7 @@ describe("records of an entry", () => {
         const tx = await book();
         const created = await entry("transaction_created");
         expect(created.refCount).toBe(1);
-        expect(created.refs[0]).toMatchObject({ kind: "transaction", id: tx.id, accountId: cash.id, state: "live", snapshot: { account: "Bargeld", bookingDate: "2026-10-02", amount: -1250, counterparty: "Bäckerei" } });
+        expect(created.refs[0]).toMatchObject({ kind: "transaction", id: tx.id, accountId: cash.id, state: "live", snapshot: { account: { ident: cash.ident, name: "Bargeld" }, bookingDate: "2026-10-02", amount: -1250, counterparty: "Bäckerei" } });
         expect(changesOf(created.refs[0]!)).toMatchObject({ amount: [null, -1250], bookingDate: [null, "2026-10-02"], counterparty: [null, "Bäckerei"], remittance: [null, "Brot"], status: [null, "booked"] });
 
         await api("PATCH", `/api/transactions/${tx.id}`, { amount: -1500, remittance: "Brötchen" });
@@ -76,8 +76,8 @@ describe("records of an entry", () => {
         const counter = (await api<Transaction>("POST", `/api/transactions/${tx.id}/counter`, { accountId: cash.id })).body;
         const made = await entry("counter_booking");
         expect(made.refs.map((r) => r.id)).toEqual([counter.id, tx.id]);
-        expect(changesOf(made.refs[0]!)).toMatchObject({ amount: [null, 5000], counter: [null, "Giro"] });
-        expect(made.refs[1]!.changes).toEqual([{ field: "counter", before: null, after: "Bargeld" }]);
+        expect(changesOf(made.refs[0]!)).toMatchObject({ amount: [null, 5000], counter: [null, { ident: giro.ident, name: "Giro" }] });
+        expect(made.refs[1]!.changes).toEqual([{ field: "counter", before: null, after: { ident: cash.ident, name: "Bargeld" } }]);
 
         await api("PATCH", `/api/transactions/${tx.id}`, { amount: -6000 });
         const changed = await entry("transaction_changed");
@@ -132,7 +132,7 @@ describe("records of an entry", () => {
         const res = await api<{ importId: number }>("POST", `/api/accounts/${giro.id}/import`, { fileName: "okt.csv", content: "Datum;Betrag;Name\n02.10.2026;-12,50;Bäckerei\n" });
         expect(res.status).toBe(200);
         const e = await entry("import");
-        expect(e.refs).toEqual([{ kind: "import", id: res.body.importId, accountId: giro.id, state: "live", snapshot: { name: "okt.csv", account: "Giro" }, changes: [] }]);
+        expect(e.refs).toEqual([{ kind: "import", id: res.body.importId, accountId: giro.id, state: "live", snapshot: { name: "okt.csv", account: { ident: giro.ident, name: "Giro" } }, changes: [] }]);
     });
 });
 

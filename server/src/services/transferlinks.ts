@@ -4,6 +4,7 @@
 import { addDaysIso, formatCents, nextStandingOrderDate, toBankingDay, todayIso } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
+import { findAccountTag } from "./accountviews.js";
 import type { ScheduledRow, StandingRow } from "./orders.js";
 import { upsertPayee } from "./payees.js";
 import { describeRow, orderColumn, orderIdOf, recurrenceOf, type OrderKind, type TransferRow } from "./transfers.js";
@@ -24,11 +25,10 @@ export function linkBookedTransfers(db: Db, accountId: number): number {
     const rows = db
         .prepare(
             `SELECT tr.*, (SELECT t.id FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 ORDER BY t.status = 'booked' DESC, t.id LIMIT 1) AS tx,
-                    EXISTS (SELECT 1 FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 AND t.status = 'booked') AS booked,
-                    (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name
+                    EXISTS (SELECT 1 FROM transactions_full t WHERE t.account_id = tr.account_id AND t.end_to_end_id = tr.end_to_end_id AND t.is_return = 0 AND t.status = 'booked') AS booked
              FROM transfers tr WHERE tr.account_id = ? AND tr.transaction_id IS NULL AND tr.status IN ('executed', 'unknown', 'cancelled', 'rejected', 'failed') AND tr.execution IN ('now', 'date') AND tr.action = 'create'`,
         )
-        .all(accountId) as (TransferRow & { tx: number | null; booked: number; account_name: string | null })[];
+        .all(accountId) as (TransferRow & { tx: number | null; booked: number })[];
     let linked = 0;
     for (const r of rows) {
         if (r.tx === null || (CORRECTED.has(r.status) && !r.booked)) continue;
@@ -41,7 +41,7 @@ export function linkBookedTransfers(db: Db, accountId: number): number {
         const message = `Die Buchung ist angekommen: Die Überweisung wurde ${corrected ? "doch " : ""}ausgeführt.`;
         db.prepare("UPDATE transfers SET transaction_id = ?, status = 'executed', bank_message = ?, updated_at = ? WHERE id = ?").run(r.tx, message, nowIso(), r.id);
         upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `an ${r.payee_name}, ${formatCents(r.amount)}, durch die Buchung ${corrected ? "berichtigt" : "bestätigt"}`);
+        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", findAccountTag(db, accountId), `an ${r.payee_name}, ${formatCents(r.amount)}, durch die Buchung ${corrected ? "berichtigt" : "bestätigt"}`);
     }
     return linked;
 }
@@ -71,10 +71,10 @@ export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind
     const column = orderColumn[kind];
     const rows = db
         .prepare(
-            `SELECT tr.*, (SELECT a.name FROM accounts a WHERE a.id = tr.account_id) AS account_name FROM transfers tr
+            `SELECT tr.* FROM transfers tr
              WHERE tr.account_id = ? AND tr.execution = ? AND (tr.status = 'unknown' OR (tr.status IN ('cancelled', 'rejected', 'failed') AND tr.action = 'create') OR (tr.status = 'executed' AND tr.action != 'delete' AND tr.finished_at >= ?))`,
         )
-        .all(accountId, execution, new Date(now - 24 * 3600_000).toISOString()) as (TransferRow & { account_name: string | null })[];
+        .all(accountId, execution, new Date(now - 24 * 3600_000).toISOString()) as TransferRow[];
     const orders = db.prepare(`SELECT * FROM ${table} WHERE account_id = ?`).all(accountId) as (StandingRow & ScheduledRow)[];
     // Some banks take an order off their list the banking day before it runs
     const runsUntil = toBankingDay(addDaysIso(todayIso(new Date(now)), 1));
@@ -108,7 +108,7 @@ export function resolveOrderTransfers(db: Db, accountId: number, kind: OrderKind
             message, hit?.id ?? null, hit?.bank_order_id ?? null, nowIso(), r.id,
         );
         if (r.action !== "delete") upsertPayee(db, r.payee_name, r.payee_iban, r.payee_bic);
-        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", r.account_name, `${describeRow(r)} an ${r.payee_name}, ${formatCents(r.amount)}, durch den Bestand der Bank ${corrected ? "berichtigt" : "bestätigt"}`);
+        logActivity(db, { userId: r.created_by, userName: r.created_by_name, deviceId: null }, "transfer_executed", findAccountTag(db, accountId), `${describeRow(r)} an ${r.payee_name}, ${formatCents(r.amount)}, durch den Bestand der Bank ${corrected ? "berichtigt" : "bestätigt"}`);
     }
     return settled;
 }

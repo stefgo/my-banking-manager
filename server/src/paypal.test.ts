@@ -18,7 +18,7 @@ function connection(connector: "fints" | "enablebanking", aspsp = ""): number {
 const account = (conn: number | null, name: string): number =>
     Number(
         db()
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, opening_balance, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', 0, ?, ?)")
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, opening_balance, created_at) VALUES (?, ?, 'giro', ?, 'wallet', 'blue', ?, ?)")
             .run(conn, conn === null ? null : name, name, conn === null ? 0 : null, NOW).lastInsertRowid,
     );
 const counters = (id: number) => (db().prepare("SELECT accepts_counters AS c FROM accounts WHERE id = ?").get(id) as { c: number }).c;

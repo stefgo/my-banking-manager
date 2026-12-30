@@ -87,6 +87,9 @@ const txsOf = (accountId: number) =>
         .prepare("SELECT t.amount, t.status, t.counterparty_name AS name, c.name AS category FROM transactions_full t LEFT JOIN transaction_categories tc ON tc.transaction_id = t.id LEFT JOIN categories c ON c.id = tc.category_id WHERE t.account_id = ? ORDER BY t.booking_date, t.id")
         .all(accountId) as { amount: number; status: string; name: string; category: string | null }[];
 
+/** Puts an account in a group of the signed-in user. */
+const place = async (id: number, parentId: number) => expect((await api("POST", "/api/account-tree/move", { kind: "account", id, parentId, index: 0 })).status).toBe(200);
+
 describe("taking over accounts", () => {
     it("keeps the card number of a credit card", async () => {
         const { ids } = await setUpAccess();
@@ -690,9 +693,8 @@ describe("fetching", () => {
         const sub = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Karten", parentId: group })).body.id;
         const empty = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Bar" })).body.id;
         await api("POST", "/api/accounts", { name: "Bargeld", icon: "banknote", color: "green", groupId: empty, openingBalance: 0 });
-        const move = t.vault.database.prepare("UPDATE accounts SET group_id = ? WHERE id = ?");
-        move.run(group, ids.savings);
-        move.run(sub, ids.card);
+        await place(ids.savings!, group);
+        await place(ids.card!, sub);
 
         const started = await api<(Run & { accountIds: number[] })[]>("POST", "/api/sync", { groupId: group });
         expect(started.body.map((r) => r.accountIds)).toEqual([[ids.savings, ids.card].sort((a, b) => a! - b!)]);
@@ -708,7 +710,7 @@ describe("fetching", () => {
     it("leaves a login taken out of \"Alle abrufen\" out of a fetch without a target, but not out of a targeted one", async () => {
         const { id, ids } = await setUpAccess();
         const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;
-        t.vault.database.prepare("UPDATE accounts SET group_id = ? WHERE id = ?").run(group, ids.savings);
+        await place(ids.savings!, group);
         const set = await api<{ inFetchAll: boolean }>("PUT", `/api/bank-connections/${id}/login/fetch-all`, { inFetchAll: false });
         expect(set.status).toBe(200);
         expect(set.body.inFetchAll).toBe(false);
@@ -744,7 +746,7 @@ describe("fetching", () => {
     it("leaves closed accounts out of every fetch", async () => {
         const { id, ids } = await setUpAccess();
         const group = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Sparen" })).body.id;
-        t.vault.database.prepare("UPDATE accounts SET group_id = ? WHERE id = ?").run(group, ids.savings);
+        await place(ids.savings!, group);
         await api("POST", `/api/accounts/${ids.savings}/close`, { date: "2026-11-01" });
         // Closed and no longer listed by the bank: not reported as missing
         accountsAtBank = [GIRO, CARD];

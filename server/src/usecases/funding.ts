@@ -4,6 +4,7 @@
 import type { FundingSource } from "@mbm/shared";
 import { requireRecords } from "../services/access.js";
 import * as accounts from "../services/accounts.js";
+import { accountTag } from "../services/accountviews.js";
 import type { Change } from "../services/change.js";
 import * as funding from "../services/funding.js";
 import * as fundingstore from "../services/fundingstore.js";
@@ -72,7 +73,7 @@ export function retry(c: Change, id: number): void {
     const bookings = fundingstore.bookingsOf(c.db, [id]);
     c.watch(bookings);
     const accountId = funding.retryFunding(c.db, id);
-    c.log("funding_retry", accounts.getAccount(c.db, accountId).name, null, { bookings });
+    c.log("funding_retry", accountTag(c.db, accountId), null, { bookings });
     touched(c);
 }
 
@@ -80,7 +81,7 @@ export function updateSettings(c: Change, accountId: number, settings: Parameter
     const account = accounts.requireAccount(c.db, accountId);
     const saved = fundingview.setFundingSettings(c.db, accountId, settings);
     c.assessFunding(accountId);
-    c.log("funding_settings", account.name);
+    c.log("funding_settings", { ident: account.ident, name: account.name });
     return saved;
 }
 
@@ -88,5 +89,5 @@ export function resetModel(c: Change, accountId: number): void {
     const account = accounts.requireAccount(c.db, accountId);
     fundingview.resetFundingLearning(c.db, accountId);
     c.assessFunding(accountId);
-    c.log("funding_reset", account.name);
+    c.log("funding_reset", { ident: account.ident, name: account.name });
 }

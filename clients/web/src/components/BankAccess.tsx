@@ -268,7 +268,7 @@ function BankCard({ c }: { c: BankConnection }) {
                             account={a}
                             detail={
                                 <>
-                                    <small>{a.kind === "credit_card" ? (a.cardNumber ? groupCardNumber(a.cardNumber) : "Kreditkarte") : a.iban ? groupIban(a.iban) : ""}</small>
+                                    <small>{[a.kind === "credit_card" ? (a.cardNumber ? groupCardNumber(a.cardNumber) : "Kreditkarte") : a.iban && groupIban(a.iban), `Ident ${a.ident}`].filter(Boolean).join(" · ")}</small>
                                     {ownConsent(a.id) && <small className={`cc-acc-consent${ownConsent(a.id)!.attn ? " attn" : ""}`}>{ownConsent(a.id)!.text}</small>}
                                     {unlinked.has(a.id) && <small className="cc-acc-hint">Nicht mit deiner Anmeldung verknüpft: dein Abruf erfasst es nicht</small>}
                                 </>

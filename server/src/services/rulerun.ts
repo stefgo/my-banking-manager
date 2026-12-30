@@ -28,7 +28,7 @@ import { createSkip, createTargets } from "./rulecreate.js";
 import { counterSide, findOthers, linkPool, ruleFinds, surePairs, type LinkPool, type RuleFind } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
 import { createCounterByRule, linkBookings } from "./counters.js";
-import { activeRules, allBookings, loadRules, requireAccounts, requireGroups, requireRule, ruleBookings, type RuleInput } from "./rules.js";
+import { activeRules, allBookings, loadRules, requireAccounts, requireRule, ruleBookings, type RuleInput } from "./rules.js";
 
 // ---------- Linking the other side ----------
 
@@ -53,7 +53,6 @@ const MISSED_SAMPLES = 5;
 /** What a draft would hit. Rules further up only count on the draft's hits. Writes nothing. */
 export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefined }): RuleTestResult {
     requireAccounts(db, draft.accountIds);
-    requireGroups(db, draft.groupIds);
     const all = loadRules(db);
     const own = draft.ruleId === undefined ? -1 : all.findIndex((r) => r.id === draft.ruleId);
     if (draft.ruleId !== undefined && own < 0) throw notFound("Regel");

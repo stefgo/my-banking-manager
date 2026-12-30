@@ -12,15 +12,14 @@ import { Id } from "./schemas/common.js";
 import { RuleEdit, RuleExtract } from "./schemas/banking.js";
 
 /** The version of the format `RuleDocument` describes. */
-export const RULE_DOCUMENT_VERSION = 1;
+export const RULE_DOCUMENT_VERSION = 2;
 
 // The values were checked when the rule was saved; reading takes them as they are
 export const RuleDocument = z.strictObject({
     name: z.string(),
     query: z.string().describe("Search syntax of the transaction list"),
     categoryId: Id.nullable(),
-    accountIds: z.array(Id).nullable().describe("null: all accounts, then without groups. Empty together with groupIds only when everything chosen was deleted"),
-    groupIds: z.array(Id).describe("Account groups the rule applies in as well, each with the groups below it"),
+    accountIds: z.array(Id).nullable().describe("null: all accounts. Empty only when every chosen account was deleted"),
     extracts: z.array(RuleExtract),
     edits: z.array(RuleEdit),
     link: z.strictObject({ query: z.string().describe("Search for the other side") }).nullable().describe("null: the rule links nothing"),
@@ -33,6 +32,10 @@ export const RuleDocument = z.strictObject({
         .describe("null: the rule makes no counter booking"),
 });
 export type RuleDocument = z.infer<typeof RuleDocument>;
+
+/** Version 1, until migration 0061: a rule could name account groups as well, each with the groups below it. */
+export const RuleDocumentV1 = RuleDocument.extend({ groupIds: z.array(Id) });
+export type RuleDocumentV1 = z.infer<typeof RuleDocumentV1>;
 
 /** A rule as the API gives it: its document, its place and state, and what it hits today. */
 export const Rule = RuleDocument.extend({
@@ -47,15 +50,13 @@ export type Rule = z.infer<typeof Rule>;
 const sortedIds = (ids: readonly number[]): number[] => [...new Set(ids)].sort((a, b) => a - b);
 
 /**
- * The document of a rule as stored: accounts and groups once each, in order; groups only with
- * chosen accounts; a payment search without text is none.
+ * The document of a rule as stored: accounts once each, in order; a payment search without text is none.
  */
 export function normalizeRuleDocument(d: {
     name: string;
     query: string;
     categoryId: number | null;
     accountIds: readonly number[] | null;
-    groupIds: readonly number[];
     extracts: readonly RuleExtract[];
     edits: readonly RuleEdit[];
     link: { query: string } | null;
@@ -66,7 +67,6 @@ export function normalizeRuleDocument(d: {
         query: d.query,
         categoryId: d.categoryId,
         accountIds: d.accountIds === null ? null : sortedIds(d.accountIds),
-        groupIds: d.accountIds === null ? [] : sortedIds(d.groupIds),
         extracts: [...d.extracts],
         edits: [...d.edits],
         link: d.link === null ? null : { query: d.link.query },
@@ -74,21 +74,19 @@ export function normalizeRuleDocument(d: {
     };
 }
 
-/** A reference of a rule to a category, account or group, as the server guards it (rule_refs). */
+/** A reference of a rule to a category or an account, as the server guards it (rule_refs). */
 export interface RuleRef {
     role: "category" | "scope" | "create";
     categoryId: number | null;
     accountId: number | null;
-    groupId: number | null;
 }
 
-/** Every category, account and group document `d` names. */
+/** Every category and account document `d` names. */
 export function ruleRefs(d: RuleDocument): RuleRef[] {
-    const ref = (role: RuleRef["role"], ids: Partial<Pick<RuleRef, "categoryId" | "accountId" | "groupId">>): RuleRef => ({ role, categoryId: null, accountId: null, groupId: null, ...ids });
+    const ref = (role: RuleRef["role"], ids: Partial<Pick<RuleRef, "categoryId" | "accountId">>): RuleRef => ({ role, categoryId: null, accountId: null, ...ids });
     return [
         ...(d.categoryId === null ? [] : [ref("category", { categoryId: d.categoryId })]),
         ...sortedIds(d.accountIds ?? []).map((accountId) => ref("scope", { accountId })),
-        ...sortedIds(d.accountIds === null ? [] : d.groupIds).map((groupId) => ref("scope", { groupId })),
         ...(d.create === null ? [] : [ref("create", { accountId: d.create.accountId })]),
     ];
 }
@@ -96,8 +94,8 @@ export function ruleRefs(d: RuleDocument): RuleRef[] {
 /** True when `d` sets a category, changes a text, links or makes a counter booking. */
 export const ruleHasAction = (d: Pick<RuleDocument, "categoryId" | "edits" | "link" | "create">): boolean => d.categoryId !== null || d.edits.length > 0 || d.link !== null || d.create !== null;
 
-/** True when `d` is limited to accounts or groups and none is left. */
-export const ruleScopeEmpty = (d: Pick<RuleDocument, "accountIds" | "groupIds">): boolean => d.accountIds !== null && d.accountIds.length === 0 && d.groupIds.length === 0;
+/** True when `d` is limited to accounts and none is left. */
+export const ruleScopeEmpty = (d: Pick<RuleDocument, "accountIds">): boolean => d.accountIds?.length === 0;
 
 /**
  * Reads a stored document of format `version` as the current one; null for a version newer than
@@ -105,6 +103,7 @@ export const ruleScopeEmpty = (d: Pick<RuleDocument, "accountIds" | "groupIds">)
  */
 export function upgradeRuleDocument(version: number, data: unknown): RuleDocument | null {
     if (version > RULE_DOCUMENT_VERSION) return null;
-    // Version 1 is the first; later versions add their steps here, oldest first
+    // Migration 0061 rewrote version 1: which accounts a group held only the database knows
+    if (version < 2) throw new Error("A rule of format 1 is left over from before migration 0061.");
     return RuleDocument.parse(data);
 }

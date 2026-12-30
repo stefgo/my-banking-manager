@@ -326,6 +326,8 @@ const SHOTS: Shot[] = [
             await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).last().click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
+            // The rule is the last one: without scrolling, the actions and the test run lie below the picture
+            await page.locator(".rf-probe").evaluate((el) => el.scrollIntoView({ block: "end" }));
         },
     },
     {

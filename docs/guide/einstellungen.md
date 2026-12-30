@@ -224,9 +224,9 @@ sieht nur die Konten, für die es Zugriff hat; je Konto gilt eine von drei Stufe
 | Stufe | Erlaubt |
 |---|---|
 | **Kein Zugriff** | Das Konto gibt es für das Mitglied nicht. |
-| **Ansehen** | Saldo, Umsätze, Aufträge, Überweisungen und Auswertungen; Umsätze als gelesen oder neu markieren; mit eigener Bank-Anmeldung abrufen |
+| **Ansehen** | Saldo, Umsätze, Aufträge, Überweisungen und Auswertungen; eigener Name, eigenes Symbol und Platz im eigenen Kontenbaum; Umsätze als gelesen oder neu markieren; mit eigener Bank-Anmeldung abrufen |
 | **Bearbeiten** | dazu Kategorien zuordnen, Buchungen erfassen, ändern und löschen, Gegenbuchungen, Herkunft von Zahlungen, CSV-Import; mit eigener Bank-Anmeldung überweisen und Aufträge ändern |
-| **Verwalten** | dazu Name, Symbol und Infos des Kontos ändern, Saldo abgleichen, Umsätze endgültig löschen, das Konto auflösen, vom Bankzugang lösen oder löschen |
+| **Verwalten** | dazu Infos und Anfangssaldo des Kontos ändern, Saldo abgleichen, Umsätze endgültig löschen, das Konto auflösen, vom Bankzugang lösen oder löschen |
 
 ![Der Dialog „Rechte von Sam“ mit der Rolle und einer Stufe je Konto](../assets/screenshots/einstellungen-rechte-dark.png)
 
@@ -235,16 +235,19 @@ sieht nur die Konten, für die es Zugriff hat; je Konto gilt eine von drei Stufe
 Die Rechte vergibst du als Verwalter an zwei Stellen:
 
 - **Je Benutzer:** **Einstellungen → Benutzer → Rechte …** zeigt die Rolle und alle Konten. Wählst du eine Stufe
-  an einer Kontogruppe, bekommen sie alle Konten darin. Ein Konto, das später in die Gruppe kommt, ist nicht
+  an einer deiner Kontogruppen, bekommen sie alle Konten darin. Ein Konto, das später in die Gruppe kommt, ist nicht
   dabei.
 - **Je Konto:** **Zugriff …** im Menü eines Kontos zeigt, welches Mitglied dort was darf.
 
 Jede Änderung bestätigst du mit Code oder Passkey. Sie wirkt sofort, auch in offenen Fenstern, und steht im
 [Protokoll](#protokoll).
 
-**Was nur Verwalter ändern:** Kategorien, Kontogruppen und die Reihenfolge im Kontenbaum, Regeln, Importformate,
+**Was nur Verwalter ändern:** Kategorien, Regeln, Importformate,
 gespeicherte Empfänger, Benutzer und System. Mitglieder ordnen die vorhandenen Kategorien zu und importieren mit den
 vorhandenen Formaten. Auch einen Bankzugang umbenennen oder entfernen kann nur ein Verwalter.
+
+**Was jeder für sich hat:** Kontogruppen, die Reihenfolge im Kontenbaum und Name, Symbol und Farbe jedes Kontos. Andere
+sehen davon nichts (siehe [Konten ordnen](konten.md#konten-ordnen)). Ein neuer Benutzer beginnt ohne Gruppen.
 
 **Was Mitglieder sonst bemerken:**
 
@@ -306,6 +309,10 @@ fehlgeschlagene Anmeldungen und Bestätigungen stehen hier. Dazu kommt jedes Lö
 Bankzugängen, Kategorien, Regeln, Kontogruppen, Importformaten, Umsätzen, gespeicherten Empfängern
 und Einträgen im Verlauf der Überweisungen. Die Karten der Übersicht zählen als Ansicht und
 erscheinen nicht.
+
+Konten nennt das Protokoll mit dem Namen, den du ihnen gegeben hast, und ihrem
+[Ident](konten.md#name-und-ident), etwa „Bargeld (7320703716)“. So bleibt klar, welches Konto gemeint ist, auch wenn
+zwei gleich heißen.
 
 Verwalter sehen alle Einträge, [Mitglieder](#rollen-und-rechte) hier nur ihre eigenen. In den Details eines Umsatzes sehen
 Mitglieder auch, was andere an ihm geändert haben.

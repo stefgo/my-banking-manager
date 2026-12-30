@@ -4,6 +4,8 @@
 import { isAutoLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Booking } from "./bookingview.js";
+import type { Viewer } from "./access.js";
+import { numberOf, ownTerms } from "./accountviews.js";
 import { getSlot } from "./categories.js";
 
 /**
@@ -39,18 +41,20 @@ function pathOf(nodes: Map<number, Node>, id: number | null, cache: Map<number |
     return names;
 }
 
-export function queryTargets(db: Db): (b: QueryBooking, state?: QueryState) => TxQueryTarget {
+/**
+ * `viewer`: `konto:` finds an account by its ident and its number at the bank, and for a user also by
+ * its names and their groups it lies in. Stored searches (rules, matcher) read as SYSTEM: their result
+ * must not depend on what an account is called or where it lies.
+ */
+export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: QueryState) => TxQueryTarget {
     const cats = new Map(
         (db.prepare("SELECT id, name, parent_id FROM categories").all() as { id: number; name: string; parent_id: number | null }[]).map((c) => [c.id, { name: c.name, parent: c.parent_id }]),
     );
-    const groups = new Map(
-        (db.prepare("SELECT id, name, parent_id FROM account_groups").all() as { id: number; name: string; parent_id: number | null }[]).map((g) => [g.id, { name: g.name, parent: g.parent_id }]),
-    );
     const accounts = new Map(
-        (db.prepare("SELECT id, name, iban, group_id FROM accounts").all() as { id: number; name: string; iban: string | null; group_id: number | null }[]).map((a) => [a.id, a]),
+        (db.prepare("SELECT id, ident, name, iban, bank_number FROM accounts").all() as { id: number; ident: string; name: string; iban: string | null; bank_number: string | null }[]).map((a) => [a.id, a]),
     );
+    const terms = ownTerms(db, viewer);
     const catPaths = new Map<number | null, string[]>();
-    const groupPaths = new Map<number | null, string[]>();
     const accountPaths = new Map<number, string[]>();
     // "Ohne Kategorie" below a category belongs to it like a subcategory
     const slotParent = getSlot(db).parentId;
@@ -58,12 +62,13 @@ export function queryTargets(db: Db): (b: QueryBooking, state?: QueryState) => T
         let p = accountPaths.get(id);
         if (!p) {
             const a = accounts.get(id);
-            p = a ? [a.name, ...pathOf(groups, a.group_id, groupPaths)] : [];
+            p = a && viewer.self !== null ? [a.name, ...terms(id)] : [];
             accountPaths.set(id, p);
         }
         return p;
     };
     return (b, state = {}) => {
+        const account = accounts.get(b.accountId);
         const categoryId = state.categoryId ?? null;
         const counter = b.counter ?? null;
         return toTxQueryTarget({
@@ -80,7 +85,8 @@ export function queryTargets(db: Db): (b: QueryBooking, state?: QueryState) => T
             categoryPath: pathOf(cats, categoryId ?? slotParent, catPaths),
             uncategorized: categoryId === null,
             accountPath: accountPath(b.accountId),
-            accountIban: accounts.get(b.accountId)?.iban ?? null,
+            accountNumber: account ? numberOf(account) : null,
+            accountIdent: account?.ident ?? null,
             bookingDate: b.bookingDate,
             bankDate: b.recordDate ?? null,
             accountId: b.accountId,

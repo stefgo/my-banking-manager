@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { applySuggestion, suggest, type SuggestContext } from "./suggest";
 
-const ctx: SuggestContext = { categories: ["Lebensmittel", "Lebensversicherung", "Freizeit & Kultur"], accounts: ["Girokonto", "Bargeld"] };
+const ctx: SuggestContext = { categories: ["Lebensmittel", "Lebensversicherung", "Freizeit & Kultur"], accounts: [{ name: "Girokonto" }, { name: "Bargeld" }] };
 const at = (text: string, c: SuggestContext = ctx) => suggest(text, text.length, c);
 
 describe("suggestions while typing", () => {
@@ -111,5 +111,26 @@ describe("suggestions while typing", () => {
         const text = "rewe gegxx datum:2026";
         const r = suggest(text, 8, ctx)!;
         expect(applySuggestion(text, r, r.items[0]!)).toEqual({ text: "rewe gegenseite: datum:2026", caret: 16 });
+    });
+});
+
+describe("accounts by their number", () => {
+    const numbered: SuggestContext = { categories: [], accounts: [{ name: "Giro", number: "DE02120300000000202051" }, { name: "Bargeld" }], mode: "rule" };
+    const at = (text: string) => suggest(text, text.length, numbered);
+
+    it("offers the name with the number beside it, also for part of the number", () => {
+        expect(at("konto:gi")?.items).toEqual([{ label: "Giro", hint: "DE02120300000000202051", insert: "konto:Giro " }]);
+        expect(at("konto:DE0212")?.items.map((i) => i.label)).toEqual(["Giro"]);
+        expect(at("konto:DE02120300000000202051")).toBeNull();
+    });
+
+    it("puts the ident into a stored search, found by either name, two accounts of one name apart", () => {
+        const stored = (name: string, alias: string, ident: string, number: string | null = null) => ({ name, alias, ident, number, byIdent: true });
+        const c: SuggestContext = { categories: [], accounts: [stored("Haushalt", "Giro", "4830175926", "DE02120300000000202051"), stored("Spar Konto", "Spar Konto", "5830175926"), stored("Spar Konto", "Spar Konto", "6830175926")], mode: "rule" };
+        const items = (text: string) => suggest(text, text.length, c)?.items;
+        const giro = { label: "Haushalt", hint: "Giro · DE02120300000000202051 · Ident 4830175926", insert: "konto:4830175926 " };
+        for (const q of ["konto:gi", "konto:haushalt", "konto:4830"]) expect(items(q), q).toEqual([giro]);
+        expect(items("konto:spar")?.map((i) => i.insert)).toEqual(["konto:5830175926 ", "konto:6830175926 "]);
+        expect(items("konto:4830175926")).toBeUndefined();
     });
 });

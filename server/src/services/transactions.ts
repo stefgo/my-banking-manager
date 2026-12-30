@@ -352,6 +352,8 @@ export interface TxFilter {
     pending?: boolean;
     /** Only the deleted bookings, which are left out otherwise. */
     deleted?: boolean;
+    /** Read `q` as a stored search, like `matchingIds`: without the names, groups and read state of the viewer. */
+    stored?: boolean;
     limit: number;
 }
 
@@ -395,8 +397,8 @@ export function listTransactions(db: Db, f: TxFilter, viewer: Viewer): Transacti
         return { items, total, count, truncated: count > f.limit };
     }
     const query = parsed.query;
-    const target = queryTargets(db);
-    const rows = readApiBookings(db, found, viewer.userId, ...args).filter((b) => matchTxQuery(query, target(b, queryState(b))));
+    const target = queryTargets(db, f.stored ? SYSTEM : viewer);
+    const rows = readApiBookings(db, found, f.stored ? null : viewer.userId, ...args).filter((b) => matchTxQuery(query, target(b, queryState(b))));
     const total = rows.reduce((s, r) => s + r.amount, 0);
     return {
         items: toTransactions(db, viewer, rows.slice(0, f.limit)),
@@ -408,7 +410,7 @@ export function listTransactions(db: Db, f: TxFilter, viewer: Viewer): Transacti
 
 /** The live bookings of account `accountId` search `query` finds (no user: `ist:neu` finds none). */
 export function matchingIds(db: Db, accountId: number, query: TxQueryNode): Set<number> {
-    const target = queryTargets(db);
+    const target = queryTargets(db, SYSTEM);
     const rows = readApiBookings(db, { where: "t.account_id = ? AND t.deleted_at IS NULL" }, null, accountId);
     return new Set(rows.filter((b) => matchTxQuery(query, target(b, queryState(b)))).map((b) => b.id));
 }

@@ -33,7 +33,8 @@ function migrateTo0037(db: Db): void {
 /** A bit of everything the reordering moves, in the schema of 0037, without contradictions. */
 function fill(db: Db): void {
     db.exec(`
-        INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}');
+        INSERT INTO users (id, name, created_at) VALUES (1, 'Anna', '${T0}'), (2, 'Ben', '${T0}');
+        INSERT INTO dashboard_cards (id, user_id, position, type, width, config) VALUES (1, 1, 0, 'balance', 6, '{"scope":"group:5"}'), (2, 2, 0, 'groups', 6, '{"groupIds":[5],"rootGroupId":null}');
         INSERT INTO bank_connections (id, name, connector, bank_name, blz, bic, fints_url, icon, color, created_at, aspsp, country) VALUES
             (1, 'Bank', 'fints', 'Bank', '37050299', 'COKSDE33XXX', 'https://fints.example.invalid/', 'landmark', 'red', '${T0}', '', ''),
             (2, 'PayPal', 'enablebanking', 'PayPal', '', NULL, '', 'wallet', 'blue', '${T0}', 'PayPal', 'DE');
@@ -53,7 +54,7 @@ function fill(db: Db): void {
         INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Freizeit', 'tag', 'green', 0);
         INSERT INTO rules (id, name, query, category_id, extracts, edits, all_accounts, position, active, created_at, link_query, create_account_id, create_match_query) VALUES
             (1, 'Alles', 'rewe', 1, '${JSON.stringify([EXTRACT])}', '${JSON.stringify([EDIT])}', 0, 1, 1, '${T0}', NULL, 3, ''),
-            (2, '', 'bar', NULL, '[]', '[]', 1, 0, 0, '${T0}', 'konto:anders betrag:gegen', NULL, NULL);
+            (2, '', 'bar konto:bargeld', NULL, '[]', '[]', 1, 0, 0, '${T0}', 'konto:anders betrag:gegen', NULL, NULL);
         INSERT INTO rule_accounts (rule_id, account_id) VALUES (1, 2), (1, 1);
         INSERT INTO rule_groups (rule_id, group_id) VALUES (1, 5);
         INSERT INTO transactions (id, account_id, booking_date, amount, counterparty_name, status, first_seen_at, source, refund, transfer) VALUES
@@ -168,10 +169,12 @@ describe("db-compare in memory", () => {
                     DELETE FROM funding_rejections WHERE part = 'refund';
                     UPDATE transaction_links SET rule_id = NULL WHERE rule_id = 1;
                     UPDATE rules SET definition = json_set(definition, '$.query', 'edeka') WHERE id = 2;
-                    DELETE FROM rule_refs WHERE group_id = 5;
+                    DELETE FROM rule_refs WHERE rule_id = 1 AND role = 'scope';
                     UPDATE transactions SET amount = amount + 1 WHERE id = 9;
                     DELETE FROM transaction_categories;
                     UPDATE balance_points SET amount = amount + 1 WHERE day = '2026-10-31';
+                    UPDATE account_views SET group_id = NULL WHERE user_id = 2 AND account_id = 1;
+                    UPDATE dashboard_cards SET config = '{"groupIds":[5],"rootGroupId":null}' WHERE id = 2;
                 `),
         });
         try {
@@ -186,6 +189,8 @@ describe("db-compare in memory", () => {
                 { part: "Konto 3", rows: 3, differences: 1 },
             ]);
             expect(off("Regeln")).toEqual([{ part: "", rows: 2, differences: 2 }]);
+            expect(off("Kontobaum je Benutzer")).toEqual([{ part: "", rows: 6, differences: 1 }]);
+            expect(off("Karten der Übersicht")).toEqual([{ part: "", rows: 2, differences: 1 }]);
             expect(off("Buchungen und Summe je Konto")).toEqual([{ part: "Konto 1", rows: 1, differences: 1 }]);
             expect(off("Buchungen mit ihrem Datensatz")).toEqual([{ part: "Konto 1", rows: 5, differences: 1 }]);
             expect(off("Tabelle transactions")).toEqual([{ part: "Konto 1", rows: 5, differences: 1 }]);
@@ -194,7 +199,7 @@ describe("db-compare in memory", () => {
             // Konto 1 has no balance of the bank: its balance is the sum of its bookings
             expect(off("Saldo und Anfangssaldo je Konto")).toEqual([{ part: "Konto 1", rows: 1, differences: 1 }]);
             expect(off("Saldo der Bank je Tag")).toEqual([{ part: "Konto 2", rows: 4, differences: 1 }]);
-            expect(formatCompare(sections).at(-1)).toBe("15 Abweichungen insgesamt.");
+            expect(formatCompare(sections).at(-1)).toBe("17 Abweichungen insgesamt.");
         } finally {
             migrations.pop();
         }

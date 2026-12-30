@@ -6,6 +6,7 @@ import { routes, todayIso } from "@mbm/shared";
 import { conflict } from "../errors.js";
 import { handle, type AppContext } from "../http/route.js";
 import * as accounts from "../services/accounts.js";
+import { listGroups } from "../services/accountviews.js";
 import * as categories from "../services/categories.js";
 import * as counterlink from "../services/counterlink.js";
 import { forecast } from "../services/forecast.js";
@@ -66,7 +67,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     // ---------- Groups and accounts ----------
 
-    handle(app, ctx, routes.listGroups, ({ db, viewer }) => accounts.listGroups(db, viewer));
+    handle(app, ctx, routes.listGroups, ({ db, viewer }) => listGroups(db, viewer));
 
     handle(app, ctx, routes.createGroup, ({ change, body }) => change((c) => accountCases.createGroup(c, body)));
 
@@ -85,13 +86,15 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.listAccounts, ({ db, viewer }) => accounts.listAccounts(db, viewer));
 
     handle(app, ctx, routes.reconciliation, ({ db, params }) => {
-        accounts.getAccount(db, params.id);
+        accounts.requireAccount(db, params.id);
         return reconciliation(db, params.id);
     });
 
     handle(app, ctx, routes.createOfflineAccount, ({ change, body }) => change((c) => accountCases.createOfflineAccount(c, body)));
 
     handle(app, ctx, routes.updateAccount, ({ change, params, body }) => change((c) => accountCases.updateAccount(c, params.id, body)));
+
+    handle(app, ctx, routes.setAccountView, ({ change, session, params, body }) => change((c) => accountCases.setAccountView(c, session.userId, params.id, body)));
 
     handle(app, ctx, routes.deleteAccount, async (req) => {
         const { change, params, body } = req;
@@ -166,7 +169,7 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.counterLinkSummary, ({ db }) => counterlink.counterLinkSummary(db));
 
-    handle(app, ctx, routes.previewCounterLinks, ({ db, query }) => counterlink.planCounterLinks(db, query));
+    handle(app, ctx, routes.previewCounterLinks, ({ db, viewer, query }) => counterlink.planCounterLinks(db, viewer, query));
 
     handle(app, ctx, routes.applyCounterLinks, ({ change, body }) => change((c) => bookingCases.applyCounterLinks(c, body)));
 

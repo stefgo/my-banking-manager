@@ -3,6 +3,7 @@
 import { useMemo, type ReactNode } from "react";
 import { isClosed, isOffline, type Account, type AccountScope, type Category } from "@mbm/shared";
 import { useAccounts, useCategoryIndex, useGroups } from "../lib/queries";
+import { groupsWithAccounts } from "../lib/ruleAccounts";
 import { accountTree, type TreeNode } from "../lib/tree";
 import { CatTile, Tile } from "./icons";
 
@@ -16,27 +17,39 @@ export interface PickItem {
     search?: string;
 }
 
-/** Items "Alle Konten", groups and accounts in tree order. */
-export function useScopeItems(withAll = true): PickItem[] {
+/** How the pickers of a rule name an account: with its ident, which `konto:` takes. */
+const ruleNames = (a: Account): Pick<PickItem, "label" | "hint" | "search"> => ({
+    label: a.name,
+    hint: [a.ident, isClosed(a) && "aufgelöst"].filter(Boolean).join(" · "),
+    search: `${a.accountName} ${a.ident}`,
+});
+
+/**
+ * Items "Alle Konten", groups and accounts in tree order. `forRule`: accounts as rules name them, and
+ * only groups that hold some.
+ */
+export function useScopeItems(withAll = true, forRule = false): PickItem[] {
     const groupsData = useGroups().data;
     const accountsData = useAccounts().data;
     return useMemo(() => {
         const groups = groupsData ?? [];
         const accounts = accountsData ?? [];
         const out: PickItem[] = withAll ? [{ value: "all", label: "Alle Konten", top: true }] : [];
+        const filled = groupsWithAccounts(groups, accounts);
         const walk = (nodes: TreeNode[], d: number) => {
             for (const n of nodes) {
+                if (forRule && n.kind === "group" && !filled.has(n.group.id)) continue;
                 if (n.kind === "group") {
                     out.push({ value: `group:${n.group.id}`, label: n.group.name, depth: d, top: d === 0, icon: <Tile icon={n.group.icon} color={n.group.color} size={12} className="ti-s" /> });
                     walk(n.children, d + 1);
                 } else {
-                    out.push({ value: `account:${n.account.id}`, label: n.account.name, depth: d, hint: isClosed(n.account) ? "aufgelöst" : undefined, icon: <Tile icon={n.account.icon} color={n.account.color} size={12} className="ti-s" /> });
+                    out.push({ value: `account:${n.account.id}`, ...(forRule ? ruleNames(n.account) : { label: n.account.name, hint: isClosed(n.account) ? "aufgelöst" : undefined }), depth: d, icon: <Tile icon={n.account.icon} color={n.account.color} size={12} className="ti-s" /> });
                 }
             }
         };
         walk(accountTree(groups, accounts), 0);
         return out;
-    }, [groupsData, accountsData, withAll]);
+    }, [groupsData, accountsData, withAll, forRule]);
 }
 
 /** Items of the category tree; optional "Alle" and "Ohne Kategorie". */
@@ -65,14 +78,13 @@ export function useCategoryItems(opts: { all?: boolean; none?: boolean; topOnly?
     }, [index, opts.all, opts.none, opts.topOnly]);
 }
 
-/** Single accounts as a flat list, value = account id. Closed accounts are marked, offline ones in a mixed list. */
-export function accountPickItems(accounts: Account[]): PickItem[] {
+/** Single accounts as a flat list, value = account id. Closed accounts are marked, offline ones in a mixed list; `forRule`: as rules name them. */
+export function accountPickItems(accounts: Account[], forRule = false): PickItem[] {
     const mixed = accounts.some((a) => isOffline(a)) && accounts.some((a) => !isOffline(a));
     return accounts.map((a) => ({
         value: String(a.id),
-        label: a.name,
+        ...(forRule ? ruleNames(a) : { label: a.name, hint: isClosed(a) ? "aufgelöst" : mixed && isOffline(a) ? "Offline-Konto" : undefined }),
         top: true,
-        hint: isClosed(a) ? "aufgelöst" : mixed && isOffline(a) ? "Offline-Konto" : undefined,
         icon: <Tile icon={a.icon} color={a.color} size={12} className="ti-s" />,
     }));
 }

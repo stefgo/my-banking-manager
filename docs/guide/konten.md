@@ -375,7 +375,7 @@ ohne Sprachmodell; bei gleichen Daten kommt immer dasselbe heraus.
 | Toleranz zur Rückzahlung | 0 Cent | Wie weit Kauf und Rückzahlung voneinander abweichen dürfen. |
 | Zuordnen ab | wahrscheinlich | Oder erst ab „sicher“. |
 | Schwellen | 95 / 70 / 30 % | ab wann „sicher“, „wahrscheinlich“ und „möglich“ gelten |
-| Nie auf Kredit | leer | Eine Suche wie `gegenseite:Steam ODER gegenseite:Spotify`. Zahlungen, die sie findet, bekommen keine Rückzahlung und nie „Später bezahlen“; „Warum?“ nennt das. Was du selbst festgelegt hast, bleibt. Darunter steht, wie viele Zahlungen sie jetzt trifft. |
+| Nie auf Kredit | leer | Eine Suche wie `gegenseite:Steam ODER gegenseite:Spotify`. Zahlungen, die sie findet, bekommen keine Rückzahlung und nie „Später bezahlen“; „Warum?“ nennt das. Was du selbst festgelegt hast, bleibt. Darunter steht, wie viele Zahlungen sie jetzt trifft, **Zeigen** öffnet sie in den Umsätzen. `konto:` findet hier wie [in Regeln](kategorien-regeln.md#konten-in-regeln) keine Namen: Steht einer in der Suche, nennt MBM den passenden Ident, und **Zeigen** fehlt so lange. |
 | Kredit aus dem Saldo schließen | aus | Ein: Fehlt im Saldo der Bank genau der Betrag einer Zahlung, bucht MBM „Später bezahlen“ schon vor der Rückzahlung. Aus: Der Fall bleibt offen mit dem Vorschlag. |
 
 MBM entscheidet nur in Konten mit Saldo von der Bank. Ratenzahlungen (mehrere Rückzahlungen zu einem
@@ -646,20 +646,23 @@ Gruppe und einen **Anfangssaldo**: den Kontostand vor der ersten Buchung.
 Im Kontenbaum ordnest du Konten in **Gruppen** und Untergruppen, unabhängig von der Bank. Das
 Stift-Symbol über dem Baum schaltet in den Bearbeitungsmodus; dort ziehst du Konten und Gruppen
 an ihren Platz. Das Menü eines Kontos (Rechtsklick, am Handy langes Drücken) bietet unter anderem
-Umbenennen, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen. Verwalter legen dort mit
-**Zugriff …** fest, welches Mitglied das Konto sieht. Gruppen und Reihenfolge gelten für alle, nur Verwalter ändern sie.
-Mitgliedern zeigt das Menü nur, was ihre [Stufe](einstellungen.md#rollen-und-rechte) für das Konto erlaubt.
+Anzeigename, Symbol und Farbe, Infos, Verschieben, [Auflösen](#konto-auflösen) und Löschen. Verwalter legen dort mit
+**Zugriff …** fest, welches Mitglied das Konto sieht. Mitgliedern zeigt das Menü nur, was ihre
+[Stufe](einstellungen.md#rollen-und-rechte) für das Konto erlaubt.
+
+**Der Kontenbaum gehört dir.** Jeder Benutzer hat seine eigenen Gruppen und seine eigene Reihenfolge, auch wer die Konten
+nur ansehen darf. Auch Name, Symbol, Farbe und Infos einer Gruppe sieht nur, wer sie angelegt hat. Ein neuer Benutzer
+beginnt ohne Gruppen.
 
 **Konto löschen** gibt es nur bei Offline-Konten. Es löscht auch alle Buchungen des Kontos und lässt sich
 nicht rückgängig machen; deshalb bestätigst du es mit deinem Passwort oder Passkey. Willst du die Buchungen
 behalten, [löst du das Konto auf](#konto-auflösen).
 
 **Gruppe auflösen** im Menü einer Gruppe löscht nur die Gruppe: Ihre Konten und Untergruppen rücken eine
-Ebene nach oben. [Regeln](kategorien-regeln.md#regeln), die für die Gruppe galten, gelten danach für
-diese Konten und Untergruppen.
+Ebene nach oben. An [Regeln](kategorien-regeln.md#regeln) ändert das nichts, sie gelten für Konten.
 
 Dasselbe Menü hat jedes Konto unter **Einstellungen → Konten**: „…“ am Ende der Zeile oder
-Rechtsklick. Dort benennst du ein Konto direkt in der Zeile um; ein Klick auf sein Symbol wählt
+Rechtsklick. Den Anzeigenamen änderst du dort direkt in der Zeile; ein Klick auf sein Symbol wählt
 Symbol und Farbe. Nur verschieben kannst du es dort nicht, das geht im Kontenbaum.
 
 **Infos** sind eigene Merkmale und Notizen zu einem Konto, einer Gruppe oder Kategorie, etwa
@@ -677,7 +680,18 @@ jedem Quartal. Die kommenden Termine zeigt die Karte
 
 **Vom Bankzugang lösen …** (unter **Einstellungen → Konten**, im Menü „…“ des Kontos) macht
 aus einem Bankkonto ein Offline-Konto mit allen Buchungen oder löscht es; die Bank meldet es dann
-nicht mehr als neu.
+nicht mehr als neu. Als Offline-Konto behält es IBAN oder Kontonummer, Regeln finden es darüber weiter.
+
+### Name und Ident
+
+**Anzeigename ändern** im Menü eines Kontos ändert den Namen nur für dich, ebenso **Symbol und Farbe …**. Das geht mit
+jedem Konto, das du siehst. Ohne eigenen Namen siehst du den ursprünglichen: den der Bank oder den beim Anlegen
+eingetragenen. **Ursprünglichen Namen anzeigen** nimmt deinen wieder zurück. Zwei Konten dürfen gleich heißen.
+
+Der **Ident** ist eine feste Nummer aus zehn Ziffern, die MBM jedem Konto zufällig gibt. Er ist für alle Benutzer gleich
+und lässt sich nicht ändern. Er steht im Kopf der Umsätze, wo ein Klick ihn kopiert, bei den Konten eines Bankzugangs
+unter **Einstellungen → Konten** und im [Protokoll](einstellungen.md#protokoll).
+[Regeln](kategorien-regeln.md#konten-in-regeln) finden ein Konto damit, egal wer es wie nennt.
 
 ## Konto auflösen
 

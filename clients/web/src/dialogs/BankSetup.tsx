@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { groupCardNumber, groupIban, isEuro, routes, type BankConnection } from "@mbm/shared";
 import { call, errorText } from "../lib/api";
 import { refreshBank, useConnections } from "../lib/bank";
+import { invalidate } from "../lib/queries";
 import { useBankOperation } from "../lib/bankOperation";
 import { isPaypalAccess } from "../lib/psd2";
 import { ui } from "../lib/ui";
@@ -189,6 +190,7 @@ export function BankSetupDialog({ connectionId, start }: { connectionId?: number
             const groupId = group ? Number(group.slice(6)) : null;
             const r = await call(routes.importAccounts, { params: { id: conn! }, body: { accounts: [...picked].map((externalId) => ({ externalId, groupId })), ignore: leftOut } });
             refreshBank();
+            invalidate("groups");
             setPin("");
             ui.toast(`${plural(r.created.length, "Konto", "Konten")} übernommen${r.linked.length ? `, ${r.linked.length} verknüpft` : ""}`);
             // A new PayPal account goes on with the rules that book its debits from current account and card

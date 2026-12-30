@@ -66,7 +66,7 @@ function account(connector: "fints" | "enablebanking", kind: string, name: strin
         : createPsd2Connection(db(), { aspsp: "PayPal", country: "DE", name }).id;
     return Number(
         db()
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', 0, ?, ?)")
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', ?, ?)")
             .run(conn, name, kind, name, NOW, fints ? 0 : 1).lastInsertRowid,
     );
 }
@@ -129,7 +129,7 @@ describe("G1: the boundary of a fetch", () => {
         const paypal = account("enablebanking", "giro", "PayPal");
         const giro = account("fints", "giro", "Giro");
         const card = account("fints", "credit_card", "Karte");
-        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, position, opening_balance, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, 0, ?)").run(NOW).lastInsertRowid);
+        const cash = Number(db().prepare("INSERT INTO accounts (kind, name, icon, color, opening_balance, created_at) VALUES ('giro', 'Ziel', 'landmark', 'blue', 0, ?)").run(NOW).lastInsertRowid);
         await api("POST", "/api/rules", { name: "Lastschrift", query: "umsatzart:lastschrift", create: { accountId: cash } });
         fetchAll(paypal, giro, card);
         const made = (await all()).filter((x) => x.counter?.made === "self");

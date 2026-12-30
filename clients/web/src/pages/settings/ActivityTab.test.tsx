@@ -16,7 +16,7 @@ const ref = (id: number, over: Partial<ActivityRef> = {}): ActivityRef => ({
     id,
     accountId: 3,
     state: "live",
-    snapshot: { account: "Bargeld", bookingDate: "2026-10-02", amount: -1500, counterparty: "Bäckerei" },
+    snapshot: { account: { ident: "1000000003", name: "Bargeld" }, bookingDate: "2026-10-02", amount: -1500, counterparty: "Bäckerei" },
     changes: [],
     ...over,
 });
@@ -28,6 +28,7 @@ const entry = (id: number, over: Partial<ActivityEntry> = {}): ActivityEntry => 
     userName: "Testperson",
     action: "transaction_changed",
     target: "Bargeld",
+    targetIdent: "1000000003",
     details: "02.10.2026, −15,00 €",
     refCount: 0,
     refs: [],
@@ -56,7 +57,7 @@ describe("the activity log", () => {
             fundingSummary: [],
         });
         await renderApp("/settings?tab=activity");
-        const link = await screen.findByRole("button", { name: /Bargeld · 02\.10\.2026/ });
+        const link = await screen.findByRole("button", { name: /Bargeld \(1000000003\) · 02\.10\.2026/ });
         const changes = link.closest(".act-ref")!;
         expect(within(changes as HTMLElement).getByText("Betrag").nextElementSibling!.textContent).toMatch(/−12,50\s€→−15,00\s€/);
         expect(within(changes as HTMLElement).getByText("Kategorie").nextElementSibling!.textContent).toBe("–→Essen");
@@ -78,9 +79,9 @@ describe("the activity log", () => {
         const goneRow = (await screen.findAllByText("endgültig gelöscht"))[0]!.closest(".act-ref")!;
         expect(within(goneRow as HTMLElement).queryByRole("button")).toBeNull();
 
-        expect(screen.getAllByRole("button", { name: /Bargeld · 02\.10\.2026/ })).toHaveLength(5);
+        expect(screen.getAllByRole("button", { name: /Bargeld \(1000000003\) · 02\.10\.2026/ })).toHaveLength(5);
         await userEvent.click(screen.getByRole("button", { name: "Alle 7 Datensätze zeigen" }));
-        await waitFor(() => expect(screen.getAllByRole("button", { name: /Bargeld · 02\.10\.2026/ })).toHaveLength(7));
+        await waitFor(() => expect(screen.getAllByRole("button", { name: /Bargeld \(1000000003\) · 02\.10\.2026/ })).toHaveLength(7));
         expect(api.callsOf("activityRefs")[0]!.params).toEqual({ id: "8" });
     });
 

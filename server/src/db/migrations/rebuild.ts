@@ -52,22 +52,27 @@ function definitionParts(body: string): string[] {
 /**
  * Rebuilds `table` from its own definition in sqlite_master without the columns `drop`: rows, ids,
  * the counter and the indexes stay, apart from those in `dropIndexes` (an index on a dropped column
- * must be among them). For tables that grew by ALTER TABLE, whose definition is not written down in
+ * must be among them); the columns `add` (definitions) follow the others, filled by their default,
+ * which may be an expression here. For tables that grew by ALTER TABLE, whose definition is not written down in
  * one place.
  */
-export function rebuildWithout(db: Database.Database, table: string, drop: readonly string[], dropIndexes: readonly string[]): void {
+export function rebuildWithout(db: Database.Database, table: string, drop: readonly string[], dropIndexes: readonly string[], add: readonly string[] = []): void {
     const { sql } = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = ?").get(table) as { sql: string };
     const parts = definitionParts(sql.slice(sql.indexOf("(") + 1, sql.lastIndexOf(")")));
     const name = (part: string) => /^"?([A-Za-z0-9_]+)"?\s/.exec(part)?.[1];
     const missing = drop.filter((column) => !parts.some((p) => name(p) === column));
     if (missing.length) throw new Error(`${table} has no column ${missing.join(", ")}.`);
-    const body = parts.filter((p) => !drop.includes(name(p) ?? "")).join(",\n    ");
+    const kept = parts.filter((p) => !drop.includes(name(p) ?? ""));
+    // Constraints of the table stand after its columns
+    const constraint = kept.findIndex((p) => /^(CONSTRAINT|PRIMARY\s+KEY|UNIQUE|CHECK|FOREIGN\s+KEY)\b/i.test(p));
+    kept.splice(constraint < 0 ? kept.length : constraint, 0, ...add);
+    const body = kept.join(",\n    ");
     const indexes = (db.prepare("SELECT name, sql FROM sqlite_master WHERE type = 'index' AND tbl_name = ? AND sql IS NOT NULL").all(table) as { name: string; sql: string }[]).filter(
         (i) => !dropIndexes.includes(i.name),
     );
     const seq = sequence(db, table);
     db.exec(`CREATE TABLE ${table}_new (\n    ${body}\n)`);
-    const columns = (db.pragma(`table_info(${table}_new)`) as { name: string }[]).map((c) => c.name).join(", ");
+    const columns = (db.pragma(`table_info(${table}_new)`) as { name: string }[]).map((c) => c.name).filter((c) => !add.some((a) => name(a) === c)).join(", ");
     db.exec(`
         INSERT INTO ${table}_new (${columns}) SELECT ${columns} FROM ${table};
         DROP TABLE ${table};

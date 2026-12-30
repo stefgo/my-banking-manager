@@ -2,9 +2,12 @@
   "accounts": [
     {
       "id": 1,
+      "ident": "zufällig",
       "kind": "giro",
       "connectionId": 1,
       "name": "Girokonto",
+      "accountName": "Girokonto",
+      "bankId": null,
       "icon": "landmark",
       "color": "red",
       "groupId": null,
@@ -41,9 +44,12 @@
     },
     {
       "id": 2,
+      "ident": "zufällig",
       "kind": "credit_card",
       "connectionId": 1,
       "name": "Kreditkarte",
+      "accountName": "Kreditkarte",
+      "bankId": "4111000000000001",
       "icon": "credit-card",
       "color": "red",
       "groupId": null,
@@ -80,9 +86,12 @@
     },
     {
       "id": 3,
+      "ident": "zufällig",
       "kind": "giro",
       "connectionId": 2,
       "name": "PayPal",
+      "accountName": "PayPal",
+      "bankId": "PP-1",
       "icon": "landmark",
       "color": "blue",
       "groupId": null,
@@ -119,9 +128,12 @@
     },
     {
       "id": 4,
+      "ident": "zufällig",
       "kind": "other",
       "connectionId": null,
       "name": "Bargeld",
+      "accountName": "Bargeld",
+      "bankId": null,
       "icon": "wallet",
       "color": "teal",
       "groupId": null,
@@ -1862,7 +1874,6 @@
       "query": "gegenseite:supermarkt",
       "categoryId": 13,
       "accountIds": null,
-      "groupIds": [],
       "extracts": [],
       "edits": [],
       "link": null,
@@ -1880,7 +1891,6 @@
       "accountIds": [
         1
       ],
-      "groupIds": [],
       "extracts": [
         {
           "id": "a",
@@ -1910,7 +1920,6 @@
       "accountIds": [
         4
       ],
-      "groupIds": [],
       "extracts": [],
       "edits": [],
       "link": null,

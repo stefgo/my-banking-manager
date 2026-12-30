@@ -116,14 +116,17 @@ export type AccountBankBalance = z.infer<typeof AccountBankBalance>;
 
 export const Account = z.object({
     id: Id,
+    ident: z.string().regex(/^[1-9]\d{9}$/).describe("Ten random digits, unique and never changed; the activity log names the account by it, konto: finds it in rules"),
     kind: AccountKind,
     connectionId: Id.nullable().describe("Bank access; null for an offline account"),
-    name: z.string(),
-    icon: IconKey,
-    color: ColorKey,
-    groupId: Id.nullable(),
-    position: z.number().int(),
-    hidden: z.boolean(),
+    name: z.string().describe("As the signed-in user calls it; without an own name the one of the account"),
+    accountName: z.string().describe("What the bank or whoever added the account called it: the name for users without an own one, not unique, never changed"),
+    bankId: z.string().nullable().describe("What the bank knows an account without an IBAN by (card or account number, account id of PayPal); null with an IBAN and for an account that never had a bank access. konto: finds it like the IBAN"),
+    icon: IconKey.describe("Own symbol of the user, else the one of the account"),
+    color: ColorKey.describe("Own colour of the user, else the one of the account"),
+    groupId: Id.nullable().describe("Group in the tree of the signed-in user; null: at the top"),
+    position: z.number().int().describe("Order among the groups and accounts of the same parent, for the signed-in user"),
+    hidden: z.boolean().describe("Hidden by the signed-in user: last in the list of accounts for transfers"),
     closedOn: IsoDate.nullable().describe("Closed account: the day from which it no longer counts in any balance and is not fetched; null: open"),
     iban: z.string().nullable(),
     cardNumber: z.string().nullable().describe("Card number of a credit card"),
@@ -186,11 +189,15 @@ export const CreateOfflineAccountRequest = z.object({
     groupId: Id.nullable().default(null),
     openingBalance: Cents.default(0),
 });
-export const UpdateAccountRequest = z.object({
-    name: Name.optional(),
-    icon: IconKey.optional(),
-    color: ColorKey.optional(),
+/** What only the signed-in user sees; null follows the account. */
+export const AccountViewRequest = z.object({
+    name: Name.nullable().optional(),
+    icon: IconKey.nullable().optional(),
+    color: ColorKey.nullable().optional(),
     hidden: z.boolean().optional(),
+});
+/** What all share of an account, apart from its name. */
+export const UpdateAccountRequest = z.object({
     openingBalance: Cents.optional(),
     info: AccountInfo.optional().describe("Replaces the own information as a whole"),
 });
@@ -417,6 +424,7 @@ export const TransactionQuery = z.object({
     stats: TxStatsFilter,
     pending: z.enum(["true", "false"]).transform((v) => v === "true").optional(),
     deleted: TxDeletedFilter,
+    stored: z.enum(["true", "false"]).transform((v) => v === "true").optional().describe("Reads q like a search stored for all users (\"nie auf Kredit\"): konto: finds no names and no groups, ist:neu nothing"),
     limit: z.coerce.number().int().min(1).max(TX_LIMIT_MAX).default(5000),
 });
 export type TransactionQuery = z.input<typeof TransactionQuery>;
@@ -794,16 +802,13 @@ export type RuleCreate = z.infer<typeof RuleCreate>;
 
 const RuleName = z.string().trim().max(TEXT_LIMITS.name, `Name: höchstens ${TEXT_LIMITS.name} Zeichen`);
 const RuleAccounts = z.array(Id).max(500).nullable();
-const RuleGroups = z.array(Id).max(500);
 
-const checkRuleScope = (v: { accountIds?: number[] | null; groupIds?: number[] }, ctx: z.RefinementCtx) => {
-    if (v.accountIds === undefined || v.groupIds === undefined) return;
-    if (v.accountIds === null && v.groupIds.length) ctx.addIssue({ code: "custom", path: ["groupIds"], message: "Alle Konten und einzelne Gruppen schließen sich aus" });
-    if (v.accountIds?.length === 0 && !v.groupIds.length) ctx.addIssue({ code: "custom", path: ["accountIds"], message: "Bitte mindestens ein Konto oder eine Gruppe wählen" });
+const checkRuleScope = (v: { accountIds?: number[] | null }, ctx: z.RefinementCtx) => {
+    if (v.accountIds?.length === 0) ctx.addIssue({ code: "custom", path: ["accountIds"], message: "Bitte mindestens ein Konto wählen" });
 };
 
 const checkRule = (
-    v: { categoryId?: number | null; accountIds?: number[] | null; groupIds?: number[]; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: RuleLink | null; create?: RuleCreate | null },
+    v: { categoryId?: number | null; accountIds?: number[] | null; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: RuleLink | null; create?: RuleCreate | null },
     ctx: z.RefinementCtx,
 ) => {
     checkRuleScope(v, ctx);
@@ -816,7 +821,6 @@ const RuleDraftFields = {
     query: RuleQuery,
     categoryId: Id.nullable().default(null),
     accountIds: RuleAccounts.default(null),
-    groupIds: RuleGroups.default([]),
     extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).default([]),
     edits: z.array(RuleEdit).max(RULE_MAX_EDITS).default([]),
     link: RuleLink.nullable().default(null),
@@ -829,14 +833,13 @@ export const CreateRuleRequest = z
         before: Id.nullable().default(null).describe("The rule it goes in front of, moving that one and those after it down; null: after all others"),
     })
     .superRefine(checkRule);
-/** Extracts and actions are sent together, since one reads the other; so are accounts and groups. */
+/** Extracts and actions are sent together, since one reads the other. */
 export const UpdateRuleRequest = z
     .object({
         name: RuleName.optional(),
         query: RuleQuery.optional(),
         categoryId: Id.nullable().optional(),
         accountIds: RuleAccounts.optional(),
-        groupIds: RuleGroups.optional(),
         extracts: z.array(RuleExtract).max(RULE_MAX_EXTRACTS).optional(),
         edits: z.array(RuleEdit).max(RULE_MAX_EDITS).optional(),
         link: RuleLink.nullable().optional(),
@@ -847,7 +850,6 @@ export const UpdateRuleRequest = z
         (v) => (v.extracts === undefined) === (v.edits === undefined) && (v.link === undefined || v.extracts !== undefined) && (v.create === undefined || v.extracts !== undefined),
         "Ausschnitte und Aktionen gehören zusammen",
     )
-    .refine((v) => (v.accountIds === undefined) === (v.groupIds === undefined), "Konten und Gruppen gehören zusammen")
     .superRefine(checkRuleScope);
 export const OrderRulesRequest = z.object({ ids: z.array(Id) });
 

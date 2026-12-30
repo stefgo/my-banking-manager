@@ -1,6 +1,6 @@
 // Rules as stored (migration 0042): a document per rule (RuleDocument in shared) and what it names
 // in rule_refs. Only this module writes both tables: `saveRule` keeps the references in step with
-// the document, and `releaseRuleRefs` frees a category, account or group before it goes.
+// the document, and `releaseRuleRefs` frees a category or an account before it goes.
 // rule_refs has no delete rule, so a way of deleting that
 // forgets it fails instead of leaving a rule that names something gone. A test looks for writes
 // elsewhere.
@@ -51,8 +51,8 @@ export function readRules(db: Db, activeOnly = false): RuleRecord[] {
 /** Writes the references of rule `id` anew from `doc`. */
 function writeRefs(db: Db, id: number, doc: RuleDocument): void {
     db.prepare("DELETE FROM rule_refs WHERE rule_id = ?").run(id);
-    const add = db.prepare("INSERT INTO rule_refs (rule_id, role, category_id, account_id, group_id) VALUES (?, ?, ?, ?, ?)");
-    for (const r of ruleRefs(doc)) add.run(id, r.role, r.categoryId, r.accountId, r.groupId);
+    const add = db.prepare("INSERT INTO rule_refs (rule_id, role, category_id, account_id) VALUES (?, ?, ?, ?)");
+    for (const r of ruleRefs(doc)) add.run(id, r.role, r.categoryId, r.accountId);
 }
 
 /** Stores a new rule, switched on, at `position`; returns its id. */
@@ -93,47 +93,36 @@ export function removeRule(db: Db, id: number): void {
 }
 
 /**
- * Before categories, accounts or a group go: the rules naming them let go (E12). Call it while
- * they and the content of the groups are still in place.
+ * Before categories or accounts go: the rules naming them let go (E12). Call it while they are still
+ * in place.
  * - a category: the rule sets `moveTo` instead, without one it sets none
  * - an account: it leaves the scope, and "Gegenbuchung anlegen" into it goes
- * - a group: the accounts and groups right in it take its place in the scope
- * A rule left without an action or without any account or group in its scope is switched off.
+ * A rule left without an action or without any account in its scope is switched off.
  */
-export function releaseRuleRefs(db: Db, what: { categories?: readonly number[]; moveTo?: number | null; accounts?: readonly number[]; groups?: readonly number[] }): void {
+export function releaseRuleRefs(db: Db, what: { categories?: readonly number[]; moveTo?: number | null; accounts?: readonly number[] }): void {
     const categories = new Set(what.categories ?? []);
     const accounts = new Set(what.accounts ?? []);
-    const groups = new Set(what.groups ?? []);
-    if (!categories.size && !accounts.size && !groups.size) return;
+    if (!categories.size && !accounts.size) return;
     const json = (ids: Set<number>) => JSON.stringify([...ids]);
     const ruleIds = (
         db
             .prepare(
                 `SELECT DISTINCT rule_id AS id FROM rule_refs
-                 WHERE category_id IN (SELECT value FROM json_each(?)) OR account_id IN (SELECT value FROM json_each(?)) OR group_id IN (SELECT value FROM json_each(?))
+                 WHERE category_id IN (SELECT value FROM json_each(?)) OR account_id IN (SELECT value FROM json_each(?))
                  ORDER BY rule_id`,
             )
-            .all(json(categories), json(accounts), json(groups)) as { id: number }[]
+            .all(json(categories), json(accounts)) as { id: number }[]
     ).map((r) => r.id);
     if (!ruleIds.length) return;
-    const contentAccounts = db.prepare("SELECT id FROM accounts WHERE group_id = ?");
-    const contentGroups = db.prepare("SELECT id FROM account_groups WHERE parent_id = ?");
     const read = db.prepare("SELECT id, position, active, definition, version FROM rules WHERE id = ?");
     for (const id of ruleIds) {
         const rule = toRecord(read.get(id) as Row);
         if (!rule) throw new Error(`Rule ${id} has a format this server does not know.`);
         const { doc } = rule;
-        const dissolved = doc.groupIds.filter((g) => groups.has(g));
-        const accountIds =
-            doc.accountIds === null
-                ? null
-                : [...doc.accountIds, ...dissolved.flatMap((g) => (contentAccounts.all(g) as { id: number }[]).map((r) => r.id))].filter((a) => !accounts.has(a));
-        const groupIds = [...doc.groupIds.filter((g) => !groups.has(g)), ...dissolved.flatMap((g) => (contentGroups.all(g) as { id: number }[]).map((r) => r.id))].filter((g) => !groups.has(g));
         const next = normalizeRuleDocument({
             ...doc,
             categoryId: doc.categoryId !== null && categories.has(doc.categoryId) ? (what.moveTo ?? null) : doc.categoryId,
-            accountIds,
-            groupIds,
+            accountIds: doc.accountIds?.filter((a) => !accounts.has(a)) ?? null,
             create: doc.create !== null && accounts.has(doc.create.accountId) ? null : doc.create,
         });
         saveRule(db, id, next);

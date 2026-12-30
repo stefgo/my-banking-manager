@@ -90,7 +90,7 @@ export function AddAccountDialog({ offline = false }: { offline?: boolean }) {
                 call(routes.createOfflineAccount, {
                     body: { name: name.trim(), openingBalance: cents!, groupId: group ? Number(group.slice(6)) : null },
                 }),
-            { topics: ["accounts"], ok: (a) => `Offline-Konto „${a.name}“ angelegt` },
+            { topics: ["accounts", "groups"], ok: (a) => `Offline-Konto „${a.name}“ angelegt` },
         );
         if (acc) {
             ui.close();

@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { AlertTriangle, ChevronDown, GripVertical, NotebookPen, Palette, Pencil, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { isClosed, isOffline, routes, type Account, type AccountGroup, type AccountScope, type Category } from "@mbm/shared";
 import { call } from "../lib/api";
+import { changeAccountView } from "../lib/accountView";
 import { useIsSyncing } from "../lib/bank";
 import { useAction } from "../lib/queries";
 import { readLocalSetting, useLocalSetting, writeLocalSetting } from "../lib/localSettings";
@@ -25,10 +26,10 @@ import {
     type CategoryIndex,
     type TreeNode,
 } from "../lib/tree";
-import { addToScope } from "../lib/ruleScope";
+import { addToScope } from "../lib/accountScope";
 import { isCategoryView, viewKind, type TxSearch } from "../lib/search";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
-import { can, useIsAdmin } from "../lib/rights";
+import { useIsAdmin } from "../lib/rights";
 import { ui, useUi } from "../lib/ui";
 import { CatTile, Ic, Tile } from "../components/icons";
 import { BalanceAmt, NewBadge } from "../components/common";
@@ -183,7 +184,7 @@ function useSelect() {
 /** Moving a group or an account: one step among its siblings, or into another group. */
 function useTreeOrder(kind: "group" | "account", id: number, parentId: number | null, index: number, count: number, openMoveTo: () => void): TreeOrder {
     const action = useAction();
-    const to = (i: number) => () => void action.run(() => call(routes.moveTreeNode, { body: { kind, id, parentId, index: i } }), { topics: ["groups", "accounts", "rules"] });
+    const to = (i: number) => () => void action.run(() => call(routes.moveTreeNode, { body: { kind, id, parentId, index: i } }), { topics: ["groups", "accounts"] });
     return { up: index > 0 ? to(index - 1) : undefined, down: index < count - 1 ? to(index + 1) : undefined, moveTo: openMoveTo };
 }
 
@@ -199,8 +200,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
 }) {
     const g = node.group;
     const key = `group:${g.id}` as AccountScope;
-    const admin = useIsAdmin();
-    const editing = useUi((s) => s.editing.acc) && admin;
+    const editing = useUi((s) => s.editing.acc);
     const renaming = useUi((s) => s.renaming === key);
     const collapsedGroups = useLocalSetting("collapsedGroups");
     const collapsed = collapsedGroups.includes(g.id);
@@ -212,7 +212,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
             ? { kind: n.kind as "group" | "account", id: n.id, parentId: g.id, index: 9999 }
             : { kind: n.kind as "group" | "account", id: n.id, parentId, index: targetIndex(n, parentId, index, pos) };
         if (n.kind === "group" && n.id === g.id) return;
-        void action.run(() => call(routes.moveTreeNode, { body }), { topics: ["groups", "accounts", "rules"] });
+        void action.run(() => call(routes.moveTreeNode, { body }), { topics: ["groups", "accounts"] });
     };
     const drop = useDrop("acc", () => true, move);
     const toggle = () => {
@@ -230,7 +230,6 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
             <WithContextMenu items={items}>
                 <div
                     {...treeRowProps({ key, tree: "acc", level: depth + 1, expanded: !collapsed, selected: current, pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
-                    data-locked={admin ? undefined : ""}
                     className={`tr tr-g ${editing ? "edit" : ""} ${current ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                     style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
                     draggable={editing && !renaming}
@@ -285,7 +284,6 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
     search: TxSearch;
 }) {
     const key = `account:${a.id}` as AccountScope;
-    const admin = useIsAdmin();
     const editing = useUi((s) => s.editing.acc);
     const renaming = useUi((s) => s.renaming === key);
     const [styleOpen, setStyleOpen] = useState(false);
@@ -294,7 +292,7 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
     const drop = useDrop("acc", () => false, (n, pos) => {
         if (n.kind === "account" && n.id === a.id) return;
         void action.run(() => call(routes.moveTreeNode, { body: { kind: n.kind as "group" | "account", id: n.id, parentId, index: targetIndex(n, parentId, index, pos === "into" ? "after" : pos) } }), {
-            topics: ["groups", "accounts", "rules"],
+            topics: ["groups", "accounts"],
         });
     });
     const [moveOpen, setMoveOpen] = useState(false);
@@ -308,14 +306,13 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
         <WithContextMenu items={items}>
             <div
                 {...treeRowProps({ key, tree: "acc", level: depth + 1, selected: isChosen(key, picked), pick: (add) => select.account(add ? addToScope(picked, key, groups, accounts) : key) })}
-                data-locked={can(a, "manage") ? undefined : ""}
                 className={`tr tr-a ${isClosed(a) ? "closed" : ""} ${editing ? "edit" : ""} ${isChosen(key, picked) ? "current" : inScope(key, picked, groups, accounts) ? "inscope" : ""} ${drop.cls}`}
                 style={{ "--d": Math.min(depth, MAX_INDENT) } as React.CSSProperties}
-                draggable={admin && editing && !renaming}
+                draggable={editing && !renaming}
                 onDragStart={(e) => e.dataTransfer.setData("mbm/acc", JSON.stringify({ kind: "account", id: a.id, parentId, index } satisfies DragNode))}
-                {...(admin && editing ? drop.handlers : {})}
+                {...(editing ? drop.handlers : {})}
             >
-                {admin && editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
+                {editing && <span className="grip" aria-hidden="true"><Ic icon={GripVertical} size={14} /></span>}
                 <span className="tr-main">
                     {/* With groups around, the symbol lines up with theirs behind the toggle */}
                     {groups.length > 0 && <span className="tw ph" aria-hidden="true" />}
@@ -328,10 +325,10 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
                         kindName={isOffline(a) ? "Offline-Konto" : "Konto"}
                         icon={a.icon}
                         color={a.color}
-                        onChange={(patch) => void action.run(() => call(routes.updateAccount, { params: { id: a.id }, body: { icon: patch.icon, color: patch.color ?? undefined } }), { topics: ["accounts"] })}
+                        onChange={(patch) => changeAccountView(action, a.id, patch)}
                     />
                     {renaming ? (
-                        <RenameInput value={a.name} onSave={(name) => void action.run(() => call(routes.updateAccount, { params: { id: a.id }, body: { name } }), { topics: ["accounts"] })} />
+                        <RenameInput value={a.name} onSave={(name) => changeAccountView(action, a.id, { name })} />
                     ) : (
                         <a
                             className="tr-link"
@@ -607,7 +604,7 @@ function MoveTreePicker({ kind, id, name, parentId, groups, onClose }: { kind: "
             onPick={(v) => {
                 const target = v === "top" ? null : Number(v.slice(6));
                 if (target === parentId) return;
-                void action.run(() => call(routes.moveTreeNode, { body: { kind, id, parentId: target, index: 9999 } }), { topics: ["groups", "accounts", "rules"] });
+                void action.run(() => call(routes.moveTreeNode, { body: { kind, id, parentId: target, index: 9999 } }), { topics: ["groups", "accounts"] });
                 // Show where it went
                 if (target !== null) writeLocalSetting("collapsedGroups", readLocalSetting("collapsedGroups").filter((x) => x !== target));
             }}

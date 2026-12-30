@@ -28,7 +28,6 @@ function EditToggle({ on, label, onToggle }: { on: boolean; label: string; onTog
 
 export function AccountsSection({ search, title = "Konten" }: { search: TxSearch; title?: string }) {
     const editing = useUi((s) => s.editing.acc);
-    const admin = useIsAdmin();
     const action = useAction();
     const groupsQuery = useGroups();
     const accountsQuery = useAccounts();
@@ -53,12 +52,10 @@ export function AccountsSection({ search, title = "Konten" }: { search: TxSearch
                         <Ic icon={Plus} size={14} />
                         Neues Konto
                     </button>
-                    {admin && (
-                        <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createGroupAndRename(action, null)}>
-                            <Ic icon={Plus} size={14} />
-                            Neue Gruppe
-                        </button>
-                    )}
+                    <button className="btn btn-sm btn-ghost justify-self-start" onClick={() => void createGroupAndRename(action, null)}>
+                        <Ic icon={Plus} size={14} />
+                        Neue Gruppe
+                    </button>
                 </>
             )}
         </div>

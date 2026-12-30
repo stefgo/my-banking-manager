@@ -103,6 +103,7 @@ export function announce(events: EventHub, session: Session | null, changes: Cha
     for (const deviceId of changes.signedOut) events.signOutDevice(deviceId);
     if (changes.topics.length) events.changed(...changes.topics);
     if (session && changes.own.length) events.changedForUser(session.userId, session.deviceId, ...changes.own);
+    if (session && changes.user.length) events.changedForUser(session.userId, null, ...changes.user);
     if (session && changes.profile) events.profileChanged(session.userId, session.deviceId);
     for (const userId of changes.access) events.accessChanged(userId);
 }

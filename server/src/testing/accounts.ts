@@ -10,7 +10,7 @@ export function insertBankAccount(db: Db, input: { name?: string; iban?: string 
     const conn = createConnection(db, { blz: "37050299", fintsUrl: "https://bank.example.invalid/", bankName: "Testbank" }, null).id;
     return Number(
         db
-            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at, iban, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', 0, ?, ?, ?)")
+            .prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at, iban, accepts_counters) VALUES (?, ?, ?, ?, 'landmark', 'blue', ?, ?, ?)")
             .run(conn, input.iban ?? `ext-${name}`, input.kind ?? "giro", name, input.createdAt ?? "2026-01-01T00:00:00Z", input.iban ?? null, input.acceptsCounters ? 1 : 0).lastInsertRowid,
     );
 }

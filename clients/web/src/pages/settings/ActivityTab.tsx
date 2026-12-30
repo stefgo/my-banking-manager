@@ -1,6 +1,7 @@
 import { ACTIVITY_RETENTION_MONTHS, activityLabel, retentionLabel, routes, type ActivityRetention } from "@mbm/shared";
 import { useIsAdmin } from "../../lib/rights";
 import { call } from "../../lib/api";
+import { accountText } from "../../lib/activity";
 import { dateTime, plural } from "../../lib/format";
 import { invalidate, useAction, useActivity, useActivitySettings } from "../../lib/queries";
 import { ui } from "../../lib/ui";
@@ -68,7 +69,7 @@ export function ActivityTab() {
                 {entries.map((e) => (
                     <div className="row-item act-entry" key={e.id}>
                         <span>
-                            <b>{activityLabel(e.action)}{e.target ? ` · ${e.target}` : ""}</b>
+                            <b>{activityLabel(e.action)}{e.target ? ` · ${accountText({ name: e.target, ident: e.targetIdent })}` : ""}</b>
                             <small>{dateTime(e.createdAt)} · {e.userName ?? (e.action === "login_failed" ? "Unbekannt" : "System")}{e.details ? ` · ${e.details}` : ""}</small>
                             <ActivityRefs entry={e} />
                         </span>

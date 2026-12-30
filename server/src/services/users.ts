@@ -13,12 +13,19 @@ export interface Actor {
     deviceId: number | null;
 }
 
-/** Writes an entry of the activity log and returns its id. */
-export function logActivity(db: Db, actor: Actor, action: ActivityAction, target: string | null = null, details: string | null = null): number {
+/** An account as the log keeps it: found by its ident, the name for when it is gone. */
+export interface AccountTag {
+    ident: string;
+    name: string;
+}
+
+/** Writes an entry of the activity log and returns its id; `target` is what it is about, an account by its tag. */
+export function logActivity(db: Db, actor: Actor, action: ActivityAction, target: string | AccountTag | null = null, details: string | null = null): number {
+    const [name, ident] = target !== null && typeof target === "object" ? [target.name, target.ident] : [target, null];
     return Number(
         db
-            .prepare("INSERT INTO activity_log (created_at, user_id, user_name, device_id, action, target, details) VALUES (?, ?, ?, ?, ?, ?, ?)")
-            .run(nowIso(), actor.userId, actor.userName, actor.deviceId, action, target, details).lastInsertRowid,
+            .prepare("INSERT INTO activity_log (created_at, user_id, user_name, device_id, action, target, details, account_ident) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+            .run(nowIso(), actor.userId, actor.userName, actor.deviceId, action, name, details, ident).lastInsertRowid,
     );
 }
 

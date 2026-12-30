@@ -814,14 +814,20 @@ export function reconciliation(accountId: number): Reconciliation {
     };
 }
 
+/** Made-up idents that look random and stay the same from run to run. */
+const identOf = (id: number) => String(1_000_000_000 + ((id * 3_830_175_929) % 9_000_000_000));
+
 export const accounts: Account[] = ACCOUNT_SEEDS.map((s) => {
     const own = transactions.filter((t) => t.accountId === s.id);
     const pending = own.filter((t) => t.status === "pending");
     return {
         id: s.id,
+        ident: identOf(s.id),
         kind: s.kind,
         connectionId: s.connectionId,
         name: s.name,
+        accountName: s.name,
+        bankId: s.id === PAYPAL ? "PPX7R2M4K9QTL" : s.cardNumber,
         icon: s.icon,
         color: s.color,
         groupId: s.groupId,
@@ -894,7 +900,8 @@ function targetOf(t: Transaction) {
         categoryPath: categoryPath(t.categoryId),
         uncategorized: t.categoryId === null,
         accountPath: [a.name, ...groupPath(a.groupId)],
-        accountIban: a.iban,
+        accountNumber: a.iban ?? a.bankId,
+        accountIdent: a.ident,
         bookingDate: t.bookingDate,
         bankDate: t.bookingDate,
         accountId: t.accountId,
@@ -927,7 +934,7 @@ const RULES: [string, string, { name?: string; extracts?: RuleExtract[]; edits?:
     ["zweck:Zinsgutschrift", "Zinsen"],
     [`gegenseite:paypal <-0 mandat:${PAYPAL_MANDATE.mandateId}`, "Umbuchung", { name: "PayPal: Lastschriften", create: PAYPAL }],
     ["zweck:Bargeldauszahlung", "Bargeld", { create: CASH }],
-    ["gegenseite:Kreditkartenabrechnung", "Umbuchung", { link: "betrag:gegen abstand:3 konto:Kreditkarte" }],
+    ["gegenseite:Kreditkartenabrechnung", "Umbuchung", { link: `betrag:gegen abstand:3 konto:${identOf(CARD)}` }],
 ];
 
 const parsedRules = RULES.map(([query, category, actions]) => {
@@ -942,7 +949,6 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     query: r.query,
     categoryId: cat(r.category),
     accountIds: null,
-    groupIds: [],
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
     link: r.actions?.link ? { query: r.actions.link } : null,
@@ -963,9 +969,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
 }
 
 function ruleBooking(t: Transaction): RuleBooking {
-    const groupIds: number[] = [];
-    for (let g = groups.find((x) => x.id === accounts.find((a) => a.id === t.accountId)!.groupId); g; g = groups.find((x) => x.id === g!.parentId)) groupIds.push(g.id);
-    return { ...t, groupIds, target: targetOf(t) };
+    return { ...t, target: targetOf(t) };
 }
 
 /** What "Gegenbuchung anlegen" does with booking `t`, as the server works it out. */
@@ -1547,14 +1551,14 @@ export const imports = [
 
 // Bookings the log names, with what changed; the values as the server writes them (raw, names for
 // category and account)
-const nameOfAccount = (id: number) => ACCOUNT_SEEDS.find((a) => a.id === id)!.name;
+const accountOfLog = (id: number) => ({ ident: identOf(id), name: ACCOUNT_SEEDS.find((a) => a.id === id)!.name });
 const findTx = (account: number, date: string, name: string) => transactions.find((t) => t.accountId === account && t.bookingDate === date && t.counterpartyName === name)!;
 const txRef = (t: Transaction, changes: ActivityChange[], snapshot: Partial<ActivitySnapshot> = {}): ActivityRef => ({
     kind: "transaction",
     id: t.id,
     accountId: t.accountId,
     state: "live",
-    snapshot: { account: nameOfAccount(t.accountId), bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, ...snapshot },
+    snapshot: { account: accountOfLog(t.accountId), bookingDate: t.bookingDate, amount: t.amount, counterparty: t.counterpartyName, ...snapshot },
     changes,
 });
 const change = (field: string, before: ActivityValue, after: ActivityValue): ActivityChange => ({ field, before, after });
@@ -1563,7 +1567,7 @@ const MARKET = ["2026-10-15", "2026-10-22", "2026-10-29"].map((day) => findTx(CA
 const MARKET_CHANGED = findTx(CASH, "2026-11-15", "Wochenmarkt");
 const ATM = findTx(GIRO, "2026-11-14", "Geldautomat Hauptstraße");
 const ATM_COUNTER = findTx(CASH, "2026-11-14", "Girokonto");
-const created = (t: Transaction, category: string, counter: string | null): ActivityChange[] => [
+const created = (t: Transaction, category: string, counter: ActivityValue): ActivityChange[] => [
     change("bookingDate", null, t.bookingDate),
     change("amount", null, t.amount),
     change("status", null, t.status),
@@ -1594,7 +1598,7 @@ const ACTIVITY: [string, string, ActivityAction, string | null, string | null, A
         "counter_booking",
         "Bargeld",
         formatSignedCents(ATM_COUNTER.amount),
-        [txRef(ATM_COUNTER, created(ATM_COUNTER, "Umbuchung", nameOfAccount(GIRO))), txRef(ATM, [change("counter", null, nameOfAccount(CASH))])],
+        [txRef(ATM_COUNTER, created(ATM_COUNTER, "Umbuchung", accountOfLog(GIRO))), txRef(ATM, [change("counter", null, accountOfLog(CASH))])],
     ],
     [at("2026-11-01", "12:00:00"), "Alex", "device_created", "MacBook", null, []],
     [
@@ -1603,7 +1607,7 @@ const ACTIVITY: [string, string, ActivityAction, string | null, string | null, A
         "import",
         "Bargeld",
         "kassenbuch-2026.csv: 46 neu, 2 schon vorhanden",
-        [{ kind: "import", id: imports[0]!.id, accountId: CASH, state: "live", snapshot: { name: imports[0]!.fileName, account: nameOfAccount(CASH) }, changes: [] }],
+        [{ kind: "import", id: imports[0]!.id, accountId: CASH, state: "live", snapshot: { name: imports[0]!.fileName, account: accountOfLog(CASH) }, changes: [] }],
     ],
     [at("2026-05-02", "17:40:00"), "Alex", "user_created", "Sam", null, []],
     [at("2026-05-02", "17:12:00"), "Alex", "setup", null, null, []],
@@ -1616,6 +1620,7 @@ export const activity: ActivityEntry[] = ACTIVITY.map(([createdAt, userName, act
     userName,
     action,
     target,
+    targetIdent: ACCOUNT_SEEDS.some((a) => a.name === target) ? identOf(ACCOUNT_SEEDS.find((a) => a.name === target)!.id) : null,
     details,
     refCount: refs.length,
     refs: refs.slice(0, ACTIVITY_REFS_INLINE),

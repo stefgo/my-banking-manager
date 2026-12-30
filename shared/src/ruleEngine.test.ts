@@ -4,14 +4,14 @@ import type { RuleEdit, RuleExtract } from "./schemas/banking.js";
 import { matchTxQuery, parseTxQuery, toTxQueryTarget } from "./txquery.js";
 
 const booking = (over: Partial<Omit<RuleBooking, "target">> = {}): RuleBooking => {
-    const b = { accountId: 1, groupIds: [], counterpartyName: "PayPal Europe", ultimateParty: "", remittance: "Ihr Einkauf bei SPOTIFY", bookingText: "Lastschrift", reference: "", mandateId: "", creditorId: "", ...over };
+    const b = { accountId: 1, counterpartyName: "PayPal Europe", ultimateParty: "", remittance: "Ihr Einkauf bei SPOTIFY", bookingText: "Lastschrift", reference: "", mandateId: "", creditorId: "", ...over };
     return {
         ...b,
-        target: toTxQueryTarget({ counterparty: b.counterpartyName, ultimateParty: b.ultimateParty, remittance: b.remittance, iban: null, amount: -999, category: "", categoryPath: [], uncategorized: true, accountPath: ["Giro"], accountIban: null, bookingDate: "2026-11-01" }),
+        target: toTxQueryTarget({ counterparty: b.counterpartyName, ultimateParty: b.ultimateParty, remittance: b.remittance, iban: null, amount: -999, category: "", categoryPath: [], uncategorized: true, accountPath: ["Giro"], accountNumber: null, bookingDate: "2026-11-01" }),
     };
 };
 let nextId = 1;
-const rule = (query: string, over: Partial<RuleDefinition> = {}): RuleDefinition => ({ id: nextId++, query, categoryId: 7, accountIds: null, groupIds: [], extracts: [], edits: [], ...over });
+const rule = (query: string, over: Partial<RuleDefinition> = {}): RuleDefinition => ({ id: nextId++, query, categoryId: 7, accountIds: null, extracts: [], edits: [], ...over });
 const pattern = (p: string, id = "s1"): RuleExtract => ({ id, input: { field: "remittance" }, type: "pattern", pattern: p });
 const setParty = (value: string): RuleEdit => ({ op: "set", field: "counterparty", value });
 const first = (rules: RuleDefinition[], b = booking()) => evaluateRules(compileRules(rules), b);
@@ -48,18 +48,6 @@ describe("evaluateRules", () => {
         expect(first([only])).toBeNull();
         expect(first([only], booking({ accountId: 2 }))).not.toBeNull();
         expect(first([rule("gegenseite:paypal", { accountIds: [] })])).toBeNull();
-    });
-
-    it("respects the chosen groups, with the groups below them", () => {
-        const only = rule("gegenseite:paypal", { accountIds: [], groupIds: [5] });
-        expect(first([only])).toBeNull();
-        expect(first([only], booking({ groupIds: [6] }))).toBeNull();
-        expect(first([only], booking({ groupIds: [5] }))).not.toBeNull();
-        expect(first([only], booking({ groupIds: [9, 5] }))).not.toBeNull();
-        const both = rule("gegenseite:paypal", { accountIds: [2], groupIds: [5] });
-        expect(first([both], booking({ accountId: 2, groupIds: [6] }))).not.toBeNull();
-        expect(first([both], booking({ accountId: 3, groupIds: [5] }))).not.toBeNull();
-        expect(first([both], booking({ accountId: 3, groupIds: [6] }))).toBeNull();
     });
 
     it("reads the shop as the counterparty and treats foreign text as text", () => {
@@ -127,7 +115,7 @@ describe("the create action", () => {
 
 describe("wildcards without regular expressions", () => {
     const old = (pattern: string, s: string) => new RegExp(pattern.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "."), "s").test(s);
-    const target = (remittance: string) => toTxQueryTarget({ counterparty: "x", remittance, iban: null, amount: 1, category: "", categoryPath: [], uncategorized: true, accountPath: [], accountIban: null, bookingDate: "2026-01-01" });
+    const target = (remittance: string) => toTxQueryTarget({ counterparty: "x", remittance, iban: null, amount: 1, category: "", categoryPath: [], uncategorized: true, accountPath: [], accountNumber: null, bookingDate: "2026-01-01" });
 
     it("finds the same as before", () => {
         const texts = ["", "a", "ab", "aab", "abcabc", "a.b", "xaybz", "aaaa", "b a"];

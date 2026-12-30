@@ -244,8 +244,8 @@ export function ImportReview({ mayCreateCategories,
     const groups = useGroups().data;
     // Built once per preview, not on every key
     const targets = useMemo(() => {
-        const { path, iban } = accountPathOf(accountId, accounts ?? [], groups ?? []);
-        return new Map(rows.map((r) => [r.line, reviewTarget(r, { index, accountPath: path, accountIban: iban })]));
+        const { path, number, ident } = accountPathOf(accountId, accounts ?? [], groups ?? []);
+        return new Map(rows.map((r) => [r.line, reviewTarget(r, { index, accountPath: path, accountNumber: number, accountIdent: ident })]));
     }, [rows, index, accountId, accounts, groups]);
     const { query } = search;
     const shown = useMemo(() => rows.filter((r) => matchesFilter(r, filter) && matchTxQuery(query, targets.get(r.line)!)), [rows, filter, query, targets]);

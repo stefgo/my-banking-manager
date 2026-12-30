@@ -21,22 +21,28 @@ describe("what a user is offered", () => {
 
     it("in the menu of an account is what the level allows, without separators left over", () => {
         signIn("member");
-        expect(labels({ access: "read" })).toEqual(["Alle als gelesen markieren"]);
-        expect(menu({ access: "read" })).toHaveLength(1);
-        expect(labels({ access: "edit" })).toEqual(["Alle als gelesen markieren", "Buchung erfassen", "Importieren …"]);
+        expect(labels({ access: "read" })).toEqual(expect.arrayContaining(["Alle als gelesen markieren", "Anzeigename ändern", "Symbol und Farbe …"]));
+        expect(labels({ access: "read" })).toEqual(expect.arrayContaining(["Nach oben", "Nach unten", "Verschieben nach …"]));
+        expect(labels({ access: "read" })).toHaveLength(6);
+        expect(labels({ access: "edit" })).toEqual(expect.arrayContaining(["Buchung erfassen", "Importieren …"]));
+        expect(labels({ access: "edit" })).not.toContain("Infos bearbeiten …");
         const manage = labels({ access: "manage" });
-        expect(manage).toEqual(expect.arrayContaining(["Umbenennen", "Konto auflösen …", "Konto löschen"]));
+        expect(manage).toEqual(expect.arrayContaining(["Infos bearbeiten …", "Konto auflösen …", "Konto löschen"]));
         expect(manage).not.toContain("Zugriff …");
-        expect(manage).not.toContain("Verschieben nach …");
     });
 
-    it("to administrators only: groups, the order of the tree and the access to accounts", () => {
+    it("to everybody: their groups; to administrators only: the access of an account", () => {
         const group = { id: 1, parentId: null, name: "Haushalt", icon: "folder", color: "blue", position: 0, info: { attributes: [], notes: "", dates: [] } } as Parameters<typeof groupMenu>[0];
         signIn("member");
-        expect(groupMenu(group, action, () => undefined, order)).toEqual([]);
+        expect(groupMenu(group, action, () => undefined, order).map((e) => e.label)).toEqual(expect.arrayContaining(["Umbenennen", "Verschieben nach …", "Gruppe auflösen"]));
         signIn("admin");
-        expect(groupMenu(group, action, () => undefined, order).length).toBeGreaterThan(3);
-        expect(labels({ access: "manage" })).toEqual(expect.arrayContaining(["Zugriff …", "Verschieben nach …"]));
+        expect(labels({ access: "manage" })).toEqual(expect.arrayContaining(["Zugriff …"]));
+    });
+
+    it("offers the name the account started with only where the user has one of their own", () => {
+        signIn("member");
+        expect(labels({ access: "read" })).not.toContain("Ursprünglichen Namen anzeigen");
+        expect(labels({ access: "read", accountName: "Kasse" })).toContain("Ursprünglichen Namen anzeigen");
     });
 
     it("are the settings without rules, links, users and system for a member", () => {

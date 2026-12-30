@@ -4,7 +4,9 @@ import { queryAllows, type QueryMode, type QueryPart } from "../lib/queryMode";
 import { Ic } from "./icons";
 import { Tip } from "./Tip";
 
-type Block = { title: string; rows: [string, string, QueryPart?][] };
+/** "own": a search that knows the own names and groups of the user; "stored": one stored for all users. */
+type RowPart = QueryPart | "own" | "stored";
+type Block = { title: string; rows: [string, string, RowPart?][] };
 
 // A row with a part shows only where the field can use it (lib/queryMode.ts)
 const HELP: Block[] = [
@@ -37,7 +39,8 @@ const HELP: Block[] = [
             ["umsatzart:lastschrift  ·  art:", "nur Umsatzart"],
             ["iban:DE89*", "nur IBAN der Gegenseite"],
             ["mandat:PP-1234*", "nur Mandat einer Lastschrift"],
-            ["konto:giro", "Konto, seine IBAN oder Kontogruppe"],
+            ["konto:giro", "Name, Ident, IBAN oder Kontonummer, Kontogruppe", "own"],
+            ["konto:4830175926", "Ident, IBAN oder Kontonummer; tippe den Namen und wähle den Vorschlag", "stored"],
             ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "category"],
             ["kat=Haushalt", "nur diese Kategorie, ohne Unterkategorien", "category"],
             ["kat:-", "ohne Kategorie", "category"],
@@ -75,7 +78,8 @@ const NOTES: Record<QueryMode, string> = {
 };
 
 /** Overview of the search syntax behind an info button, with only what the field can use. */
-export function QueryHelp({ mode = "search" }: { mode?: QueryMode }) {
+export function QueryHelp({ mode = "search", stored = mode === "rule" || mode === "counter" }: { mode?: QueryMode; stored?: boolean }) {
+    const fits = (part: RowPart | undefined) => !part || (part === "own" ? !stored : part === "stored" ? stored : queryAllows(mode, part));
     return (
         <Popover.Root>
             <Tip label="Suchsyntax">
@@ -89,7 +93,7 @@ export function QueryHelp({ mode = "search" }: { mode?: QueryMode }) {
                 <Popover.Content className="pop-content" align="end" sideOffset={10} collisionPadding={12}>
                     <div className="pop qhelp" role="dialog" aria-label="Suchsyntax">
                         {HELP.map((block) => {
-                            const rows = block.rows.filter(([, , part]) => !part || queryAllows(mode, part));
+                            const rows = block.rows.filter(([, , part]) => fits(part));
                             return (
                                 rows.length > 0 && (
                                     <section key={block.title}>

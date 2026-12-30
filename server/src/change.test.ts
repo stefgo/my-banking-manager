@@ -33,13 +33,14 @@ describe("a change", () => {
             c.log("rules_applied");
             c.touch("rules", "rules");
             c.touchOwn("unread");
+            c.touchUser("groups");
             c.touchProfile();
             c.signOutDevice(7);
             return 42;
         });
         expect(value).toBe(42);
         expect(logged("rules_applied").n).toBe(1);
-        expect(changes).toEqual({ topics: ["activity", "rules"], own: ["unread"], profile: true, signedOut: [7], access: [] });
+        expect(changes).toEqual({ topics: ["activity", "rules"], own: ["unread"], user: ["groups"], profile: true, signedOut: [7], access: [] });
     });
 
     it("assesses the origin of payments once per account and touches what that changes", () => {

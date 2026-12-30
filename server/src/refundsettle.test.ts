@@ -80,7 +80,7 @@ beforeEach(async () => {
     const conn = Number(
         createConnection(db(), { blz: "37050299", fintsUrl: "https://bank.example/", bankName: "Testbank" }, null).id,
     );
-    account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, position, created_at) VALUES (?, 'G', 'giro', 'PayPal', 'wallet', 'blue', 0, ?)").run(conn, NOW).lastInsertRowid);
+    account = Number(db().prepare("INSERT INTO accounts (connection_id, external_id, kind, name, icon, color, created_at) VALUES (?, 'G', 'giro', 'PayPal', 'wallet', 'blue', ?)").run(conn, NOW).lastInsertRowid);
 });
 
 afterEach(async () => {

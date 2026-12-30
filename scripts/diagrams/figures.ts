@@ -28,6 +28,7 @@ const tables: Box[] = [
     table("dashboard_cards", 3, Y1, "d-user"),
     table("passkeys", 4, Y1, "d-user"),
     table("instance_settings", 5, Y0, "d-misc"),
+    table("account_views", 5, Y1, "d-user", ["→ accounts,", "account_groups"]),
     table("import_formats", 6, Y0, "d-misc"),
     table("migrations", 6, Y1, "d-misc"),
 
@@ -40,7 +41,7 @@ const tables: Box[] = [
     table("bank_login_accounts", 2, R3, "d-bank"),
     table("bank_consents", 1, R3, "d-bank"),
 
-    table("account_groups", 3, R1, "d-acc", ["↺ parent_id"]),
+    table("account_groups", 3, R1, "d-acc", ["↺ parent_id, → users"]),
     table("accounts", 3, R2, "d-acc"),
     table("account_sync_state", 3, R0, "d-acc", ["→ accounts"]),
     table("balance_points", 4, R1, "d-acc"),
@@ -61,7 +62,7 @@ const tables: Box[] = [
     table("categories", 6, R2, "d-cat", ["↺ parent_id"]),
     table("uncategorized_slot", 6, R1, "d-cat"),
     table("rules", 6, R3, "d-cat"),
-    table("rule_refs", 6, R4, "d-cat", ["→ categories, accounts,", "account_groups,", "ohne Löschregel"]),
+    table("rule_refs", 6, R4, "d-cat", ["→ categories, accounts,", "ohne Löschregel"]),
 
     table("transfers", 3, R3, "d-ord", ["→ users, bank_logins,", "transactions"]),
     table("standing_orders", 3, R4, "d-ord", ["→ accounts"]),
@@ -76,6 +77,7 @@ const references: Edge[] = [
     { from: "dashboard_cards", to: "users" },
     { from: "passkeys", to: "users" },
     { from: "account_access", to: "users" },
+    { from: "account_views", to: "users" },
     { from: "activity_log", to: "devices", style: "setnull" },
     { from: "activity_refs", to: "activity_log" },
 
@@ -90,7 +92,6 @@ const references: Edge[] = [
     { from: "bank_consents", to: "bank_logins" },
     { from: "accounts", to: "bank_connections", style: "restrict", label: "sperrt Löschen", dx: 6, dy: -14 },
 
-    { from: "accounts", to: "account_groups", style: "setnull" },
     { from: "balance_points", to: "accounts" },
     { from: "transactions", to: "accounts" },
     { from: "transactions", to: "transaction_records", style: "restrict" },

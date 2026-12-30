@@ -9,3 +9,46 @@ dev keeps the text; the stable release from main empties this file again.
 
 Nothing inside an HTML comment is published.
 -->
+
+### Neu
+
+- **Eigene Kontogruppen:** Jeder Benutzer hat jetzt seinen eigenen Kontobaum. Gruppen anlegen, Konten hineinziehen und die
+  Reihenfolge ändern darf jeder, auch wer die Konten nur ansehen darf, und niemand sonst sieht etwas davon. Auch Angaben,
+  Notizen und Termine einer Gruppe gehören dir. Neue Benutzer beginnen ohne Gruppen.
+- **Eigener Anzeigename je Konto:** Name, Symbol und Farbe eines Kontos änderst du jetzt nur noch für dich. Das geht mit
+  jedem Konto, das du siehst, auch wenn du es nur ansehen darfst. „Ursprünglichen Namen anzeigen“ im
+  Kontomenü nimmt deinen Namen wieder zurück.
+- **Ident je Konto:** Jedes Konto hat jetzt eine feste zehnstellige Nummer, die MBM zufällig vergibt und die niemand ändern
+  kann. Sie steht in der Umsatzliste unter dem Namen, ein Klick kopiert sie. Das Protokoll nennt Konten damit und zeigt
+  dazu den Namen, den du dem Konto gegeben hast.
+
+### Geändert
+
+- **Ein Konto lässt sich nicht mehr für alle umbenennen:** Wer keinen eigenen Namen vergibt, sieht den ursprünglichen: den der
+  Bank oder den beim Anlegen eingetragenen.
+- **Regeln gelten für Konten, nicht mehr für Gruppen:** Ein Klick auf eine Gruppe unter „Gilt für“ wählt jetzt die Konten
+  aus, die gerade darin liegen. Legst du später ein Konto in die Gruppe, gilt die Regel dafür erst, wenn du es dort
+  auswählst.
+- **`konto:` in Regeln findet Konten über Ident, IBAN, Kartennummer, Kontonummer oder die Konto-ID von PayPal**, nicht mehr
+  über Namen oder Gruppen. So trifft eine Regel immer dasselbe Konto, egal wer es wie nennt. Tippe weiter den Namen: MBM
+  schlägt das Konto vor und setzt den Ident ein, darunter steht, welches gemeint ist. Dasselbe gilt für „Nie auf Kredit“.
+  Die Suche in den Umsätzen findet Namen, Gruppen und Nummern.
+
+### Behoben
+
+- **Protokoll:** Wer ein Konto mit dem früheren Namen eines fremden Kontos anlegte, konnte im Protokoll Angaben zu dessen
+  gelöschten Buchungen sehen. Der Name spielt dafür keine Rolle mehr.
+
+### Nach dem Update
+
+- Im Protokoll sehen Mitglieder Angaben zu Buchungen und Importen nicht mehr, die schon vor dem Update endgültig gelöscht
+  waren. Zu welchem Konto sie gehörten, lässt sich nicht sicher belegen. Verwalter sehen sie weiter.
+- Jeder sieht seine Konten zunächst so geordnet wie vorher. Der erste Verwalter behält die bisherigen Gruppen, alle anderen
+  bekommen eine Kopie. Bei ihnen klappt die Seitenleiste Gruppen einmalig wieder auf, und Lesezeichen auf eine Gruppe
+  führen ins Leere.
+- Regeln mit Kontogruppen stellt MBM auf die Konten um, die beim Update darin liegen, ebenso `konto:` mit dem Namen einer
+  Gruppe oder eines Kontos: Dort steht danach der Ident. Lässt sich eine Regel nicht umstellen oder
+  bleibt kein Konto übrig, schaltet MBM sie ab. Das Protokoll nennt jede geänderte Regel unter „Regel auf Konten
+  umgestellt“.
+- Regeln, die ein Konto über einen Ausschnitt suchen, etwa mit `konto:{ziel}`, schaltet MBM immer ab: Ein Ausschnitt mit
+  einem Kontonamen findet nichts mehr. Liefert er eine IBAN oder Kontonummer, schalte die Regel einfach wieder ein.

@@ -17,6 +17,7 @@ import { matchTxQuery, type RuleResult } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { notFound, badRequest } from "../errors.js";
 import { readBookings, requireBooking } from "./bookingview.js";
+import { SYSTEM } from "./access.js";
 import { queryTargets } from "./querytarget.js";
 import { notEntry } from "./fundingstore.js";
 import { paidBy } from "./linkstore.js";
@@ -37,7 +38,7 @@ export interface PaidRef {
 }
 
 /** The payments search `paid` finds for a counter booking: in its account, of the opposite amount, not paid by another one. */
-export function paidFinds(db: Db, ref: PaidRef, paid: NonNullable<RuleResult["paid"]>, target = queryTargets(db)): number[] {
+export function paidFinds(db: Db, ref: PaidRef, paid: NonNullable<RuleResult["paid"]>, target = queryTargets(db, SYSTEM)): number[] {
     const at = { amount: ref.amount, date: ref.day, accountId: ref.accountId, values: paid.values };
     // Only the texts take part: a search of a rule never reads stored results
     return readBookings(db, { where: PAYMENTS }, ref.accountId, -ref.amount)
