@@ -994,8 +994,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": null,
-        "categorySource": null,
+        "categoryId": 28,
+        "categorySource": "rule",
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1041,8 +1041,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": null,
-        "categorySource": null,
+        "categoryId": 28,
+        "categorySource": "rule",
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1872,7 +1872,7 @@
       "id": 1,
       "topicId": 2,
       "name": "Umbuchung mit gleicher Referenz",
-      "query": "betrag<=-0,01",
+      "query": "betrag<0",
       "categoryId": null,
       "accountIds": null,
       "extracts": [],
@@ -1897,7 +1897,7 @@
       "id": 2,
       "topicId": 2,
       "name": "Umbuchung mit IBAN",
-      "query": "betrag<=-0,01",
+      "query": "betrag<0",
       "categoryId": null,
       "accountIds": null,
       "extracts": [],
@@ -1992,10 +1992,10 @@
       "position": 2,
       "active": true,
       "supplied": null,
-      "hits": 0,
-      "wins": 0,
+      "hits": 5,
+      "wins": 5,
       "given": {
-        "categories": 0,
+        "categories": 2,
         "linked": 0,
         "created": 0
       }
@@ -2417,7 +2417,7 @@
         "position": 6,
         "flow": "expense",
         "effectiveFlow": "expense",
-        "count": 0,
+        "count": 2,
         "info": {
           "attributes": [],
           "notes": ""
@@ -2439,7 +2439,7 @@
         }
       }
     ],
-    "uncategorized": 25,
+    "uncategorized": 23,
     "none": {
       "parentId": null,
       "position": null

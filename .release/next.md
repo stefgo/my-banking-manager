@@ -37,6 +37,9 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
+  Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch
+  für Regeln: Hast du dort `>0` oder `<0` verwendet, prüfe die Treffer unter Einstellungen → Regeln.
 - **Ein Konto lässt sich nicht mehr für alle umbenennen:** Wer keinen eigenen Namen vergibt, sieht den ursprünglichen: den der
   Bank oder den beim Anlegen eingetragenen.
 - **Regeln gelten für Konten, nicht mehr für Gruppen:** Ein Klick auf eine Gruppe unter „Gilt für“ wählt jetzt die Konten

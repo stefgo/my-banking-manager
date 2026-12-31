@@ -2,7 +2,8 @@
 // (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:
 // herkunft:, also in English: counterparty: purpose: type: mandate: account: category: amount: date:
 // is: origin:), kategorie= for a category without its subcategories, comparisons
-// (> >= < <= =) for amounts and dates (absolute, partial or relative), UND / ODER / NICHT (or
+// (> >= < <= =) for amounts (a sign or 0 tells credits from debits) and dates (absolute, partial or
+// relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
 // UND; UND binds stronger than ODER.
 //
@@ -693,7 +694,8 @@ function amountNode(op: Cmp, value: string, at: number): TxQueryNode {
         const hint = parseDateSpec(value) ? ` – für ein Datum: datum${op}${value}` : "";
         throw new QueryError(`„${value}“ ist kein gültiger Betrag${hint}`, at);
     }
-    const signed = /^[+\-−–]/.test(value.trim()) || cents < 0;
+    // Without a sign both directions count. 0 is where they part: <0 are the debits, >0 the credits
+    const signed = /^[+\-−–]/.test(value.trim()) || cents <= 0;
     return { k: "amount", op, cents: signed ? cents : Math.abs(cents), signed };
 }
 

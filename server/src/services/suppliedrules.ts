@@ -10,8 +10,8 @@ export const SUPPLIED_TOPIC = "Umbuchungen";
 
 const link = (name: string, query: string): RuleDocument => ({
     name,
-    // Only the debit searches; without a sign the amount would count for both directions
-    query: "betrag<=-0,01",
+    // Only the debit searches
+    query: "betrag<0",
     categoryId: null,
     accountIds: null,
     extracts: [],

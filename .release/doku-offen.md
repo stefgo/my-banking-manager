@@ -15,3 +15,4 @@ whether fixtures.ts or the diagrams need it. Example:
 - Umsätze verknüpfen und Einstellungen → Verknüpfungen: Regel je Paar, Zahl je Regel, „Ohne Regel“ (guide/einstellungen.md, Bilder der beiden Seiten, fixtures.ts counterLinkSummary)
 - development.md: Ablauf beim Abruf (counterByRules, planCounters in rulelink.ts statt fester Merkmale)
 - Regeln: „Welche Regeln wirken?“ in den Umsatzdetails, „Weg durch alle Regeln“ in der Probe, Zahlen aus dem Bestand in der Regelliste (guide/umsaetze.md, guide/kategorien-regeln.md; Bilder Umsatzdetails, einstellungen-regeln, einstellungen-regel-*; fixtures.ts: Weg in testRule, Route rulePath)
+- Suchsyntax: `<0` Ausgaben, `>0` Eingänge, ohne Vorzeichen sonst beide Richtungen (guide/umsaetze.md, Tabelle der Suche; Bild der Suchhilfe); mitgelieferte Umbuchungsregeln mit `betrag<0`

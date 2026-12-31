@@ -60,6 +60,7 @@ const HELP: Block[] = [
         rows: [
             [">50  ·  <=12,99  ·  =12,99", "Betrag, Eingänge und Ausgaben"],
             ["<-100  ·  >+1000", "nur Ausgaben / nur Eingänge"],
+            ["<0  ·  >0", "alle Ausgaben / alle Eingänge"],
             ["datum:3.2026  ·  datum:2026", "im März 2026 / im Jahr 2026"],
             ["datum>=1.3.2026  ·  datum<2026", "ab dem Tag / vor 2026"],
             ["datum:-30t  ·  -2w  ·  -3m  ·  -1j", "letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr", "relative"],

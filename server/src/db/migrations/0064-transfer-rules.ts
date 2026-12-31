@@ -25,7 +25,7 @@ export const transferRules: Migration = {
         const at = new Date().toISOString();
         const add = db.prepare("INSERT INTO rules (topic_id, position, active, definition, version, supplied, created_at, updated_at) VALUES (?, ?, 1, ?, 2, ?, ?, ?)");
         RULES.forEach((r, i) => {
-            const definition = { name: r.name, query: "betrag<=-0,01", categoryId: null, accountIds: null, extracts: [], edits: [], link: { query: r.link, several: "nearest" }, create: null };
+            const definition = { name: r.name, query: "betrag<0", categoryId: null, accountIds: null, extracts: [], edits: [], link: { query: r.link, several: "nearest" }, create: null };
             add.run(topic, i, JSON.stringify(definition), r.key, at, at);
         });
     },

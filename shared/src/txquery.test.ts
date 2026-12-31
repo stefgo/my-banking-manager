@@ -283,6 +283,19 @@ describe("amounts", () => {
         expect(matches(">+1000")).toBe(false);
         expect(matches(">1.000", salary)).toBe(true);
         expect(matches(">2.500,01", salary)).toBe(false);
+        // The size alone, in both directions
+        expect(matches("<5000")).toBe(true);
+        expect(matches("<5000", salary)).toBe(true);
+    });
+
+    it("parts debits and credits at 0, with and without a sign", () => {
+        const zero = { ...base, amount: 0 };
+        const hits = (q: string) => [base, zero, salary].map((b) => matches(q, b));
+        for (const q of ["<0", "betrag<0", "betrag:<0", "betrag<0,00", "betrag<-0", "betrag<+0"]) expect(hits(q), q).toEqual([true, false, false]);
+        for (const q of [">0", "betrag>0", "betrag>+0"]) expect(hits(q), q).toEqual([false, false, true]);
+        expect(hits("betrag<=0")).toEqual([true, true, false]);
+        expect(hits("betrag>=0")).toEqual([false, true, true]);
+        expect(hits("betrag=0")).toEqual([false, true, false]);
     });
 });
 
