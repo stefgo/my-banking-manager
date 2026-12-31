@@ -1,7 +1,7 @@
 // Search syntax of the transaction list and of category rules: words, quoted phrases, wildcards
 // (* ?), fields (gegenseite: zweck: umsatzart: iban: mandat: konto: kategorie: betrag: datum: ist:
-// herkunft:, also in English: counterparty: purpose: type: mandate: account: category: amount: date:
-// is: origin:), kategorie= for a category without its subcategories, comparisons
+// herkunft: regel:, also in English: counterparty: purpose: type: mandate: account: category: amount: date:
+// is: origin: rule:), kategorie= for a category without its subcategories, regel= for the whole name of a rule, comparisons
 // (> >= < <= =) for amounts (a sign or 0 tells credits from debits) and dates (absolute, partial or
 // relative), UND / ODER / NICHT (or
 // AND / OR / NOT, upper case only), "-" for NICHT and parentheses. Whitespace between terms means
@@ -36,7 +36,7 @@ export function quoteTxQueryValue(s: string): string {
 
 /** "ownCategory": the booking's own category alone, without its parents (kategorie=). */
 type TextField = "counterparty" | "remittance" | "bookingText" | "iban" | "mandate" | "account" | "category" | "ownCategory" | "amount";
-type QueryField = TextField | "date" | "flag" | "origin";
+type QueryField = TextField | "date" | "flag" | "origin" | "rule";
 type Cmp = ">" | ">=" | "<" | "<=" | "=";
 
 export type TxQueryNode =
@@ -59,6 +59,8 @@ export type TxQueryNode =
     | { k: "paid" }
     /** Decided by the matcher of the origin of payments with this source (herkunft:). */
     | { k: "origin"; source: FundingSource }
+    /** In a pair a rule with this name linked or made (regel: a part of the name, regel= the whole). */
+    | { k: "rule"; test: (s: string) => boolean }
     /** The matcher left its case open, or would decide it differently today (ist:herkunft-offen). */
     | { k: "fundingOpen" }
     /** Counter mode: the opposite amount of the booking the rule hit. */
@@ -136,6 +138,8 @@ export interface TxQueryTarget {
     /** A counter booking paid this payment: whole, or part (the rest came from the balance); null: none. */
     paidShare: "whole" | "part" | null;
     fundingOpen: boolean;
+    /** Name of the rule that linked or made the pair; "" without one. */
+    counterRule: string;
     /** Further texts only a word without field searches (references of an import line). */
     extra: string[];
 }
@@ -210,6 +214,8 @@ export interface TxQueryInput {
     paidShare?: "whole" | "part" | null;
     /** The matcher left the case open or would decide it differently today (for `ist:herkunft-offen`); rules never see it. */
     fundingOpen?: boolean;
+    /** Name of the rule that linked or made the pair (for `regel:`); rules never see it. */
+    counterRule?: string | null;
     /** Further texts only a word without field searches (references of an import line). */
     extra?: string[];
 }
@@ -256,6 +262,7 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         origin: t.origin ?? null,
         paidShare: t.paidShare ?? null,
         fundingOpen: t.fundingOpen ?? false,
+        counterRule: foldText(t.counterRule ?? "").trim(),
         extra: (t.extra ?? []).filter(Boolean).map(foldText),
     };
 }
@@ -338,6 +345,8 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.origin === node.source || (node.source === "debit" && t.paidShare !== null) || (node.source === "balance" && t.paidShare === "part");
         case "fundingOpen":
             return t.fundingOpen;
+        case "rule":
+            return t.counterRule !== "" && node.test(t.counterRule);
         case "amount": {
             const v = node.signed ? t.amount : Math.abs(t.amount);
             return compare(v, node.op, node.cents);
@@ -583,6 +592,7 @@ const FIELDS: Record<string, QueryField> = {
     datum: "date",
     ist: "flag",
     herkunft: "origin",
+    regel: "rule",
 };
 
 /** English names of the fields; the parser reads them like the German ones. */
@@ -598,6 +608,7 @@ const FIELDS_EN: Record<string, QueryField> = {
     date: "date",
     is: "flag",
     origin: "origin",
+    rule: "rule",
 };
 
 const ALL_FIELDS: Record<string, QueryField> = { ...FIELDS, ...FIELDS_EN };
@@ -897,6 +908,8 @@ class Lexer {
         if (field === "flag" && this.noFlags) throw new QueryError(this.noFlags, at);
         if (field === "origin" && this.rule) throw new QueryError("herkunft: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
         if (field === "origin" && this.noFlags) throw new QueryError(this.noFlags.replace("ist:", "herkunft:"), at);
+        if (field === "rule" && this.rule) throw new QueryError("regel: geht in Regeln nicht, weil Regeln nur die Werte der Bank sehen", at);
+        if (field === "rule" && this.noFlags) throw new QueryError(this.noFlags.replace("ist:", "regel:"), at);
         let op = f[2] as Cmp | ":";
         let rest = glued ? "" : f[3]!;
         // betrag:>50 is the same as betrag>50
@@ -912,6 +925,13 @@ class Lexer {
             const value = this.value(rest, `${name}${op}`, at);
             if (value.trim() === "-" || foldText(value).trim() === "ohne kategorie") this.tokens.push({ t: "term", at, node: { k: "nocat" } });
             else this.tokens.push({ t: "term", at, node: textNode("ownCategory", value) });
+            return;
+        }
+        // regel=Name: the whole name, every character as it is
+        if (field === "rule") {
+            if (op !== "=" && op !== ":") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}; nur die Regel mit genau diesem Namen: ${name}=…`, at);
+            const pattern = foldText(this.value(rest, `${name}${op}`, at)).trim();
+            this.tokens.push({ t: "term", at, node: { k: "rule", test: op === "=" ? (s) => s === pattern : matcher(pattern) } });
             return;
         }
         if (op !== ":" && field === "category") throw new QueryError(`Vergleiche gehen nur bei betrag und datum, nicht bei ${name}; nur die Kategorie ohne Unterkategorien: ${name}=…`, at);
