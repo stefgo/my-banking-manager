@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+- Regeln: Themen mit Einstellung, Schalter, Ziehen, „Thema ausführen“, Zeile „Thema“ im Formular (guide/kategorien-regeln.md, guide/einstellungen.md; Bilder einstellungen-regeln, einstellungen-regel-gegenbuchung, einstellungen-regel-anlegen, einstellungen-regel-bearbeiten; fixtures.ts mit mehreren Themen)
+- development.md: Reihenfolge der Regeln je Thema (evaluateTopics), wo dort „erste passende Regel“ steht

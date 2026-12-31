@@ -55,6 +55,7 @@ import { permissions } from "./0059-permissions.js";
 import { accountIdent } from "./0060-account-ident.js";
 import { ruleAccounts } from "./0061-rule-accounts.js";
 import { accountTree } from "./0062-account-tree.js";
+import { ruleTopics } from "./0063-rule-topics.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -2685,6 +2686,30 @@ describe("0062-account-tree", () => {
         expect(() => db.exec("UPDATE account_groups SET parent_id = 2 WHERE id = 10")).toThrow(/FOREIGN KEY/);
         db.exec("DELETE FROM users WHERE id = 3");
         expect(group(3)).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0063-rule-topics", () => {
+    it("puts every rule into one topic of mode first, in its order", () => {
+        const db = before(ruleTopics);
+        const add = db.prepare("INSERT INTO rules (id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, ?, '{}', 2, ?, ?)");
+        for (const [id, position, active] of [[3, 0, 1], [1, 1, 0], [9, 2, 1]]) add.run(id, position, active, T0, T0);
+        db.exec(`
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Essen', 'tag', 'green', 0);
+            INSERT INTO rule_refs (rule_id, role, category_id) VALUES (3, 'category', 1);
+            DELETE FROM rules WHERE id = 9;
+        `);
+        applyMigration(db, ruleTopics);
+        expect(db.prepare("SELECT * FROM rule_topics").all()).toEqual([{ id: 1, name: "Allgemein", mode: "first", active: 1, position: 0 }]);
+        expect(db.prepare("SELECT id, topic_id, position, active, updated_at FROM rules ORDER BY position").all()).toEqual([
+            { id: 3, topic_id: 1, position: 0, active: 1, updated_at: T0 },
+            { id: 1, topic_id: 1, position: 1, active: 0, updated_at: T0 },
+        ]);
+        expect(db.prepare("SELECT rule_id FROM rule_refs").all()).toEqual([{ rule_id: 3 }]);
+        expect(() => db.exec("DELETE FROM rule_topics")).toThrow();
+        // An id never comes back
+        expect(db.prepare("INSERT INTO rules (topic_id, position, definition, version, created_at, updated_at) VALUES (1, 9, '{}', 2, ?, ?)").run(T0, T0).lastInsertRowid).toBe(10);
         db.close();
     });
 });

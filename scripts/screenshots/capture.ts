@@ -472,6 +472,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listAccounts: () => fx.accounts,
     listCategories: () => fx.categoryList,
     listRules: () => fx.rules,
+    listRuleTopics: () => fx.ruleTopics,
     testRule: (r) => fx.testRule(r.body as Parameters<typeof fx.testRule>[0]),
     listTransactions: (r) => fx.listTransactions(r.query as unknown as fx.TxQuery),
     unreadCounts: () => fx.unreadCounts(),

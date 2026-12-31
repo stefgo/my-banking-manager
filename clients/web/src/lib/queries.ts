@@ -93,6 +93,8 @@ export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn:
 export const useRules = (opts: { fresh?: boolean } = {}) =>
     // The rules are the administrators'; a member works without them
     useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true, enabled: useMe(true).data?.role === "admin" });
+/** The topics of the rules in their order; administrators only. */
+export const useRuleTopics = () => useQuery({ queryKey: ["rules", "topics"], queryFn: () => call(routes.listRuleTopics), enabled: useMe(true).data?.role === "admin" });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });
 /** The levels of the members on the accounts; administrators only. */
 export const useAccess = () => useQuery({ queryKey: ["users", "access"], queryFn: () => call(routes.listAccess) });

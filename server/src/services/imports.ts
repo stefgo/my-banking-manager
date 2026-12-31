@@ -1,4 +1,4 @@
-import { columnsFromFormat, duplicateKey, evaluateRules, formatFromColumns, guessColumns, IMPORT_FIELDS, isReturnText, mapFormatRows, matchFormat, missingColumns, readCsv, readWithFormat, REFERENCE_KINDS, referenceMatch, ROTATING_COLORS, sameCounterparty, sameReference, type ColumnMap, type ImportFillField, type ImportFormatDefinition, type ImportPreview, type ImportRecord, type ImportRow } from "@mbm/shared";
+import { columnsFromFormat, duplicateKey, evaluateTopics, formatFromColumns, guessColumns, IMPORT_FIELDS, isReturnText, mapFormatRows, matchFormat, missingColumns, readCsv, readWithFormat, REFERENCE_KINDS, referenceMatch, ROTATING_COLORS, sameCounterparty, sameReference, type ColumnMap, type ImportFillField, type ImportFormatDefinition, type ImportPreview, type ImportRecord, type ImportRow } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
@@ -6,7 +6,7 @@ import { requireAccount } from "./accounts.js";
 import { createCategory } from "./categories.js";
 import { formatCandidates } from "./importFormats.js";
 import { csvRaw, rawText } from "./rawdata.js";
-import { activeRules, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredResult } from "./rules.js";
+import { activeTopics, ruleBookings, writeRuleCategories, writeRuleTexts, type StoredOutcome } from "./rules.js";
 import { dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { accountFilter, type Viewer } from "./access.js";
 import { markNew } from "./unread.js";
@@ -18,7 +18,7 @@ interface Planned extends ImportRow {
     categorySource: "rule" | "auto" | null;
     ruleId: number | null;
     /** New row: what the rules make of it; written after the returns are linked. */
-    ruleResult: StoredResult | null;
+    ruleResult: StoredOutcome | null;
     missing: MissingCategory | null;
     /** Duplicate: the booking already stored, its category and how the file's category compares. */
     storedId: number | null;
@@ -208,7 +208,7 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
         }
     }
     const categories = db.prepare("SELECT id, parent_id AS parentId, name FROM categories").all() as CategoryRef[];
-    const rules = activeRules(db);
+    const topics = activeTopics(db);
     const book = ruleBookings(db);
     const storedCategories = db.prepare("SELECT category_id FROM transaction_categories WHERE transaction_id = ?").pluck();
     const rows = parsed.map((r): Planned => {
@@ -225,8 +225,8 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
         // The bank delivers pending bookings itself and replaces them; one from a file would stay
         if (r.pending && isBankAccount) return { ...r, state: "invalid", ...NO_CATEGORY, error: "Vorgemerkte Umsätze kommen bei Bankkonten vom Abruf." };
         // The rules also run on a row with a category of its own, for its texts
-        const ruleResult = evaluateRules(
-            rules,
+        const ruleResult = evaluateTopics(
+            topics,
             book({
                 accountId,
                 bookingDate: r.date,
@@ -245,8 +245,8 @@ function plan(db: Db, accountId: number, content: string, selection: ImportSelec
         if (fromFile) return { ...r, state: "new", ...NO_CATEGORY, categoryId: fromFile, categorySource: "auto", ruleResult };
         // Unless missing categories get created, the rules decide
         const missing = r.category ? missingCategory(r.category, separator) : null;
-        const ruleCategory = ruleResult?.categoryId ?? null;
-        return { ...r, state: "new", ...NO_CATEGORY, categoryId: ruleCategory, categorySource: ruleCategory !== null ? "rule" : null, ruleId: ruleCategory !== null ? ruleResult!.rule.id : null, ruleResult, missing };
+        const ruleCategory = ruleResult?.category ?? null;
+        return { ...r, state: "new", ...NO_CATEGORY, categoryId: ruleCategory?.id ?? null, categorySource: ruleCategory ? "rule" : null, ruleId: ruleCategory?.rule.id ?? null, ruleResult, missing };
     });
     return { header: table.header, columns: columnsFromFormat(format, table.header), format, formatKey, rows, cells: table.rows };
 }
@@ -342,8 +342,8 @@ export function previewImport(db: Db, accountId: number, content: string, select
             counterpartyAccount: r.counterpartyAccount,
             counterpartyBankCode: r.counterpartyBankCode,
             purpose: r.purpose,
-            shownName: r.ruleResult?.counterparty ?? null,
-            shownPurpose: r.ruleResult?.remittance ?? null,
+            shownName: r.ruleResult?.counterparty?.value ?? null,
+            shownPurpose: r.ruleResult?.remittance?.value ?? null,
             bookingText: r.bookingText,
             fillsBookingText: r.fillsBookingText,
             reference: r.reference,
@@ -416,7 +416,7 @@ export function commitImport(
     );
     const insertCat = db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) VALUES (?, ?, ?, ?, ?)");
     const ids: number[] = [];
-    const ruleResults = new Map<number, StoredResult>();
+    const ruleResults = new Map<number, StoredOutcome>();
     // The row of the file as it was read, before the format's steps
     const rawOf = (r: Planned): string | null => rawText(csvRaw(r.line, p.header, p.cells[r.line - 1] ?? []));
     for (const r of fresh) {

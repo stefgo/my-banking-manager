@@ -185,7 +185,7 @@ describe("running rules", () => {
         expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.hits, r.wins])).toEqual([[1, 1], [2, 1]]);
         const plan = await preview("empty", low.id);
         expect(plan.items.map((i) => i.remittance)).toEqual(["Ihr Einkauf bei SPOTIFY"]);
-        expect(plan.items[0]!.ruleId).toBe(low.id);
+        expect(plan.items[0]!.changes[0]!.ruleId).toBe(low.id);
         expect(top.id).not.toBe(low.id);
     });
 

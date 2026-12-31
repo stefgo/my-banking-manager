@@ -1498,6 +1498,36 @@ components:
           description: "Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders and {name} for extracted values"
       required:
         - query
+    RuleTopic:
+      type: object
+      properties:
+        id:
+          type: integer
+          exclusiveMinimum: 0
+          maximum: 9007199254740991
+        name:
+          type: string
+        mode:
+          description: "first: only the first rule of the topic that hits acts. all: every rule that hits"
+          anyOf:
+            - type: string
+              enum:
+                - first
+                - all
+            - type: string
+        active:
+          type: boolean
+          description: "false: none of its rules acts"
+        position:
+          type: integer
+          minimum: -9007199254740991
+          maximum: 9007199254740991
+      required:
+        - id
+        - name
+        - mode
+        - active
+        - position
     SyncRun:
       type: object
       properties:
@@ -11459,7 +11489,7 @@ paths:
   /api/rules:
     get:
       operationId: listRules
-      summary: Rules in the order they are tried
+      summary: Rules in the order they are tried, topic by topic
       tags:
         - Categories
       security:
@@ -11537,10 +11567,16 @@ paths:
                       type: integer
                       exclusiveMinimum: 0
                       maximum: 9007199254740991
+                    topicId:
+                      type: integer
+                      exclusiveMinimum: 0
+                      maximum: 9007199254740991
+                      description: The topic it belongs to
                     position:
                       type: integer
                       minimum: -9007199254740991
                       maximum: 9007199254740991
+                      description: Place among the rules of its topic
                     active:
                       type: boolean
                     hits:
@@ -11552,7 +11588,7 @@ paths:
                       type: integer
                       minimum: -9007199254740991
                       maximum: 9007199254740991
-                      description: Bookings where it is the first active rule that hits
+                      description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
                   required:
                     - name
                     - query
@@ -11563,6 +11599,7 @@ paths:
                     - link
                     - create
                     - id
+                    - topicId
                     - position
                     - active
                     - hits
@@ -11637,6 +11674,11 @@ paths:
                     - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
                       $ref: "#/components/schemas/RuleCreate"
                     - type: "null"
+                topicId:
+                  description: "Its topic; missing: that of `before`, else the first one"
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
                 before:
                   type:
                     - integer
@@ -11644,7 +11686,7 @@ paths:
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
                   default: null
-                  description: "The rule it goes in front of, moving that one and those after it down; null: after all others"
+                  description: "The rule of the same topic it goes in front of, moving that one and those after it down; null: after all others of the topic"
               required:
                 - query
       responses:
@@ -11717,10 +11759,16 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
+                  topicId:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                    description: The topic it belongs to
                   position:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                    description: Place among the rules of its topic
                   active:
                     type: boolean
                   hits:
@@ -11732,7 +11780,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                    description: Bookings where it is the first active rule that hits
+                    description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
                 required:
                   - name
                   - query
@@ -11743,6 +11791,7 @@ paths:
                   - link
                   - create
                   - id
+                  - topicId
                   - position
                   - active
                   - hits
@@ -11821,6 +11870,11 @@ paths:
                     - type: "null"
                 active:
                   type: boolean
+                topicId:
+                  description: "Another topic: the rule goes after all others there"
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
       responses:
         "200":
           description: OK
@@ -11891,10 +11945,16 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
+                  topicId:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                    description: The topic it belongs to
                   position:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
+                    description: Place among the rules of its topic
                   active:
                     type: boolean
                   hits:
@@ -11906,7 +11966,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                    description: Bookings where it is the first active rule that hits
+                    description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
                 required:
                   - name
                   - query
@@ -11917,6 +11977,7 @@ paths:
                   - link
                   - create
                   - id
+                  - topicId
                   - position
                   - active
                   - hits
@@ -11965,7 +12026,216 @@ paths:
   /api/rules/order:
     put:
       operationId: orderRules
-      summary: Reorder the rules
+      summary: Reorder the rules of a topic, or move rules into it
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                topicId:
+                  description: "The topic to order; missing: the first one"
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                ids:
+                  type: array
+                  items:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  description: Every rule of the topic once, in the new order; rules of other topics among them move here
+              required:
+                - ids
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/rule-topics:
+    get:
+      operationId: listRuleTopics
+      summary: Topics of the rules in the order they run
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  description: A group of rules; all topics run in their order
+                  $ref: "#/components/schemas/RuleTopic"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: createRuleTopic
+      summary: Add a topic after all others
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                mode:
+                  default: first
+                  type: string
+                  enum:
+                    - first
+                    - all
+                  description: "first: only the first rule of the topic that hits acts. all: every rule that hits"
+              required:
+                - name
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                description: A group of rules; all topics run in their order
+                $ref: "#/components/schemas/RuleTopic"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/rule-topics/{id}:
+    patch:
+      operationId: updateRuleTopic
+      summary: Rename a topic, change its mode, switch it on or off
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 60
+                mode:
+                  type: string
+                  enum:
+                    - first
+                    - all
+                  description: "first: only the first rule of the topic that hits acts. all: every rule that hits"
+                active:
+                  type: boolean
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                description: A group of rules; all topics run in their order
+                $ref: "#/components/schemas/RuleTopic"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    delete:
+      operationId: deleteRuleTopic
+      summary: Delete a topic; its rules move to another one
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+        - name: moveTo
+          in: query
+          required: false
+          schema:
+            description: The topic its rules move to, after those there; needed while it has rules
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok:
+                    type: boolean
+                    const: true
+                required:
+                  - ok
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /api/rule-topics/order:
+    put:
+      operationId: orderRuleTopics
+      summary: Reorder the topics
       tags:
         - Categories
       security:
@@ -11984,6 +12254,7 @@ paths:
                     type: integer
                     exclusiveMinimum: 0
                     maximum: 9007199254740991
+                  description: Every topic once
               required:
                 - ids
       responses:
@@ -12075,6 +12346,11 @@ paths:
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
+                topicId:
+                  description: "The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first one"
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
               required:
                 - query
       responses:
@@ -12104,7 +12380,7 @@ paths:
                     type: integer
                     minimum: -9007199254740991
                     maximum: 9007199254740991
-                    description: Hits no rule further up takes
+                    description: Hits the draft has a part in
                   takenBy:
                     type: array
                     items:
@@ -12152,6 +12428,7 @@ paths:
                             type: string
                           description: Extracted values
                         newCounterparty:
+                          description: "After the draft, built on the changes of rules further up; null: the draft changes nothing"
                           type:
                             - string
                             - "null"
@@ -12168,7 +12445,7 @@ paths:
                             - "null"
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
-                          description: The rule further up that takes this booking
+                          description: The rule further up that leaves the draft nothing to do for this booking
                         counter:
                           type:
                             - object
@@ -12329,7 +12606,15 @@ paths:
           in: query
           required: false
           schema:
-            description: Only bookings this rule wins in a full run
+            description: Only bookings this rule has a part in, and the fields it decides
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+        - name: topicId
+          in: query
+          required: false
+          schema:
+            description: The same for all rules of a topic; ruleId goes first
             type: integer
             exclusiveMinimum: 0
             maximum: 9007199254740991
@@ -12385,13 +12670,6 @@ paths:
                         split:
                           type: boolean
                           description: A split booking; rules never replace its categories
-                        ruleId:
-                          type:
-                            - integer
-                            - "null"
-                          exclusiveMinimum: 0
-                          maximum: 9007199254740991
-                          description: The rule that wins; null when a reset has no rule
                         changes:
                           minItems: 1
                           type: array
@@ -12432,12 +12710,20 @@ paths:
                               selected:
                                 type: boolean
                                 description: Chosen at first
+                              ruleId:
+                                type:
+                                  - integer
+                                  - "null"
+                                exclusiveMinimum: 0
+                                maximum: 9007199254740991
+                                description: The rule the value is from; null for a reset
                             required:
                               - field
                               - kind
                               - before
                               - after
                               - selected
+                              - ruleId
                         counter:
                           type:
                             - object
@@ -12495,7 +12781,6 @@ paths:
                         - remittance
                         - manual
                         - split
-                        - ruleId
                         - changes
                         - counter
                     description: Every change, newest first
@@ -12534,6 +12819,11 @@ paths:
               type: object
               properties:
                 ruleId:
+                  description: As in the preview
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                topicId:
                   description: As in the preview
                   type: integer
                   exclusiveMinimum: 0

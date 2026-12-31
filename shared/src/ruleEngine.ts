@@ -1,10 +1,13 @@
-// What a rule does to a booking. Rules run from top to bottom and the first one that hits wins: its
-// account fits, its query matches and every value its actions need was found. Conditions and
-// extracts read the bank's values only, so the same booking gives the same result for the same
-// rules, whatever is stored. Pure functions, shared by the server and the web client.
+// What the rules do to a booking. Rules are grouped in topics, which all run from top to bottom. A
+// rule hits when its account fits, its query matches and every value its actions need was found. In a
+// topic of mode "first" only the first rule that hits acts, in one of mode "all" every one. For what
+// they give, one order holds throughout: the uppermost rule with a category or a counter booking
+// decides it, text changes build on each other. Conditions and extracts read the bank's values only,
+// so whether a rule hits never depends on another one or on what is stored. Pure functions, shared by
+// the server and the web client.
 
 import { partKey, REST_PART, runKeywords, runSeparator } from "./importFormat.js";
-import type { RuleEdit, RuleExtract, RuleSourceField } from "./schemas/banking.js";
+import type { RuleEdit, RuleExtract, RuleSourceField, RuleTopicMode } from "./schemas/banking.js";
 import { cleanValue, parsePattern, parseTemplate, renderTemplate, runPattern, type PatternPart, type TemplatePart } from "./textExtract.js";
 import { matchTxQuery, parseTxQuery, txQueryParts, type TxQueryNode, type TxQueryTarget } from "./txquery.js";
 
@@ -80,7 +83,7 @@ export interface CompiledRule<R extends RuleDefinition = RuleDefinition> {
 export interface RuleResult<R extends RuleDefinition = RuleDefinition> {
     rule: R;
     categoryId: number | null;
-    /** The new text; null where the rule leaves the bank's value. */
+    /** The new text; null where the rule leaves the text as it was. */
     counterparty: string | null;
     remittance: string | null;
     /** Every value the rule found, for the sample in the rule form. */
@@ -271,8 +274,8 @@ function replaceText(value: string, text: string, by: string): string {
     return out + value.slice(from);
 }
 
-function applyEdits(c: CompiledRule, field: RuleEdit["field"], bank: string, value: (name: string) => string | undefined): string | null {
-    let current = bank;
+function applyEdits(c: CompiledRule, field: RuleEdit["field"], start: string, value: (name: string) => string | undefined): string | null {
+    let current = start;
     for (const e of c.edits) {
         if (e.field !== field) continue;
         let next: string;
@@ -294,8 +297,13 @@ const accountFits = (c: CompiledRule, b: RuleBooking): boolean => !c.accounts ||
 /** Does a rule's account and query fit this booking? */
 export const ruleConditionHits = (c: CompiledRule, b: RuleBooking): boolean => accountFits(c, b) && matchTxQuery(c.node, b.target);
 
-/** The result of one rule; null when it does not hit. */
-export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: RuleBooking): RuleResult<R> | null {
+/** The texts a rule changes, as the rules before it left them. */
+export type RuleTexts = Record<RuleEdit["field"], string>;
+
+export const bankTexts = (b: RuleBooking): RuleTexts => ({ counterparty: b.ultimateParty || b.counterpartyName, remittance: b.remittance });
+
+/** The result of one rule; null when it does not hit. Its text changes start from `texts`, by default the bank's. */
+export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: RuleBooking, texts: RuleTexts = bankTexts(b)): RuleResult<R> | null {
     if (!ruleConditionHits(c, b)) return null;
     const { named } = runExtracts(c, b);
     const party = b.ultimateParty || b.counterpartyName;
@@ -304,16 +312,16 @@ export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: Ru
     // A value an action needs is missing or empty: the rule does not hit at all
     if (c.needed.some((n) => !value(n))) return null;
     const hasEdit = (field: RuleEdit["field"]) => c.edits.some((e) => e.field === field);
-    const result = (field: RuleEdit["field"], bank: string): string | null => {
+    const result = (field: RuleEdit["field"]): string | null => {
         if (!hasEdit(field)) return null;
-        const out = applyEdits(c, field, bank, value);
-        return out === null || foldExact(out) === foldExact(bank) ? null : out;
+        const out = applyEdits(c, field, texts[field], value);
+        return out === null || foldExact(out) === foldExact(texts[field]) ? null : out;
     };
     return {
         rule: c.rule,
         categoryId: c.rule.categoryId,
-        counterparty: result("counterparty", party),
-        remittance: result("remittance", b.remittance),
+        counterparty: result("counterparty"),
+        remittance: result("remittance"),
         values: Object.fromEntries(named),
         link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])) } : null,
         create: c.rule.create ?? null,
@@ -332,11 +340,74 @@ function paidSearch(node: TxQueryNode | null, value: (name: string) => string | 
 /** Texts count as equal when only surrounding or repeated spaces differ. */
 const foldExact = (s: string): string => s.replace(/\s+/g, " ").trim();
 
-/** The first rule that hits, with its result; later rules are not looked at. */
-export function evaluateRules<R extends RuleDefinition>(rules: readonly CompiledRule<R>[], b: RuleBooking): RuleResult<R> | null {
-    for (const c of rules) {
-        const r = evaluateRule(c, b);
-        if (r) return r;
-    }
-    return null;
+// ---------- Topics ----------
+
+export interface CompiledTopic<R extends RuleDefinition = RuleDefinition> {
+    id: number;
+    mode: RuleTopicMode;
+    rules: readonly CompiledRule<R>[];
+}
+
+/** The topics that are on, in the order given, each with its active rules. */
+export const compileTopics = <R extends RuleDefinition & { topicId: number; active: boolean }>(topics: readonly { id: number; mode: RuleTopicMode; active: boolean }[], rules: readonly R[]): CompiledTopic<R>[] =>
+    topics.filter((t) => t.active).map((t) => ({ id: t.id, mode: t.mode, rules: compileRules(rules.filter((r) => r.active && r.topicId === t.id)) }));
+
+/** A counter booking a rule offers: a search for the other side, or an account to make it in. */
+export type RuleCounterStep<R extends RuleDefinition = RuleDefinition> =
+    | { kind: "link"; rule: R; link: NonNullable<RuleResult["link"]> }
+    | { kind: "create"; rule: R; create: RuleCreateDefinition; paid: RuleResult["paid"] };
+
+/** What all topics together make of a booking, each part with the rule it is from. */
+export interface RuleOutcome<R extends RuleDefinition = RuleDefinition> {
+    /** Rules with a part in it, in their order; one whose actions rules above had all decided is missing. */
+    acting: R[];
+    category: { id: number; rule: R } | null;
+    /** The new text and the rules that changed it, the last one last; null where the bank's value stays. */
+    counterparty: { value: string; rules: R[] } | null;
+    remittance: { value: string; rules: R[] } | null;
+    /** In their order: a search that finds nothing leaves it to the next. Nothing follows a "create". */
+    counters: RuleCounterStep<R>[];
+}
+
+const decidedCreate = <R extends RuleDefinition>(o: RuleOutcome<R>): R | null => o.counters.find((s) => s.kind === "create")?.rule ?? null;
+
+/** The rule further up that decided everything rule `r` could give; null while `r` still has a part. */
+export function decidedBy<R extends RuleDefinition>(r: RuleDefinition, above: RuleOutcome<R> | null): R | null {
+    if (!above || r.edits.length) return null;
+    const counter = r.link || r.create;
+    // A draft without an action: nothing to decide yet
+    if (r.categoryId === null && !counter) return null;
+    const byCategory = above.category?.rule ?? null;
+    const byCreate = decidedCreate(above);
+    if (r.categoryId !== null && !byCategory) return null;
+    if (counter && !byCreate) return null;
+    return r.categoryId !== null ? byCategory : byCreate;
+}
+
+/** Runs the topics in their order; null when no rule hits. */
+export function evaluateTopics<R extends RuleDefinition>(topics: readonly CompiledTopic<R>[], b: RuleBooking): RuleOutcome<R> | null {
+    let out: RuleOutcome<R> | null = null;
+    const bank = bankTexts(b);
+    const texts = { ...bank };
+    for (const topic of topics)
+        for (const c of topic.rules) {
+            const r = evaluateRule(c, b, texts);
+            if (!r) continue;
+            out ??= { acting: [], category: null, counterparty: null, remittance: null, counters: [] };
+            if (!decidedBy(c.rule, out)) out.acting.push(c.rule);
+            if (r.categoryId !== null) out.category ??= { id: r.categoryId, rule: c.rule };
+            for (const field of ["counterparty", "remittance"] as const) {
+                const value = r[field];
+                if (value === null) continue;
+                texts[field] = value;
+                // Changed back to what the bank sent: nothing to store
+                out[field] = foldExact(value) === foldExact(bank[field]) ? null : { value, rules: [...(out[field]?.rules ?? []), c.rule] };
+            }
+            if (!decidedCreate(out)) {
+                if (r.link) out.counters.push({ kind: "link", rule: c.rule, link: r.link });
+                if (r.create) out.counters.push({ kind: "create", rule: c.rule, create: r.create, paid: r.paid });
+            }
+            if (topic.mode === "first") break;
+        }
+    return out;
 }

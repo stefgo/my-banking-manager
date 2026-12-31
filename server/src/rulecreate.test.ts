@@ -219,7 +219,7 @@ describe("a rule run and the sample", () => {
         const rule = await addRule(cashRule({ categoryId: cat }));
         const plan = await preview(rule.id);
         expect(plan.items).toHaveLength(2);
-        for (const item of plan.items) expect(item.changes).toContainEqual({ field: "counter", kind: "create", before: null, after: String(cash), selected: true });
+        for (const item of plan.items) expect(item.changes).toContainEqual({ field: "counter", kind: "create", before: null, after: String(cash), selected: true, ruleId: expect.any(Number) });
         const [first, second] = plan.items;
         const applied = await apply(plan, [{ key: second!.key, field: "counter", selected: false }], rule.id);
         expect(applied.status, JSON.stringify(applied.body)).toBe(200);

@@ -1,7 +1,7 @@
 # Datenbankmodell
 
 Alle Tabellen, Spalten und Beziehungen der Server-Datenbank und die Schlüssel, die sie schützen.
-Stand: Schema nach Migration `0062-account-tree`. Maßgeblich bleibt der Code in
+Stand: Schema nach Migration `0063-rule-topics`. Maßgeblich bleibt der Code in
 `server/src/db/migrations/`. Wie du die Seite nach einer neuen Migration nachziehst, steht unter
 [Diese Seite pflegen](#diese-seite-pflegen).
 
@@ -904,6 +904,19 @@ Anteil einer Buchung an einer Kategorie. Auswertungen summieren diese Anteile, n
 - `transaction_categories_category (category_id)`
 - `transaction_categories_rule (rule_id)`
 
+#### `rule_topics`
+
+Themen der Regeln, *seit 0063*. Alle eingeschalteten Themen laufen der Reihe nach; bestehende Regeln kamen in das Thema
+„Allgemein“. Es gibt immer mindestens eines. Nur `server/src/services/rulestore.ts` schreibt die Tabelle.
+
+| Spalte | Typ | Regeln | Bedeutung |
+| --- | --- | --- | --- |
+| `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
+| `name` | TEXT | `NOT NULL` `CHECK nicht leer` | Eindeutig ohne Rücksicht auf Groß- und Kleinschreibung, das prüft der Server. |
+| `mode` | TEXT | `NOT NULL` `DEFAULT 'first'` `CHECK first / all` | `first`: Im Thema wirkt nur die erste passende Regel. `all`: Alle passenden wirken. |
+| `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: Keine Regel des Themas wirkt. |
+| `position` | INTEGER | `NOT NULL` | Reihenfolge der Themen. |
+
 #### `rules`
 
 Regel: Suchanfrage, dazu Kategorie, Textauszüge, Textänderungen und die Aktionen für Gegenbuchungen.
@@ -914,12 +927,17 @@ Regel als ein Dokument in `definition`; vorher waren das neun Spalten, `rule_acc
 | Spalte | Typ | Regeln | Bedeutung |
 | --- | --- | --- | --- |
 | `id` | INTEGER | `PK` `AUTOINCREMENT` |  |
-| `position` | INTEGER | `NOT NULL` | Reihenfolge; frühere Regeln gehen vor. |
+| `topic_id` | INTEGER | `NOT NULL` `→ rule_topics`, ohne Löschregel | Das Thema. *Seit 0063.* |
+| `position` | INTEGER | `NOT NULL` | Reihenfolge im Thema (bis 0062 unter allen Regeln); frühere Regeln gehen vor. |
 | `active` | INTEGER | `NOT NULL` `DEFAULT 1` `CHECK 0 / 1` | 0: abgeschaltet, von Hand oder weil ihr nach dem Löschen einer Kategorie oder eines Kontos keine Aktion oder kein Konto mehr blieb. |
 | `definition` | TEXT | `NOT NULL` `CHECK json_valid` | JSON: die Felder des Formulars, mit den Namen der API (`RuleDocument` in `shared/src/ruleDocument.ts`). `name`; `query` (Suchanfrage in der Syntax der Umsatzliste); `categoryId`; `accountIds` (null: alle Konten) und `groupIds` (Kontogruppen, je mit ihren Untergruppen; nur mit gewählten Konten); `extracts` (Auszüge aus Textfeldern mit benannten Teilen); `edits` (Änderungen an Gegenseite oder Verwendungszweck mit Platzhaltern); `link` (Aktion „Mit Gegenbuchung verknüpfen“: `query`, die Suche der Gegenseite); `create` (Aktion „Gegenbuchung anlegen“: `accountId` und `matchQuery`, die Suche der Zahlung). *Seit 0042.* |
 | `version` | INTEGER | `NOT NULL` | Format von `definition`. Ein neues Feld mit Vorgabewert braucht keine Migration; passt ein älteres Dokument nicht mehr, schreibt eine Migration es über `upgradeRuleDocument` um. Eine Regel in einem Format, das der Server nicht kennt, lässt er aus. *Seit 0042.* |
 | `created_at` | TEXT | `NOT NULL` |  |
 | `updated_at` | TEXT | `NOT NULL` | Wann das Dokument zuletzt geschrieben wurde; Umsortieren und Ein- oder Ausschalten zählen nicht. *Seit 0042.* |
+
+**Indizes:**
+
+- `rules_topic (topic_id, position)`
 
 #### `rule_refs`
 
@@ -1245,6 +1263,7 @@ kann Spalten nicht ändern), läuft die Migration mit abgeschalteten Fremdschlü
 | `0060-account-ident` | Neue Spalte accounts.ident (Tabelle neu gebaut): eine zufällige, eindeutige Nummer je Konto; dazu accounts.bank_number, die Nummer der Bank bei Konten ohne IBAN. Das Protokoll nennt Konten mit dem Ident: neue Spalte activity_log.account_ident, in `activity_refs` steht { ident, name } statt des Namens. Gibt es Buchung oder Import nicht mehr, bleibt der Ident leer; solche Einträge sehen nur Verwalter. |
 | `0061-rule-accounts` | Regeln kennen nur noch Konten (Format 2): Eine Gruppe im Geltungsbereich wird zu ihren Konten samt Untergruppen. `konto:` in Regeln und „nie auf Kredit“ findet Konten nur noch über Ident und Nummer der Bank: Namen und Gruppen werden durch die Idents der gemeinten Konten ersetzt. Geht das nicht, bleibt kein Konto oder steht dort `konto:{…}`, wird die Regel abgeschaltet; was sich ändert, steht im Protokoll. `rule_refs` verliert `group_id` (neu gebaut). |
 | `0062-account-tree` | Jeder Benutzer bekommt einen eigenen Kontobaum und eigene Anzeigenamen: `account_groups.user_id`, dazu die neue Tabelle `account_views` mit Name, Symbol, Farbe, `group_id`, `position` und `hidden`; die letzten drei verliert `accounts` (`account_groups` und `accounts` neu gebaut). Der Verwalter mit der kleinsten ID behält die Gruppen, jeder andere bekommt eine Kopie von dem, was er sah; seine Karten der Übersicht (`dashboard_cards.config`) nennen die neuen IDs. |
+| `0063-rule-topics` | Neue Tabelle `rule_topics`; `rules.topic_id`. Alle Regeln kommen in ihrer Reihenfolge in das Thema „Allgemein“, in dem nur die erste passende wirkt. |
 
 ## Diese Seite pflegen
 

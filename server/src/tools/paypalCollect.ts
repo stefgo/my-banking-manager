@@ -2,10 +2,10 @@
 // the PayPal accounts, the FinTS current accounts and credit cards, their booked bookings and the
 // first active rule for each. Writes nothing; the database refuses writes anyway (query_only).
 
-import { evaluateRules, madeInMbm } from "@mbm/shared";
+import { evaluateTopics, madeInMbm } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { readBookings, type Booking } from "../services/bookingview.js";
-import { activeRules, ruleBookings } from "../services/rules.js";
+import { activeTopics, ruleBookings } from "../services/rules.js";
 import { reportableShare } from "../services/transactions.js";
 import type { AccountInfo, BalanceDay, Input, Row, RuleHit } from "./paypalAnalysis.js";
 
@@ -77,16 +77,15 @@ const toRow = (b: Collected): Row => ({
     createdBy: b.createdBy,
 });
 
-/** The first active rule for each booking, as the rules themselves decide it; on the values the bank sent. */
+/** The first rule that acts on each booking, as the rules themselves decide it; on the values the bank sent. */
 function ruleHits(db: Db, rows: Collected[]): Map<number, RuleHit> {
-    const rules = activeRules(db);
-    const rank = new Map(rules.map((c, i) => [c.rule.id, i + 1]));
+    const topics = activeTopics(db);
+    const rank = new Map(topics.flatMap((t) => t.rules).map((c, i) => [c.rule.id, i + 1]));
     const book = ruleBookings(db);
     const hits = new Map<number, RuleHit>();
     for (const b of rows) {
-        const result = evaluateRules(rules, book({ ...b, bookingDate: b.recordDate, amount: b.recordAmount }));
-        if (!result) continue;
-        const rule = result.rule;
+        const rule = evaluateTopics(topics, book({ ...b, bookingDate: b.recordDate, amount: b.recordAmount }))?.acting[0];
+        if (!rule) continue;
         const actions = [rule.categoryId !== null && "Kategorie", rule.edits.length > 0 && "Texte", rule.link != null && "Verknüpfen", rule.create != null && "Anlegen"].filter((a): a is string => Boolean(a));
         hits.set(b.id, { ruleId: rule.id, rank: rank.get(rule.id) ?? 0, actions });
     }

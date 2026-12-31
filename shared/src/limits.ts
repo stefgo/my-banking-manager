@@ -10,6 +10,8 @@ export const PASSWORD_MIN = 12;
 export const TEXT_LIMITS = {
     /** Name of a rule or an import format. */
     name: 80,
+    /** Name of a topic of rules. */
+    ruleTopic: 60,
     /** Search of a rule, and the searches of its actions: as long as any search. */
     query: TXQUERY_MAX_LENGTH,
     /** Pattern of a step that extracts values. */

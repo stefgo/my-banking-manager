@@ -42,9 +42,9 @@ import {
     madeInMbm,
     settlementOf,
     compileRule,
-    compileRules,
+    compileTopics,
     evaluateRule,
-    evaluateRules,
+    evaluateTopics,
     ruleConditionHits,
     type RuleBooking,
     type RuleCounterMatch,
@@ -68,6 +68,7 @@ import {
     type RuleExtract,
     type RuleSample,
     type RuleTestResult,
+    type RuleTopic,
     type AccessGrant,
     type Account,
     type AccountGroup,
@@ -943,6 +944,8 @@ const parsedRules = RULES.map(([query, category, actions]) => {
     return { query, category, actions, node: parsed.query };
 });
 
+export const ruleTopics: RuleTopic[] = [{ id: 1, name: "Allgemein", mode: "first", active: true, position: 0 }];
+
 export const rules: Rule[] = parsedRules.map((r, i) => ({
     id: i + 1,
     name: r.actions?.name ?? "",
@@ -953,6 +956,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     edits: r.actions?.edits ?? [],
     link: r.actions?.link ? { query: r.actions.link } : null,
     create: r.actions?.create ? { accountId: r.actions.create, matchQuery: null } : null,
+    topicId: 1,
     position: i,
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
@@ -1018,9 +1022,9 @@ function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch |
 }
 
 /** The sample in the rule form, worked out as the server does. */
-export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
+export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
     const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
-    const upper = compileRules((own < 0 ? rules : rules.slice(0, own)).filter((r) => r.active));
+    const upper = compileTopics(ruleTopics, own < 0 ? rules : rules.slice(0, own));
     const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
     const result: RuleTestResult = { matches: 0, hits: 0, missed: 0, wins: 0, takenBy: [], samples: [] };
     if (!compiled) return result;
@@ -1035,9 +1039,9 @@ export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits"
             continue;
         }
         result.hits++;
-        const first = evaluateRules(upper, booking);
+        const first = evaluateTopics(upper, booking)?.acting[0];
         if (!first) result.wins++;
-        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid) });
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid) });
     }
     return { ...result, samples };
 }

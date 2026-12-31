@@ -27,6 +27,7 @@ import { SyncDialog } from "../dialogs/Sync";
 import { CloseAccountDialog } from "../dialogs/CloseAccount";
 import { DetachAccountDialog } from "../dialogs/DetachAccount";
 import { RenameAccessDialog } from "../dialogs/RenameAccess";
+import { DeleteRuleTopicDialog, RuleTopicDialog } from "../dialogs/RuleTopic";
 import { PaypalRulesDialog } from "../dialogs/PaypalRules";
 import { FundingDialog } from "../dialogs/Funding";
 import { BankBalanceDialog } from "../dialogs/BankBalance";
@@ -75,6 +76,10 @@ export function DialogHost() {
             return <WebSetupDialog connectionId={d.connectionId} />;
         case "renameAccess":
             return <RenameAccessDialog connectionId={d.connectionId} />;
+        case "ruleTopic":
+            return <RuleTopicDialog topicId={d.topicId} />;
+        case "deleteRuleTopic":
+            return <DeleteRuleTopicDialog topicId={d.topicId} />;
         case "detachAccount":
             return <DetachAccountDialog accountId={d.accountId} />;
         case "paypalRules":

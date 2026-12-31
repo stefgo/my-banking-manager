@@ -21,7 +21,7 @@ import {
     TEXT_LIMITS,
 } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAccounts, useCategoryIndex, useGroups, useRules } from "../lib/queries";
+import { useAccounts, useCategoryIndex, useGroups, useRules, useRuleTopics } from "../lib/queries";
 import { shortDay, fmtSigned, plural } from "../lib/format";
 import { ruleAccountsText, ruleAccountValues, toggleRuleAccounts, type RuleAccounts } from "../lib/ruleAccounts";
 import { categoryPath } from "../lib/tree";
@@ -36,6 +36,7 @@ import { SuggestList } from "../components/SuggestList";
 import { MenuButton } from "../components/menu";
 import { Tip } from "../components/Tip";
 import { Select } from "../components/Select";
+import { TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 
 export interface RuleValues {
     name: string;
@@ -46,7 +47,8 @@ export interface RuleValues {
     edits: RuleEdit[];
     link: RuleLink | null;
     create: RuleCreate | null;
-    /** A new rule only: the rule it goes in front of; null or missing: after all others. */
+    topicId?: number;
+    /** A new rule only: the rule of its topic it goes in front of; null or missing: after all others. */
     before?: number | null;
 }
 
@@ -374,6 +376,11 @@ export function RuleForm({
     const accounts = useAccounts().data ?? [];
     const groups = useGroups().data ?? [];
     const rules = useRules().data ?? [];
+    const topics = useRuleTopics().data ?? [];
+    const [pickedTopic, setTopic] = useState(initial?.topicId);
+    // The first topic until another is chosen
+    const topicId = topics.find((t) => t.id === pickedTopic)?.id ?? topics[0]?.id;
+    const topic = topics.find((t) => t.id === topicId);
     const scopeItems = useScopeItems(true, true);
     const catItems = useCategoryItems();
     const [name, setName] = useState(initial?.name ?? "");
@@ -411,6 +418,7 @@ export function RuleForm({
         edits,
         link: link === null ? null : { query: link.trim() },
         create: hasCreate && createIn !== null ? { accountId: createIn, matchQuery: createMatch.trim() || null } : null,
+        ...(topicId === undefined ? {} : { topicId }),
     };
     const check = parseTxQuery(values.query, { mode: "rule" });
     const structural = draftProblem(values, hasCat);
@@ -442,8 +450,8 @@ export function RuleForm({
         el.setSelectionRange(el.value.length, el.value.length);
     }, [gap]);
 
-    // In front of the first rule further up that takes hits of this one (a new rule only)
-    const takers = ruleId === undefined && probe ? rules.filter((r) => probe.takenBy.some((x) => x.ruleId === r.id)) : [];
+    // In front of the first rule further up in the topic that takes hits of this one (a new rule only)
+    const takers = ruleId === undefined && probe ? rules.filter((r) => r.topicId === topicId && probe.takenBy.some((x) => x.ruleId === r.id)) : [];
     const before = first && takers.length ? takers[0]!.id : null;
 
     const ruleName = (id: number) => {
@@ -489,6 +497,13 @@ export function RuleForm({
             <div className="rf-row">
                 <label htmlFor={`${ids}-name`}>Name</label>
                 <input id={`${ids}-name`} className="inp inp-sm" placeholder="optional" maxLength={TEXT_LIMITS.name} value={name} onChange={(e) => setName(e.target.value)} />
+            </div>
+            <div className="rf-row">
+                <span>Thema</span>
+                <span className="rf-topic">
+                    <Select small ariaLabel="Thema der Regel" value={topicId === undefined ? "" : String(topicId)} options={topics.map((t) => ({ value: String(t.id), label: t.name }))} onChange={(v) => setTopic(Number(v))} />
+                    {topic && <span className="muted small">{topic.active ? TOPIC_MODE_TEXT[topic.mode] : "Abgeschaltet: Keine Regel des Themas wirkt."}</span>}
+                </span>
             </div>
             <div className="rf-row">
                 <span>Gilt für</span>

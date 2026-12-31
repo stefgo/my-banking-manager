@@ -45,7 +45,7 @@ const tables: Box[] = [
     table("accounts", 3, R2, "d-acc"),
     table("account_sync_state", 3, R0, "d-acc", ["→ accounts"]),
     table("balance_points", 4, R1, "d-acc"),
-    table("funding_settings", 6, R0, "d-tx", ["→ accounts"]),
+    table("funding_settings", 4, R0, "d-tx", ["→ accounts"]),
     table("funding_decisions", 5, R0, "d-tx", ["→ accounts, users"]),
     // Wider than the rest: the longest table name
     { ...table("funding_decision_members", 5, R5, "d-tx", ["→ funding_decisions,", "transactions"]), w: 212 },
@@ -61,7 +61,8 @@ const tables: Box[] = [
     table("transaction_categories", 5, R2, "d-cat"),
     table("categories", 6, R2, "d-cat", ["↺ parent_id"]),
     table("uncategorized_slot", 6, R1, "d-cat"),
-    table("rules", 6, R3, "d-cat"),
+    table("rule_topics", 6, R0, "d-cat"),
+    table("rules", 6, R3, "d-cat", ["→ rule_topics,", "ohne Löschregel"]),
     table("rule_refs", 6, R4, "d-cat", ["→ categories, accounts,", "ohne Löschregel"]),
 
     table("transfers", 3, R3, "d-ord", ["→ users, bank_logins,", "transactions"]),

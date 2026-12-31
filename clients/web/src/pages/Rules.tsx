@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, GripVertical, Pencil, Search, Trash2, Wand2 } from "lucide-react";
-import { routes, type Rule } from "@mbm/shared";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, MoveRight, Pencil, Plus, Search, Trash2, Wand2 } from "lucide-react";
+import { routes, type Rule, type RuleTopic } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAction, useRules } from "../lib/queries";
+import { useAction, useRules, useRuleTopics } from "../lib/queries";
 import { plural } from "../lib/format";
 import { openRunRules, takeRuleIntent, type RuleIntent } from "../lib/rules";
+import { movedTo, orderWith, rulesByTopic, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 import { ui } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Empty, Switch } from "../components/common";
@@ -21,6 +22,8 @@ const route = getRouteApi("/settings");
 export function RulesTab() {
     const rulesQuery = useRules({ fresh: true });
     const rules = rulesQuery.data ?? [];
+    const topicsQuery = useRuleTopics();
+    const topics = topicsQuery.data ?? [];
     const action = useAction();
     // Opened from a booking: one rule to edit, or a form filled in from it
     const [intent] = useState<RuleIntent | null>(() => takeRuleIntent());
@@ -40,13 +43,14 @@ export function RulesTab() {
         if (adding) void navigate({ to: "/settings", search: { tab: "rules" }, replace: true });
     };
     // Dragging a rule: where it comes from and where it would land
-    const [dragFrom, setDragFrom] = useState<number | null>(null);
-    const [dropAt, setDropAt] = useState<{ id: number; pos: "before" | "after" } | null>(null);
+    const [dragged, setDragged] = useState<number | null>(null);
+    const [dropAt, setDropAt] = useState<{ topicId: number; rule: { id: number; pos: "before" | "after" } | null } | null>(null);
+    const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
 
     const create = async (values: RuleValues, run: boolean) => {
         const r = await action.run(() => call(routes.createRule, { body: values }), { topics: ["rules"], ok: "Regel angelegt" });
         if (!r) return;
-        if (run) openRunRules(r.id);
+        if (run) openRunRules({ rule: r.id });
         else closeForm();
     };
 
@@ -54,14 +58,24 @@ export function RulesTab() {
         const r = await action.run(() => call(routes.updateRule, { params: { id: rule.id }, body: values }), { topics: ["rules"], ok: "Regel gespeichert" });
         if (!r) return;
         stopEditing();
-        if (run && r.active) openRunRules(r.id);
+        if (run && r.active) openRunRules({ rule: r.id });
     };
 
-    const order = (from: number, to: number) => {
-        const ids = rules.map((r) => r.id);
-        const [m] = ids.splice(from, 1);
-        ids.splice(to, 0, m!);
-        void action.run(() => call(routes.orderRules, { body: { ids } }), { topics: ["rules"] });
+    const order = (topicId: number, ids: number[]) => void action.run(() => call(routes.orderRules, { body: { topicId, ids } }), { topics: ["rules"] });
+    const orderTopics = (from: number, to: number) => void action.run(() => call(routes.orderRuleTopics, { body: { ids: movedTo(topics.map((t) => t.id), from, to) } }), { topics: ["rules"] });
+    const endDrag = () => {
+        setDragged(null);
+        setDropAt(null);
+    };
+    const drop = (topicId: number, ids: number[]) => {
+        const next = dragged !== null && dropAt?.topicId === topicId ? orderWith(ids, dragged, dropAt.rule) : null;
+        if (next) order(topicId, next);
+        endDrag();
+    };
+    const toggle = (id: number) => {
+        const next = new Set(closed);
+        if (!next.delete(id)) next.add(id);
+        setClosed(next);
     };
 
     return (
@@ -71,91 +85,152 @@ export function RulesTab() {
                     <div className="panel-head">
                         <h3>Neue Regel</h3>
                     </div>
-                    <RuleForm initial={draft} canRun onSubmit={create} onCancel={closeForm} autoFocus placeFirst={draft?.placeFirst} gap={draft?.gap} note={draft?.note} />
+                    <RuleForm key={draft?.topicId} initial={draft} canRun onSubmit={create} onCancel={closeForm} autoFocus placeFirst={draft?.placeFirst} gap={draft?.gap} note={draft?.note} />
                 </section>
             )}
-            <section className="panel list-panel">
-                {rules.length > 0 && <p className="muted small rules-note">Regeln wirken einmal auf neue Umsätze von der Bank und aus CSV-Dateien. Je Umsatz gilt nur die erste passende Regel. Vorhandene Umsätze ändern sich erst, wenn du eine Regel ausführst.</p>}
-                <Loaded of={[rulesQuery]} what="Regeln" plain />
-                {rulesQuery.data?.length === 0 && <Empty icon={Wand2} title="Noch keine Regeln" text="Lege über „Regel hinzufügen“ eine an, speichere eine Suche in den Umsätzen als Regel oder ordne einen Umsatz zu und lass MBM die Zuordnung merken." />}
-                {rules.map((r, i) =>
-                    editing === r.id ? (
-                        <div key={r.id} className="rule-edit">
-                            <RuleForm
-                                initial={patch ? { ...r, ...(patch.extracts ? { extracts: patch.extracts } : {}), ...(patch.create !== undefined ? { create: patch.create } : {}) } : r}
-                                ruleId={r.id}
-                                canRun={r.active}
-                                onSubmit={(values, run) => update(r, values, run)}
-                                onCancel={stopEditing}
-                                note={patch?.note}
-                                autoFocus
+            {rules.length > 0 && (
+                <p className="muted small rules-note">
+                    Regeln wirken einmal auf neue Umsätze von der Bank und aus CSV-Dateien. Alle Themen laufen von oben nach unten; bei Kategorie und Gegenbuchung gilt die oberste Regel, die eine liefert. Vorhandene
+                    Umsätze ändern sich erst, wenn du Regeln ausführst.
+                </p>
+            )}
+            <Loaded of={[rulesQuery, topicsQuery]} what="Regeln" plain />
+            {rulesQuery.data?.length === 0 && (
+                <section className="panel">
+                    <Empty icon={Wand2} title="Noch keine Regeln" text="Lege über „Regel hinzufügen“ eine an, speichere eine Suche in den Umsätzen als Regel oder ordne einen Umsatz zu und lass MBM die Zuordnung merken." />
+                </section>
+            )}
+            {rulesQuery.isSuccess &&
+                (rules.length > 0 || topics.length > 1) &&
+                rulesByTopic(topics, rules).map(({ topic, rules: own }, at) => {
+                    const ids = own.map((r) => r.id);
+                    // A rule being edited stays in sight
+                    const open = !closed.has(topic.id) || ids.includes(editing ?? -1);
+                    const toEnd = dropAt?.topicId === topic.id && dropAt.rule === null;
+                    return (
+                        <section
+                            key={topic.id}
+                            className={`panel list-panel topic ${topic.active ? "" : "off"} ${toEnd ? "drop-into" : ""}`}
+                            aria-label={`Thema ${topic.name}`}
+                            // Beside its rules, also when empty or closed: to the end
+                            onDragOver={(e) => {
+                                if (dragged === null) return;
+                                e.preventDefault();
+                                setDropAt({ topicId: topic.id, rule: null });
+                            }}
+                            onDrop={(e) => {
+                                e.preventDefault();
+                                drop(topic.id, ids);
+                            }}
+                        >
+                            <TopicHead
+                                topic={topic}
+                                count={own.length}
+                                index={at}
+                                topics={topics.length}
+                                open={open}
+                                onToggle={() => toggle(topic.id)}
+                                onMove={(to) => orderTopics(at, to)}
+                                onAdd={() => {
+                                    setDraft({ query: "", categoryId: null, edits: [], topicId: topic.id });
+                                    window.scrollTo({ top: 0 });
+                                }}
                             />
-                        </div>
-                    ) : (
-                        <RuleRow
-                            key={r.id}
-                            r={r}
-                            index={i}
-                            count={rules.length}
-                            onEdit={() => {
-                                setPatch(undefined);
-                                setEditing(r.id);
-                            }}
-                            onMove={(to) => order(i, to)}
-                            drop={dropAt?.id === r.id ? dropAt.pos : null}
-                            drag={{
-                                onDragStart: (e) => {
-                                    setDragFrom(i);
-                                    e.dataTransfer.setData("mbm/rule", String(r.id));
-                                    e.dataTransfer.effectAllowed = "move";
-                                },
-                                onDragOver: (e) => {
-                                    if (dragFrom === null) return;
-                                    e.preventDefault();
-                                    const box = e.currentTarget.getBoundingClientRect();
-                                    setDropAt({ id: r.id, pos: e.clientY - box.top < box.height / 2 ? "before" : "after" });
-                                },
-                                onDragLeave: () => setDropAt(null),
-                                onDrop: (e) => {
-                                    e.preventDefault();
-                                    if (dragFrom !== null && dropAt) {
-                                        const to = dropIndex(dragFrom, i, dropAt.pos);
-                                        if (to !== dragFrom) order(dragFrom, to);
-                                    }
-                                    setDragFrom(null);
-                                    setDropAt(null);
-                                },
-                                onDragEnd: () => {
-                                    setDragFrom(null);
-                                    setDropAt(null);
-                                },
-                            }}
-                        />
-                    ),
-                )}
-            </section>
+                            {open && own.length === 0 && <p className="muted small topic-empty">Noch keine Regeln in diesem Thema.</p>}
+                            {open &&
+                                own.map((r, i) =>
+                                    editing === r.id ? (
+                                        <div key={r.id} className="rule-edit">
+                                            <RuleForm
+                                                initial={patch ? { ...r, ...(patch.extracts ? { extracts: patch.extracts } : {}), ...(patch.create !== undefined ? { create: patch.create } : {}) } : r}
+                                                ruleId={r.id}
+                                                canRun={r.active && topic.active}
+                                                onSubmit={(values, run) => update(r, values, run)}
+                                                onCancel={stopEditing}
+                                                note={patch?.note}
+                                                autoFocus
+                                            />
+                                        </div>
+                                    ) : (
+                                        <RuleRow
+                                            key={r.id}
+                                            r={r}
+                                            topic={topic}
+                                            others={topics.filter((t) => t.id !== topic.id)}
+                                            index={i}
+                                            count={own.length}
+                                            onEdit={() => {
+                                                setPatch(undefined);
+                                                setEditing(r.id);
+                                            }}
+                                            onMove={(to) => order(topic.id, movedTo(ids, i, to))}
+                                            drop={dropAt?.rule?.id === r.id ? dropAt.rule.pos : null}
+                                            drag={{
+                                                onDragStart: (e) => {
+                                                    setDragged(r.id);
+                                                    e.dataTransfer.setData("mbm/rule", String(r.id));
+                                                    e.dataTransfer.effectAllowed = "move";
+                                                },
+                                                onDragOver: (e) => {
+                                                    if (dragged === null) return;
+                                                    e.preventDefault();
+                                                    e.stopPropagation();
+                                                    const box = e.currentTarget.getBoundingClientRect();
+                                                    setDropAt({ topicId: topic.id, rule: { id: r.id, pos: e.clientY - box.top < box.height / 2 ? "before" : "after" } });
+                                                },
+                                                onDragLeave: () => setDropAt(null),
+                                                onDragEnd: endDrag,
+                                            }}
+                                        />
+                                    ),
+                                )}
+                        </section>
+                    );
+                })}
         </>
     );
 }
 
-/** Index in the order after taking the dragged rule out, for a drop before or after row `at`. */
-function dropIndex(from: number, at: number, pos: "before" | "after"): number {
-    const i = pos === "before" ? at : at + 1;
-    return from < i ? i - 1 : i;
+/** The head of a topic: what acts in it, its switch, and its actions in "…". */
+function TopicHead({ topic, count, index, topics, open, onToggle, onMove, onAdd }: { topic: RuleTopic; count: number; index: number; topics: number; open: boolean; onToggle: () => void; onMove: (to: number) => void; onAdd: () => void }) {
+    const action = useAction();
+    const menu: MenuEntry[] = [
+        { label: "Regel hinzufügen", icon: Plus, run: onAdd },
+        { label: "Bearbeiten …", icon: Pencil, run: () => ui.open({ kind: "ruleTopic", topicId: topic.id }) },
+        { label: "Thema ausführen", icon: Wand2, disabled: !topic.active || count === 0, run: () => openRunRules({ topic: topic.id }) },
+        { separator: true },
+        { label: "Nach oben", icon: ArrowUp, disabled: index === 0, run: () => onMove(index - 1) },
+        { label: "Nach unten", icon: ArrowDown, disabled: index === topics - 1, run: () => onMove(index + 1) },
+        { separator: true },
+        { label: "Löschen …", icon: Trash2, danger: true, disabled: topics === 1, run: () => ui.open({ kind: "deleteRuleTopic", topicId: topic.id }) },
+    ];
+    return (
+        <div className="topic-head">
+            <button type="button" className="topic-name" aria-expanded={open} onClick={onToggle}>
+                <Ic icon={open ? ChevronDown : ChevronRight} size={15} />
+                <b>{topic.name}</b>
+                <span className="muted small">
+                    {plural(count, "Regel", "Regeln")} · {TOPIC_MODE_TEXT[topic.mode]}
+                </span>
+            </button>
+            <Switch checked={topic.active} label={`Thema ${topic.name} aktiv`} onChange={(active) => void action.run(() => call(routes.updateRuleTopic, { params: { id: topic.id }, body: { active } }), { topics: ["rules"] })} />
+            <MenuButton items={menu} label={`Weitere Aktionen für das Thema ${topic.name}`} />
+        </div>
+    );
 }
 
-type DragHandlers = Pick<React.HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOver" | "onDragLeave" | "onDrop" | "onDragEnd">;
+type DragHandlers = Pick<React.HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOver" | "onDragLeave" | "onDragEnd">;
 
 /**
  * One rule: its switch and all actions in "…", including moving; the grip drags it.
  */
-function RuleRow({ r, index, count, onEdit, onMove, drop, drag }: { r: Rule; index: number; count: number; onEdit: () => void; onMove: (to: number) => void; drop: "before" | "after" | null; drag: DragHandlers }) {
+function RuleRow({ r, topic, others, index, count, onEdit, onMove, drop, drag }: { r: Rule; topic: RuleTopic; others: RuleTopic[]; index: number; count: number; onEdit: () => void; onMove: (to: number) => void; drop: "before" | "after" | null; drag: DragHandlers }) {
     const action = useAction();
     const open = useOpenTransactions();
     const show = () => void open({ kind: "query", q: r.query });
-    const apply = () => openRunRules(r.id);
+    const apply = () => openRunRules({ rule: r.id });
     const title = r.name || r.query;
-    const taken = r.active ? r.hits - r.wins : 0;
+    const taken = r.active && topic.active ? r.hits - r.wins : 0;
     const remove = () =>
         ui.confirm({
             title: `Regel „${title}“ löschen?`,
@@ -167,10 +242,19 @@ function RuleRow({ r, index, count, onEdit, onMove, drop, drag }: { r: Rule; ind
     const menu: MenuEntry[] = [
         { label: "Bearbeiten", icon: Pencil, run: onEdit },
         { label: "In Umsätzen zeigen", icon: Search, run: show },
-        { label: "Regel ausführen", icon: Wand2, disabled: !r.active, run: apply },
+        { label: "Regel ausführen", icon: Wand2, disabled: !r.active || !topic.active, run: apply },
         { separator: true },
         { label: "Nach oben", icon: ArrowUp, disabled: index === 0, run: () => onMove(index - 1) },
         { label: "Nach unten", icon: ArrowDown, disabled: index === count - 1, run: () => onMove(index + 1) },
+        ...(others.length
+            ? [
+                  {
+                      label: "In anderes Thema",
+                      icon: MoveRight,
+                      items: others.map((t) => ({ label: t.name, run: () => void action.run(() => call(routes.updateRule, { params: { id: r.id }, body: { topicId: t.id } }), { topics: ["rules"], ok: `Nach „${t.name}“ verschoben` }) })),
+                  },
+              ]
+            : []),
         { separator: true },
         { label: "Löschen", icon: Trash2, danger: true, run: remove },
     ];

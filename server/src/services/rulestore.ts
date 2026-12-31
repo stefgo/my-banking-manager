@@ -1,17 +1,18 @@
 // Rules as stored (migration 0042): a document per rule (RuleDocument in shared) and what it names
-// in rule_refs. Only this module writes both tables: `saveRule` keeps the references in step with
+// in rule_refs; the topics they belong to are in rule_topics (migration 0063). Only this module writes these tables: `saveRule` keeps the references in step with
 // the document, and `releaseRuleRefs` frees a category or an account before it goes.
 // rule_refs has no delete rule, so a way of deleting that
 // forgets it fails instead of leaving a rule that names something gone. A test looks for writes
 // elsewhere.
 
-import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleHasAction, ruleRefs, ruleScopeEmpty, upgradeRuleDocument, type RuleDocument } from "@mbm/shared";
+import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleHasAction, ruleRefs, ruleScopeEmpty, upgradeRuleDocument, type RuleDocument, type RuleTopic } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 
-/** A stored rule: its document, its place in the order and whether it is on. */
+/** A stored rule: its document, its topic, its place there and whether it is on. */
 export interface RuleRecord {
     id: number;
+    topicId: number;
     position: number;
     active: boolean;
     doc: RuleDocument;
@@ -19,6 +20,7 @@ export interface RuleRecord {
 
 interface Row {
     id: number;
+    topic_id: number;
     position: number;
     active: number;
     definition: string;
@@ -39,12 +41,13 @@ export const searchesPayment = (alias: string): string => `json_extract(${alias}
 
 const toRecord = (r: Row): RuleRecord | null => {
     const doc = upgradeRuleDocument(r.version, JSON.parse(r.definition));
-    return doc && { id: r.id, position: r.position, active: r.active === 1, doc };
+    return doc && { id: r.id, topicId: r.topic_id, position: r.position, active: r.active === 1, doc };
 };
 
-/** The rules in their order; a rule of a format newer than this server knows is left out. */
+/** The rules in their order, topic by topic; a rule of a format newer than this server knows is left out. */
 export function readRules(db: Db, activeOnly = false): RuleRecord[] {
-    const rows = db.prepare(`SELECT id, position, active, definition, version FROM rules ${activeOnly ? "WHERE active = 1" : ""} ORDER BY position, id`).all() as Row[];
+    const rows = db.prepare(`SELECT r.id, r.topic_id, r.position, r.active, r.definition, r.version FROM rules r JOIN rule_topics t ON t.id = r.topic_id
+             ${activeOnly ? "WHERE r.active = 1" : ""} ORDER BY t.position, t.id, r.position, r.id`).all() as Row[];
     return rows.flatMap((r) => toRecord(r) ?? []);
 }
 
@@ -55,13 +58,13 @@ function writeRefs(db: Db, id: number, doc: RuleDocument): void {
     for (const r of ruleRefs(doc)) add.run(id, r.role, r.categoryId, r.accountId);
 }
 
-/** Stores a new rule, switched on, at `position`; returns its id. */
-export function insertRule(db: Db, document: Parameters<typeof normalizeRuleDocument>[0], position: number): number {
+/** Stores a new rule, switched on, at `position` of a topic, by default the first one; returns its id. */
+export function insertRule(db: Db, document: Parameters<typeof normalizeRuleDocument>[0], position: number, topicId: number = firstTopic(db)): number {
     const doc = normalizeRuleDocument(document);
     return db.transaction(() => {
         const at = nowIso();
         const id = Number(
-            db.prepare("INSERT INTO rules (position, active, definition, version, created_at, updated_at) VALUES (?, 1, ?, ?, ?, ?)").run(position, JSON.stringify(doc), RULE_DOCUMENT_VERSION, at, at)
+            db.prepare("INSERT INTO rules (topic_id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?, ?)").run(topicId, position, JSON.stringify(doc), RULE_DOCUMENT_VERSION, at, at)
                 .lastInsertRowid,
         );
         writeRefs(db, id, doc);
@@ -82,14 +85,51 @@ export function setRuleActive(db: Db, id: number, active: boolean): void {
     db.prepare("UPDATE rules SET active = ? WHERE id = ?").run(active ? 1 : 0, id);
 }
 
-/** Puts the rules in the order of `ids`. */
-export function setRulePositions(db: Db, ids: readonly number[]): void {
-    const stmt = db.prepare("UPDATE rules SET position = ? WHERE id = ?");
-    ids.forEach((id, i) => stmt.run(i, id));
+/** Puts these rules, all there are in topic `topicId`, in the order of `ids`; one from another topic moves here. */
+export function setRulePositions(db: Db, topicId: number, ids: readonly number[]): void {
+    const stmt = db.prepare("UPDATE rules SET topic_id = ?, position = ? WHERE id = ?");
+    ids.forEach((id, i) => stmt.run(topicId, i, id));
 }
+
+/** The rules of a topic in their order. */
+export const topicRuleIds = (db: Db, topicId: number): number[] =>
+    (db.prepare("SELECT id FROM rules WHERE topic_id = ? ORDER BY position, id").all(topicId) as { id: number }[]).map((r) => r.id);
 
 export function removeRule(db: Db, id: number): void {
     db.prepare("DELETE FROM rules WHERE id = ?").run(id);
+}
+
+// ---------- Topics ----------
+
+/** The topics in the order they run. */
+export function readTopics(db: Db): RuleTopic[] {
+    const rows = db.prepare("SELECT id, name, mode, active, position FROM rule_topics ORDER BY position, id").all() as (Omit<RuleTopic, "active"> & { active: number })[];
+    return rows.map((t) => ({ ...t, active: t.active === 1 }));
+}
+
+/** There is always one: the last topic cannot be deleted. */
+export const firstTopic = (db: Db): number => (db.prepare("SELECT id FROM rule_topics ORDER BY position, id LIMIT 1").get() as { id: number }).id;
+
+/** Stores a new topic, switched on, after all others; returns its id. */
+export function insertTopic(db: Db, t: Pick<RuleTopic, "name" | "mode">): number {
+    return Number(
+        db.prepare("INSERT INTO rule_topics (name, mode, position) SELECT ?, ?, COALESCE(MAX(position), -1) + 1 FROM rule_topics").run(t.name, t.mode).lastInsertRowid,
+    );
+}
+
+export function saveTopic(db: Db, t: Pick<RuleTopic, "id" | "name" | "mode" | "active">): void {
+    db.prepare("UPDATE rule_topics SET name = ?, mode = ?, active = ? WHERE id = ?").run(t.name, t.mode, t.active ? 1 : 0, t.id);
+}
+
+/** Puts the topics in the order of `ids`. */
+export function setTopicPositions(db: Db, ids: readonly number[]): void {
+    const stmt = db.prepare("UPDATE rule_topics SET position = ? WHERE id = ?");
+    ids.forEach((id, i) => stmt.run(i, id));
+}
+
+/** Only a topic without rules can go. */
+export function removeTopic(db: Db, id: number): void {
+    db.prepare("DELETE FROM rule_topics WHERE id = ?").run(id);
 }
 
 /**
@@ -114,7 +154,7 @@ export function releaseRuleRefs(db: Db, what: { categories?: readonly number[]; 
             .all(json(categories), json(accounts)) as { id: number }[]
     ).map((r) => r.id);
     if (!ruleIds.length) return;
-    const read = db.prepare("SELECT id, position, active, definition, version FROM rules WHERE id = ?");
+    const read = db.prepare("SELECT id, topic_id, position, active, definition, version FROM rules WHERE id = ?");
     for (const id of ruleIds) {
         const rule = toRecord(read.get(id) as Row);
         if (!rule) throw new Error(`Rule ${id} has a format this server does not know.`);

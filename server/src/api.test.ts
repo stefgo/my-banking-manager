@@ -619,7 +619,7 @@ describe("categories and rules", () => {
         // A new rule changes no existing booking until the preview is confirmed
         expect((await api<TransactionList>("GET", `/api/transactions?category=${market.id}&range=all`)).body.count).toBe(0);
         const preview = (await api<RulePreview>("GET", `/api/rules/preview?ruleId=${rule.body.id}`)).body;
-        expect(preview).toMatchObject({ unchanged: 0, items: [{ transactionId: before.body.id, manual: true, ruleId: rule.body.id, changes: [{ field: "category", kind: "fill", after: String(market.id), selected: false }] }] });
+        expect(preview).toMatchObject({ unchanged: 0, items: [{ transactionId: before.body.id, manual: true, changes: [{ field: "category", kind: "fill", after: String(market.id), selected: false, ruleId: rule.body.id }] }] });
         // A booking by hand is only written when it is chosen
         const apply = (deviations: object[]) => api<{ changed: number }>("POST", "/api/rules/apply", { ruleId: rule.body.id, mode: "empty", planHash: preview.planHash, deviations });
         expect((await apply([])).body.changed).toBe(0);
@@ -651,7 +651,7 @@ describe("categories and rules", () => {
 
         // All rules: the first rule that hits wins, newest first, a stored category stays
         const all = (await api<RulePreview>("GET", "/api/rules/preview")).body;
-        expect(all.items.map((m) => [m.transactionId, m.ruleId])).toEqual([[c, second.id], [b, first.id], [a, first.id]]);
+        expect(all.items.map((m) => [m.transactionId, m.changes[0]!.ruleId])).toEqual([[c, second.id], [b, first.id], [a, first.id]]);
         expect(all.unchanged).toBe(1);
 
         // One rule: only the bookings it wins, so not the one the rule above it takes

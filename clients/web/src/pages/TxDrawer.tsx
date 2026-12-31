@@ -4,10 +4,10 @@ import { Ban, Copy, MoreHorizontal, Pencil, RotateCcw, Tag, Trash2, Undo2, Unlin
 import { groupIban, isAutoLinked, isAutoSettled, madeInMbm, quoteTxQueryValue, returnReasonText, routes, settlementOf, type RuleEdit } from "@mbm/shared";
 import { can, HIDDEN_ACCOUNT, useIsAdmin } from "../lib/rights";
 import { call } from "../lib/api";
-import { useAccounts, useAction, useCategoryIndex, useRules, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
+import { useAccounts, useAction, useCategoryIndex, useRules, useRuleTopics, useSettings, useTransferAccounts, useTxById, useTxLookup } from "../lib/queries";
 import { useStartTransfer } from "../lib/transfer";
 import { canSetSource, counterTargets, deleteText, isLinkable, originText, removeSettlementText } from "../lib/counter";
-import { firstRuleFor } from "../lib/querytarget";
+import { categoryTopic, rememberCategory } from "../lib/querytarget";
 import { categoryAncestors, categoryColor, categoryPath } from "../lib/tree";
 import { dateText, fmt, fmtSigned, partyName, shownParty, shownPurpose } from "../lib/format";
 import { openRuleForm, openRunRules } from "../lib/rules";
@@ -53,6 +53,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
     const accounts = useAccounts().data ?? [];
     const { index } = useCategoryIndex();
     const rules = useRules().data ?? [];
+    const topics = useRuleTopics().data ?? [];
     const catItems = useCategoryItems({ none: true });
     const action = useAction();
     const admin = useIsAdmin();
@@ -108,7 +109,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         if (tx.edits.counterparty?.value) edits.push({ op: "set", field: "counterparty", value: escapeTemplate(tx.edits.counterparty.value) });
         if (tx.edits.remittance?.value) edits.push({ op: "set", field: "remittance", value: escapeTemplate(tx.edits.remittance.value) });
         ui.openTx(null);
-        openRuleForm({ kind: "draft", draft: { query: `gegenseite:${quoteTxQueryValue(bankParty)}`.slice(0, 200), categoryId: tx.categoryId, edits } });
+        openRuleForm({ kind: "draft", draft: { query: `gegenseite:${quoteTxQueryValue(bankParty)}`.slice(0, 200), categoryId: tx.categoryId, edits, ...(tx.categoryId === null ? {} : { topicId: categoryTopic(rules, topics)?.id }) } });
     };
 
     /** Deletes the settling booking; the booking it settled stays as it was. */
@@ -136,10 +137,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
         setBlockedFor(null);
         setOffer(null);
         if (!r || categoryId === null || !bankParty || !admin) return;
-        // Only the first rule that hits counts: a new one at the end would never win behind it
-        const first = firstRuleFor(rules, tx, accounts);
-        if (!first) setOffer(categoryId);
-        else if (first.rule.categoryId === null) setBlockedFor({ tx: tx.id, rule: first.rule.id, name: first.rule.name || first.rule.query });
+        // Where only the first rule that hits counts, a new one at the end would never act behind it
+        const remember = rememberCategory(rules, topics, tx, accounts);
+        if (!remember) return;
+        if ("blockedBy" in remember) setBlockedFor({ tx: tx.id, rule: remember.blockedBy.id, name: remember.blockedBy.name || remember.blockedBy.query });
+        else setOffer(categoryId);
     };
 
     /** Takes the payment away from the counter booking; the search never links the two again. */
@@ -435,11 +437,11 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                                     <button
                                         className="btn btn-sm btn-primary"
                                         onClick={async () => {
-                                            const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, extracts: [], edits: [] } }), { topics: ["rules"] });
+                                            const r = await action.run(() => call(routes.createRule, { body: { name: "", query: `gegenseite:${quoteTxQueryValue(bankParty)}`, categoryId: offer, accountIds: null, extracts: [], edits: [], topicId: categoryTopic(rules, topics)?.id } }), { topics: ["rules"] });
                                             setOffer(null);
                                             if (r) {
                                                 ui.openTx(null);
-                                                openRunRules(r.id);
+                                                openRunRules({ rule: r.id });
                                             }
                                         }}
                                     >

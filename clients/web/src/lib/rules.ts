@@ -16,6 +16,8 @@ export interface RuleDraft {
     create?: RuleCreate | null;
     /** In front of the rules further up that would take its hits, at first. */
     placeFirst?: boolean;
+    /** The topic chosen at first; missing: the first one. */
+    topicId?: number;
     /** What the user fills in first (see RuleForm). */
     gap?: "mandate" | "accounts" | null;
     /** A line above the form. */
@@ -32,11 +34,17 @@ export interface RulePatch {
 
 export type RuleIntent = { kind: "draft"; draft: RuleDraft } | { kind: "edit"; ruleId: number; patch?: RulePatch };
 
-let goRun: ((ruleId?: number) => void) | null = null;
+/** What a run covers at first: a rule, a topic, or all rules that are on. */
+export interface RunTarget {
+    rule?: number;
+    topic?: number;
+}
+
+let goRun: ((target: RunTarget) => void) | null = null;
 let goRules: (() => void) | null = null;
 let pending: RuleIntent | null = null;
 
-export function registerRuleNavigation(run: (ruleId?: number) => void, rules: () => void): void {
+export function registerRuleNavigation(run: (target: RunTarget) => void, rules: () => void): void {
     goRun = run;
     goRules = rules;
 }
@@ -45,7 +53,7 @@ export function registerRuleNavigation(run: (ruleId?: number) => void, rules: ()
 export const openRules = (): void => goRules?.();
 
 /** Opens the page that checks and runs the rules; nothing is written before it is confirmed. */
-export const openRunRules = (ruleId?: number): void => goRun?.(ruleId);
+export const openRunRules = (target: RunTarget = {}): void => goRun?.(target);
 
 /** Opens the rules with a filled-in form or with one rule being edited. */
 export function openRuleForm(intent: RuleIntent): void {

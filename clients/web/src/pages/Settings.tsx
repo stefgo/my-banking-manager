@@ -74,6 +74,12 @@ export function SettingsPage() {
                                 </button>
                             )}
                             {tab === "rules" && (
+                                <button className="btn btn-sm" onClick={() => ui.open({ kind: "ruleTopic" })}>
+                                    <Ic icon={Plus} size={14} />
+                                    Thema hinzufügen
+                                </button>
+                            )}
+                            {tab === "rules" && (
                                 <button className="btn btn-sm btn-primary" onClick={() => void navigate({ to: "/settings", search: { tab: "rules", new: true } })}>
                                     <Ic icon={Plus} size={14} />
                                     Regel hinzufügen

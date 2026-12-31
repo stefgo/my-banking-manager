@@ -1,6 +1,6 @@
 // A booking as the rules see it, built in the client (same as the server's querytarget.ts).
 
-import { compileRules, evaluateRules, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleResult, type Transaction } from "@mbm/shared";
+import { compileTopics, evaluateTopics, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleTopic, type Transaction } from "@mbm/shared";
 import { categoryAncestors, type CategoryIndex } from "./tree";
 
 /** The number `konto:` finds an account by besides its names: the IBAN, or what the bank has instead. */
@@ -56,6 +56,21 @@ export function ruleBooking(tx: Transaction, accounts: Account[]): RuleBooking {
     };
 }
 
-/** The first active rule that hits the booking, as a run would find it. */
-export const firstRuleFor = (rules: Rule[], tx: Transaction, accounts: Account[]): RuleResult<Rule> | null =>
-    evaluateRules(compileRules(rules.filter((r) => r.active)), ruleBooking(tx, accounts));
+/** Where a remembered category goes: the first topic that is on and has a rule with a category, else the first that is on. */
+export function categoryTopic(rules: readonly Rule[], topics: readonly RuleTopic[]): RuleTopic | undefined {
+    const on = topics.filter((t) => t.active);
+    return on.find((t) => rules.some((r) => r.topicId === t.id && r.categoryId !== null)) ?? on[0] ?? topics[0];
+}
+
+/**
+ * What stands against remembering a category for bookings like this one: nothing (then with the
+ * topic of the new rule), a rule that gives one already, or a rule that ends the topic without one.
+ */
+export function rememberCategory(rules: readonly Rule[], topics: readonly RuleTopic[], tx: Transaction, accounts: Account[]): { topicId: number } | { blockedBy: Rule } | null {
+    const topic = categoryTopic(rules, topics);
+    if (!topic) return null;
+    const booking = ruleBooking(tx, accounts);
+    if (evaluateTopics(compileTopics(topics, rules), booking)?.category) return null;
+    const first = topic.mode === "first" ? evaluateTopics(compileTopics([topic], rules), booking)?.acting[0] : undefined;
+    return first ? { blockedBy: first } : { topicId: topic.id };
+}

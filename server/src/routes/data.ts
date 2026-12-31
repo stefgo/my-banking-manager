@@ -225,13 +225,29 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     });
 
     handle(app, ctx, routes.orderRules, ({ change, body }) => {
-        change((c) => ruleCases.orderRules(c, body.ids));
+        change((c) => ruleCases.orderRules(c, body));
+        return OK;
+    });
+
+    handle(app, ctx, routes.listRuleTopics, ({ db }) => rules.listTopics(db));
+
+    handle(app, ctx, routes.createRuleTopic, ({ change, body }) => change((c) => ruleCases.createTopic(c, body)));
+
+    handle(app, ctx, routes.updateRuleTopic, ({ change, params, body }) => change((c) => ruleCases.updateTopic(c, params.id, body)));
+
+    handle(app, ctx, routes.deleteRuleTopic, ({ change, params, query }) => {
+        change((c) => ruleCases.deleteTopic(c, params.id, query.moveTo));
+        return OK;
+    });
+
+    handle(app, ctx, routes.orderRuleTopics, ({ change, body }) => {
+        change((c) => ruleCases.orderTopics(c, body.ids));
         return OK;
     });
 
     handle(app, ctx, routes.testRule, ({ db, body }) => rulerun.testRule(db, body));
 
-    handle(app, ctx, routes.previewRules, ({ db, query }) => rulerun.previewRules(db, query.ruleId, query.mode));
+    handle(app, ctx, routes.previewRules, ({ db, query }) => rulerun.previewRules(db, query, query.mode));
 
     handle(app, ctx, routes.applyRules, ({ change, body }) => change((c) => ruleCases.applyRules(c, body)));
 

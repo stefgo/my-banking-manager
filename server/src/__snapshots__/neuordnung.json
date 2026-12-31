@@ -1870,6 +1870,7 @@
   "rules": [
     {
       "id": 1,
+      "topicId": 1,
       "name": "Lebensmittel",
       "query": "gegenseite:supermarkt",
       "categoryId": 13,
@@ -1885,6 +1886,7 @@
     },
     {
       "id": 2,
+      "topicId": 1,
       "name": "PayPal-Lastschriften",
       "query": "gegenseite:paypal",
       "categoryId": null,
@@ -1914,6 +1916,7 @@
     },
     {
       "id": 3,
+      "topicId": 1,
       "name": "Bargeld",
       "query": "betrag:<0",
       "categoryId": 28,

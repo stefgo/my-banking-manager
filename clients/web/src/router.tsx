@@ -15,7 +15,7 @@ import { LinkRunPage } from "./pages/LinkRun";
 import { RunRulesPage } from "./pages/RunRules";
 import { BankCallbackPage } from "./pages/BankCallback";
 import { registerImportNavigation } from "./lib/importNav";
-import { registerRuleNavigation } from "./lib/rules";
+import { registerRuleNavigation, type RunTarget } from "./lib/rules";
 import { compactTxSearch, parseTxSearch } from "./lib/search";
 
 // An error in the frame of the app takes the window; one of a page only that page (see ErrorBoundary)
@@ -64,7 +64,11 @@ const importFormatRoute = createRoute({
 const runRulesRoute = createRoute({
     getParentRoute: () => root,
     path: "/rules/run",
-    validateSearch: (raw: Record<string, unknown>): { rule?: number } => (Number.isSafeInteger(raw.rule) && (raw.rule as number) > 0 ? { rule: raw.rule as number } : {}),
+    validateSearch: (raw: Record<string, unknown>): RunTarget => {
+        const id = (v: unknown) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined);
+        const [rule, topic] = [id(raw.rule), id(raw.topic)];
+        return rule !== undefined ? { rule } : topic !== undefined ? { topic } : {};
+    },
     component: () => <AdminOnly><RunRulesPage /></AdminOnly>,
 });
 
@@ -83,7 +87,7 @@ export const router = createRouter({
 registerImportNavigation((accountId) => void router.navigate({ to: "/import", search: accountId === undefined ? {} : { account: accountId } }));
 
 registerRuleNavigation(
-    (ruleId) => void router.navigate({ to: "/rules/run", search: ruleId === undefined ? {} : { rule: ruleId } }),
+    (target) => void router.navigate({ to: "/rules/run", search: target }),
     () => void router.navigate({ to: "/settings", search: { tab: "rules" } }),
 );
 

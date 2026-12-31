@@ -40,10 +40,11 @@ export type RuleDocumentV1 = z.infer<typeof RuleDocumentV1>;
 /** A rule as the API gives it: its document, its place and state, and what it hits today. */
 export const Rule = RuleDocument.extend({
     id: Id,
-    position: z.number().int(),
+    topicId: Id.describe("The topic it belongs to"),
+    position: z.number().int().describe("Place among the rules of its topic"),
     active: z.boolean(),
     hits: z.number().int().describe("Bookings the rule hits"),
-    wins: z.number().int().describe("Bookings where it is the first active rule that hits"),
+    wins: z.number().int().describe("Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"),
 });
 export type Rule = z.infer<typeof Rule>;
 

@@ -763,6 +763,23 @@ export const RuleEdit = z
     .meta({ id: "RuleEdit" });
 export type RuleEdit = z.infer<typeof RuleEdit>;
 
+// ---------- Topics of rules ----------
+
+export const RuleTopicMode = z.enum(["first", "all"]).describe("first: only the first rule of the topic that hits acts. all: every rule that hits");
+export type RuleTopicMode = z.infer<typeof RuleTopicMode>;
+const RuleTopicName = z.string().trim().min(1, "Bitte einen Namen eingeben").max(TEXT_LIMITS.ruleTopic, `Name: höchstens ${TEXT_LIMITS.ruleTopic} Zeichen`);
+export const RuleTopic = z
+    .object({ id: Id, name: z.string(), mode: RuleTopicMode, active: z.boolean().describe("false: none of its rules acts"), position: z.number().int() })
+    .meta({ id: "RuleTopic" })
+    .describe("A group of rules; all topics run in their order");
+export type RuleTopic = z.infer<typeof RuleTopic>;
+export const CreateRuleTopicRequest = z.object({ name: RuleTopicName, mode: RuleTopicMode.default("first") });
+export const UpdateRuleTopicRequest = z.object({ name: RuleTopicName.optional(), mode: RuleTopicMode.optional(), active: z.boolean().optional() });
+export const OrderRuleTopicsRequest = z.object({ ids: z.array(Id).describe("Every topic once") });
+export const DeleteRuleTopicQuery = z.object({
+    moveTo: z.coerce.number().int().positive().optional().describe("The topic its rules move to, after those there; needed while it has rules"),
+});
+
 export const RuleLink = z
     .strictObject({
         query: z
@@ -830,7 +847,8 @@ const RuleDraftFields = {
 export const CreateRuleRequest = z
     .object({
         ...RuleDraftFields,
-        before: Id.nullable().default(null).describe("The rule it goes in front of, moving that one and those after it down; null: after all others"),
+        topicId: Id.optional().describe("Its topic; missing: that of `before`, else the first one"),
+        before: Id.nullable().default(null).describe("The rule of the same topic it goes in front of, moving that one and those after it down; null: after all others of the topic"),
     })
     .superRefine(checkRule);
 /** Extracts and actions are sent together, since one reads the other. */
@@ -845,13 +863,17 @@ export const UpdateRuleRequest = z
         link: RuleLink.nullable().optional(),
         create: RuleCreate.nullable().optional(),
         active: z.boolean().optional(),
+        topicId: Id.optional().describe("Another topic: the rule goes after all others there"),
     })
     .refine(
         (v) => (v.extracts === undefined) === (v.edits === undefined) && (v.link === undefined || v.extracts !== undefined) && (v.create === undefined || v.extracts !== undefined),
         "Ausschnitte und Aktionen gehören zusammen",
     )
     .superRefine(checkRuleScope);
-export const OrderRulesRequest = z.object({ ids: z.array(Id) });
+export const OrderRulesRequest = z.object({
+    topicId: Id.optional().describe("The topic to order; missing: the first one"),
+    ids: z.array(Id).describe("Every rule of the topic once, in the new order; rules of other topics among them move here"),
+});
 
 export const PaypalTemplateKey = z
     .enum(["debits", "card", "payouts"])
@@ -880,7 +902,11 @@ export const PaypalTemplates = z.object({
 export type PaypalTemplates = z.infer<typeof PaypalTemplates>;
 
 export const TestRuleRequest = z
-    .object({ ...RuleDraftFields, ruleId: Id.optional().describe("The stored rule this draft replaces, for its place in the order") })
+    .object({
+        ...RuleDraftFields,
+        ruleId: Id.optional().describe("The stored rule this draft replaces, for its place in the order"),
+        topicId: Id.optional().describe("The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first one"),
+    })
     // A draft may not have an action yet; what its condition hits still shows
     .superRefine((v, ctx) => checkRule({ ...v, categoryId: v.categoryId ?? 0 }, ctx));
 
@@ -922,10 +948,10 @@ export const RuleSample = z.object({
     counterparty: z.string().describe("Bank's value"),
     remittance: z.string().describe("Bank's value"),
     values: z.record(z.string(), z.string()).describe("Extracted values"),
-    newCounterparty: z.string().nullable(),
+    newCounterparty: z.string().nullable().describe("After the draft, built on the changes of rules further up; null: the draft changes nothing"),
     newRemittance: z.string().nullable(),
     hit: z.boolean().describe("False: the condition fits, but a value the actions need is missing"),
-    takenBy: Id.nullable().describe("The rule further up that takes this booking"),
+    takenBy: Id.nullable().describe("The rule further up that leaves the draft nothing to do for this booking"),
     counter: RuleCounterMatch.nullable().describe("null: no link action, no hit, or the booking has a counter booking already"),
     create: RuleCreateMatch.nullable().describe("null: no action \"Gegenbuchung anlegen\" or no hit"),
 });
@@ -934,7 +960,7 @@ export const RuleTestResult = z.object({
     matches: z.number().int().describe("Bookings that fit the accounts and the query"),
     hits: z.number().int().describe("Of those, bookings where every needed value was found"),
     missed: z.number().int().describe("Bookings that fit but lack a needed value"),
-    wins: z.number().int().describe("Hits no rule further up takes"),
+    wins: z.number().int().describe("Hits the draft has a part in"),
     takenBy: z.array(z.object({ ruleId: Id, count: z.number().int() })).describe("Rules further up and how many hits each takes"),
     samples: z.array(RuleSample).max(20),
 });
@@ -957,6 +983,7 @@ export const RuleFieldChange = z.object({
     before: z.string().nullable().describe("Text shown now; for a category its id as text; null for a link"),
     after: z.string().nullable().describe("Text shown afterwards; for a category its id as text, for a link the id of the other side, for create the id of the target account; null for an ambiguous link"),
     selected: z.boolean().describe("Chosen at first"),
+    ruleId: Id.nullable().describe("The rule the value is from; null for a reset"),
 });
 export type RuleFieldChange = z.infer<typeof RuleFieldChange>;
 
@@ -970,14 +997,14 @@ export const RuleRunItem = z.object({
     remittance: z.string().describe("Bank's value"),
     manual: z.boolean().describe("A booking made by hand; never chosen at first"),
     split: z.boolean().describe("A split booking; rules never replace its categories"),
-    ruleId: Id.nullable().describe("The rule that wins; null when a reset has no rule"),
     changes: z.array(RuleFieldChange).min(1),
     counter: RuleCounterMatch.nullable().describe("What the link of the rule finds; null without a change of field counter"),
 });
 export type RuleRunItem = z.infer<typeof RuleRunItem>;
 
 export const RulePreviewQuery = z.object({
-    ruleId: z.coerce.number().int().positive().optional().describe("Only bookings this rule wins in a full run"),
+    ruleId: z.coerce.number().int().positive().optional().describe("Only bookings this rule has a part in, and the fields it decides"),
+    topicId: z.coerce.number().int().positive().optional().describe("The same for all rules of a topic; ruleId goes first"),
     mode: RuleRunMode.default("empty"),
 });
 export const RulePreview = z.object({
@@ -989,6 +1016,7 @@ export type RulePreview = z.infer<typeof RulePreview>;
 
 export const ApplyRulesRequest = z.object({
     ruleId: Id.optional().describe("As in the preview"),
+    topicId: Id.optional().describe("As in the preview"),
     mode: RuleRunMode,
     planHash: z.string().min(1).max(128),
     deviations: z

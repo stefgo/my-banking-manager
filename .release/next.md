@@ -21,6 +21,10 @@ Nothing inside an HTML comment is published.
 - **Ident je Konto:** Jedes Konto hat jetzt eine feste zehnstellige Nummer, die MBM zufällig vergibt und die niemand ändern
   kann. Sie steht in der Umsatzliste unter dem Namen, ein Klick kopiert sie. Das Protokoll nennt Konten damit und zeigt
   dazu den Namen, den du dem Konto gegeben hast.
+- **Themen für Regeln:** Regeln lassen sich jetzt in Themen gliedern, etwa „Texte“ und „Kategorien“. Alle Themen laufen der Reihe
+  nach, eine Kartenzahlung bekommt so den bereinigten Zweck aus einem Thema und die Kategorie aus einem anderen. Je Thema legst
+  du fest, ob nur die erste passende Regel wirkt oder alle. Themen lassen sich einzeln ausführen und abschalten, Regeln
+  ziehst du von einem ins andere.
 
 ### Geändert
 
@@ -41,6 +45,7 @@ Nothing inside an HTML comment is published.
 
 ### Nach dem Update
 
+- Alle bisherigen Regeln stehen im Thema „Allgemein“, in dem nur die erste passende wirkt. Sie verhalten sich genau wie vorher.
 - Im Protokoll sehen Mitglieder Angaben zu Buchungen und Importen nicht mehr, die schon vor dem Update endgültig gelöscht
   waren. Zu welchem Konto sie gehörten, lässt sich nicht sicher belegen. Verwalter sehen sie weiter.
 - Jeder sieht seine Konten zunächst so geordnet wie vorher. Der erste Verwalter behält die bisherigen Gruppen, alle anderen
