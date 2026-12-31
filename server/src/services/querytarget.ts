@@ -1,7 +1,7 @@
 // Turns bookings into targets of the search syntax (`shared/src/txquery.ts`). Category and account
 // paths are loaded once per operation, not once per booking.
 
-import { isAutoLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
+import { isAutoLinked, isCounterCreated, isHandLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Booking } from "./bookingview.js";
 import type { Viewer } from "./access.js";
@@ -95,6 +95,8 @@ export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: 
             unread: state.unread ?? false,
             linked: counter !== null,
             autoLinked: isAutoLinked(counter),
+            handLinked: isHandLinked(counter),
+            counterCreated: isCounterCreated({ accountId: b.accountId, counter }),
             settled: counter !== null && settlementOf({ accountId: b.accountId, counter }) !== null,
             declined: (b.declined ?? null) !== null,
             pending: b.status === "pending",

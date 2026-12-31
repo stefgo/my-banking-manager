@@ -208,6 +208,17 @@ describe("fields", () => {
         expect(matches("ist:verknüpft -ist:autoverknüpft", auto)).toBe(false);
     });
 
+    it("finds bookings linked by hand with ist:handverknüpft, created pairs with ist:gegenbuchung", () => {
+        for (const q of ["ist:handverknüpft", "ist:handverknuepft", "is:handlinked"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, { ...base, linked: true, handLinked: true }), q).toBe(true);
+        }
+        for (const q of ["ist:gegenbuchung", "is:created"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, { ...base, linked: true, counterCreated: true }), q).toBe(true);
+        }
+    });
+
     it("finds new bookings with ist:neu", () => {
         expect(matches("ist:neu")).toBe(false);
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
@@ -215,7 +226,7 @@ describe("fields", () => {
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
         expect(matches("ist:bezahlt", { ...base, paid: true })).toBe(true);
         expect(matches("is:paid", base)).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:handverknüpft, ist:gegenbuchung, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
     });
 
     it("finds bookings by the origin of their payment with herkunft:, and open cases with ist:herkunft-offen", () => {

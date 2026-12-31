@@ -49,6 +49,8 @@ export type TxQueryNode =
     | { k: "unread" }
     | { k: "linked" }
     | { k: "autolinked" }
+    | { k: "handlinked" }
+    | { k: "created" }
     | { k: "settled" }
     | { k: "declined" }
     /** Not booked by the bank yet (ist:vorgemerkt). */
@@ -122,6 +124,8 @@ export interface TxQueryTarget {
     unread: boolean;
     linked: boolean;
     autoLinked: boolean;
+    handLinked: boolean;
+    counterCreated: boolean;
     settled: boolean;
     declined: boolean;
     /** Not booked by the bank yet. */
@@ -188,6 +192,10 @@ export interface TxQueryInput {
     linked?: boolean;
     /** MBM linked the counter booking itself (for `ist:autoverknüpft`); rules never see it. */
     autoLinked?: boolean;
+    /** Two bookings that were there, linked by hand (for `ist:handverknüpft`); rules never see it. */
+    handLinked?: boolean;
+    /** A counter booking created in another account, either side (for `ist:gegenbuchung`); rules never see it. */
+    counterCreated?: boolean;
     /** Settled with an unknown booking, either side (for `ist:ausgeglichen`); rules never see it. */
     settled?: boolean;
     /** The bank reported this payment as rejected or cancelled (for `ist:abgelehnt`); rules never see it. */
@@ -239,6 +247,8 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         unread: t.unread ?? false,
         linked: t.linked ?? false,
         autoLinked: t.autoLinked ?? false,
+        handLinked: t.handLinked ?? false,
+        counterCreated: t.counterCreated ?? false,
         settled: t.settled ?? false,
         declined: t.declined ?? false,
         pending: t.pending ?? false,
@@ -311,6 +321,10 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
             return t.linked;
         case "autolinked":
             return t.autoLinked;
+        case "handlinked":
+            return t.handLinked;
+        case "created":
+            return t.counterCreated;
         case "settled":
             return t.settled;
         case "declined":
@@ -589,9 +603,9 @@ const FIELDS_EN: Record<string, QueryField> = {
 const ALL_FIELDS: Record<string, QueryField> = { ...FIELDS, ...FIELDS_EN };
 
 /** German values of `ist:`; for suggestions while typing. */
-export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "ausgeglichen", "abgelehnt", "vorgemerkt", "bezahlt", "herkunft-offen"] as const;
+export const TX_QUERY_FLAGS = ["neu", "verknüpft", "autoverknüpft", "handverknüpft", "gegenbuchung", "ausgeglichen", "abgelehnt", "vorgemerkt", "bezahlt", "herkunft-offen"] as const;
 /** All values of `ist:`, folded, in every spelling and in English. */
-const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settled" | "declined" | "pending" | "paid" | "fundingOpen">([
+const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "handlinked" | "created" | "settled" | "declined" | "pending" | "paid" | "fundingOpen">([
     ["neu", "unread"],
     ["new", "unread"],
     ["verknupft", "linked"],
@@ -600,6 +614,11 @@ const FLAG_VALUES = new Map<string, "unread" | "linked" | "autolinked" | "settle
     ["autoverknupft", "autolinked"],
     ["autoverknuepft", "autolinked"],
     ["autolinked", "autolinked"],
+    ["handverknupft", "handlinked"],
+    ["handverknuepft", "handlinked"],
+    ["handlinked", "handlinked"],
+    ["gegenbuchung", "created"],
+    ["created", "created"],
     ["ausgeglichen", "settled"],
     ["settled", "settled"],
     ["abgelehnt", "declined"],

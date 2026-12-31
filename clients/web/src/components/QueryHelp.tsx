@@ -49,6 +49,8 @@ const HELP: Block[] = [
             ["ist:neu", "nur neue Umsätze", "flag"],
             ["ist:verknüpft", "nur Umsätze mit Gegenbuchung", "flag"],
             ["ist:autoverknüpft", "nur automatisch verknüpfte", "flag"],
+            ["ist:handverknüpft", "nur von Hand verknüpfte", "flag"],
+            ["ist:gegenbuchung", "nur angelegte Gegenbuchungen und die Umsätze dazu", "flag"],
             ["ist:ausgeglichen", "nur ausgeglichene und ihre Ausgleiche", "flag"],
             ["ist:abgelehnt", "nur Zahlungen, die die Bank als abgelehnt oder abgebrochen gemeldet hat", "flag"],
             ["ist:vorgemerkt", "nur vorgemerkte, noch nicht gebuchte Umsätze", "flag"],

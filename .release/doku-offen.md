@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- Suche: `ist:handverknüpft` und `ist:gegenbuchung`, Knopf „Umsätze“ dazu unter Einstellungen → Verknüpfungen (guide/umsaetze.md, Tabelle der Suche; guide/einstellungen.md, Verknüpfungen; Bild einstellungen-verknuepfungen, fixtures.ts: handLinked und counterCreated im Suchziel)

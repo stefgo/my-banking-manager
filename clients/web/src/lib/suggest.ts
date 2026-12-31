@@ -152,7 +152,8 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
             label: n,
             insert: `${field}${/^[^\s"()]+$/.test(n) ? n : quoteTxQueryValue(n)} `,
         })),
-    ].slice(0, MAX);
+        // The values of ist: are few and fixed: all of them, the list scrolls
+    ].slice(0, kind === "flag" ? undefined : MAX);
     // Nothing to offer once the value is written out in full
     if (items.length === 1 && foldText(items[0]!.label) === typed) return null;
     return items.length ? { from, to, items } : null;

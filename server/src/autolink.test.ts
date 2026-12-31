@@ -110,6 +110,10 @@ describe("linking at the fetch", () => {
         const [a] = await only(giro);
         const cash = (await api<{ id: number }>("POST", "/api/accounts", { name: "Bargeld" })).body.id;
         await api("POST", `/api/transactions/${a!.id}/counter`, { accountId: cash });
+        // Both sides of the created pair, and no pair linked by hand
+        expect((await all("ist:gegenbuchung")).map((x) => x.accountId).sort()).toEqual([giro, cash].sort());
+        expect(await all("ist:handverknüpft")).toEqual([]);
+        expect((await api("GET", "/api/counter-links/summary")).body).toMatchObject({ manual: 0, created: 1 });
         fetched(savings, [into(), into({ remittance: "zwei" })]);
         expect((await all("ist:autoverknüpft"))).toEqual([]);
         fetched(giro, [out(), out({ remittance: "drei", isReturn: true, bookingDate: "2026-11-11" })]);
@@ -128,6 +132,9 @@ describe("linking at the fetch", () => {
         // Linked by hand it is no pair of MBM's
         await api("POST", `/api/transactions/${a!.id}/counter/link`, { transactionId: (await only(savings))[0]!.id });
         expect((await pairs()).map((p) => p[2])).toEqual([false]);
+        expect(await all("ist:handverknüpft")).toHaveLength(2);
+        expect(await all("ist:gegenbuchung")).toEqual([]);
+        expect((await api("GET", "/api/counter-links/summary")).body).toMatchObject({ manual: 1, created: 0, auto: 0 });
     });
 
     it("changes no category: rules alone set them", async () => {

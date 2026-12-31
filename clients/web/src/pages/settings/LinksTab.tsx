@@ -22,8 +22,8 @@ export function LinksTab() {
         { label: "Automatisch verknüpft", text: "Beim Abruf oder über „Umsätze verknüpfen“, insgesamt", n: summary.auto, q: "ist:autoverknüpft" },
         ...summary.rules.map((r) => ({ key: `rule-${r.id}`, label: `Regel „${r.name}“`, text: "Davon durch diese Regel", n: r.pairs, ruleId: r.id })),
         ...(summary.auto > byRule ? [{ label: "Ohne Regel", text: "Davon vor den Regeln, über die erweiterte Suche oder durch eine gelöschte Regel", n: summary.auto - byRule }] : []),
-        { label: "Von Hand verknüpft", text: "In den Details oder über die Auswahlleiste", n: summary.manual },
-        { label: "Angelegte Gegenbuchungen", text: "Von Hand oder per Regel in einem anderen Konto angelegt", n: summary.created },
+        { label: "Von Hand verknüpft", text: "In den Details oder über die Auswahlleiste", n: summary.manual, q: "ist:handverknüpft" },
+        { label: "Angelegte Gegenbuchungen", text: "Von Hand oder per Regel in einem anderen Konto angelegt", n: summary.created, q: "ist:gegenbuchung" },
         { label: "Ausgeglichen", text: "Im Saldo ausgeglichen, im selben Konto", n: summary.settled, q: "ist:ausgeglichen" },
         { label: "Alle", text: "Alle Umsätze mit Gegenbuchung", n: summary.auto + summary.manual + summary.created + summary.settled, q: "ist:verknüpft" },
     ];

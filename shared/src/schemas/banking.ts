@@ -371,6 +371,12 @@ export const isAutoSettled = (tx: PairSide & { counter: Pick<TxCounter, "account
 export const isAutoLinked = (counter: Pick<TxCounter, "made" | "origin"> | null): boolean =>
     counter !== null && (counter.origin === "auto" || (counter.origin === "rule" && counter.made === null));
 
+/** Two bookings that were there, linked by hand. */
+export const isHandLinked = (counter: Pick<TxCounter, "made" | "origin"> | null): boolean => counter !== null && counter.made === null && !isAutoLinked(counter);
+
+/** Either side of a pair whose counter booking was created in another account, by hand or by a rule. */
+export const isCounterCreated = (tx: PairSide): boolean => tx.counter !== null && tx.counter.made !== null && settlementOf(tx) === null;
+
 /** A stored value as the database holds it. */
 const DbValue = z.union([z.string(), z.number(), z.null()]);
 
