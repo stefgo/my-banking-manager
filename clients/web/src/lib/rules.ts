@@ -34,7 +34,7 @@ export interface RulePatch {
 
 export type RuleIntent = { kind: "draft"; draft: RuleDraft } | { kind: "edit"; ruleId: number; patch?: RulePatch };
 
-/** What a run covers at first: a rule, a topic, or all rules that are on. */
+/** What a run covers: a rule or a topic, fixed before the page opens. */
 export interface RunTarget {
     rule?: number;
     topic?: number;
@@ -53,7 +53,7 @@ export function registerRuleNavigation(run: (target: RunTarget) => void, rules: 
 export const openRules = (): void => goRules?.();
 
 /** Opens the page that checks and runs the rules; nothing is written before it is confirmed. */
-export const openRunRules = (target: RunTarget = {}): void => goRun?.(target);
+export const openRunRules = (target: RunTarget): void => goRun?.(target);
 
 /** Opens the rules with a filled-in form or with one rule being edited. */
 export function openRuleForm(intent: RuleIntent): void {

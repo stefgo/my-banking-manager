@@ -12859,6 +12859,10 @@ paths:
                           type: integer
                           exclusiveMinimum: 0
                           maximum: 9007199254740991
+                        accountId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
                         bookingDate:
                           type: string
                         amount:
@@ -13025,6 +13029,7 @@ paths:
                           description: "The way through all rules with the draft in its place; null: no hit, or the draft has no action yet"
                       required:
                         - transactionId
+                        - accountId
                         - bookingDate
                         - amount
                         - counterparty

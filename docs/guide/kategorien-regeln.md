@@ -141,6 +141,8 @@ Je Thema legst du fest, welche Regeln wirken:
 
 So arbeitest du mit Themen:
 
+- **Aufklappen:** Beim Öffnen der Seite sind alle Themen eingeklappt. Ein Klick auf den Namen zeigt die Regeln. Nach dem
+  Anlegen oder Bearbeiten einer Regel ist ihr Thema aufgeklappt.
 - **Anlegen:** „Thema hinzufügen“ oben rechts. Name und Einstellung änderst du im Menü „…“ des Themas mit „Bearbeiten …“.
 - **Reihenfolge:** „Nach oben“ und „Nach unten“ im selben Menü.
 - **Abschalten:** Der Schalter am Thema schaltet alle seine Regeln ab. Ihre eigenen Schalter bleiben, wie sie sind.
@@ -211,7 +213,8 @@ Ausschnitte „REWE MARKT“ und „MUENCHEN“. Als Gegenseite ergibt `{haendle
 In Aktionen setzt `{name}` den Ausschnitt ein, `{name:titel}`, `{name:gross}` und `{name:klein}` ändern
 die Schreibweise. `{gegenseite}`, `{zweck}` und `{umsatzart}` stehen immer bereit. **Fehlt ein
 Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste ist an der Reihe. Die Probe
-im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern. Ausschnitte allein ändern nichts: Eine
+im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern. Zu jedem Umsatz nennt sie Konto,
+Buchungsdatum und Betrag, darunter Gegenseite und Zweck. Ausschnitte allein ändern nichts: Eine
 Regel braucht dazu eine Aktion, die sie einsetzt, oder eine Kategorie.
 
 ### Gegenbuchungen verknüpfen
@@ -346,12 +349,13 @@ Eine neue oder geänderte Regel ändert **keinen vorhandenen Umsatz von selbst**
 Regel über „Regel ausführen“ in ihrem Menü „…“, ein ganzes Thema über „Thema ausführen“. Es ändert sich nur, was die Regel
 auch bei einem neuen Umsatz entscheiden würde; was eine Regel weiter oben liefert, bleibt deren Sache. Beim Lauf eines
 Themas ändern sich nur Felder, die es mitbestimmt, und der Wert ist immer der nach allen Themen.
-Die folgende Seite zeigt, was die Regel tut und wie viele Umsätze sie trifft. Unter „Regel“ kannst du
-eine andere Regel, ein „Ganzes Thema“ oder „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich ändern dürfen:
+Die folgende Seite gilt genau für diese Regel oder dieses Thema. Bei einer Regel zeigt sie, was sie tut und wie viele
+Umsätze sie trifft, bei einem Thema, wie viele aktive Regeln laufen. Dort legst du fest, welche Werte sich ändern dürfen:
 
 - **Nur leere Felder füllen** lässt vorhandene Werte unverändert.
-- **Alles neu berechnen** aktualisiert auch frühere Ergebnisse von Regeln. Beim Lauf über alle aktiven
-  Regeln setzt es Anpassungen zurück, die nicht mehr greifen. Kategorien entfernt es nie.
+- **Alles neu berechnen** aktualisiert auch frühere Ergebnisse von Regeln. Geänderte Texte,
+  die keine Regel mehr liefert, setzt es zurück, aber nur bei Umsätzen, an denen die Regel oder das Thema
+  mitwirkt. Kategorien entfernt es nie.
 
 Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher und ihrer Art als Punkt mit
 Text: „Ergänzen“, „Ändern“, „Ersetzen“, „Zurücksetzen“, „Anlegen“ oder „Nicht eindeutig“. Erst „Übernehmen“ schreibt die

@@ -42,7 +42,7 @@ Tailwind 4 nur Utilities, Design-CSS in `src/styles/app.css`), `clients/apple` (
 npm run dev:server / dev:web     # Port 3040 / 5173
 npm test                         # Vitest: shared, server, web
 npm run typecheck && npm run lint
-npm run check                    # Tests, Typprüfung und Lint gleichzeitig (statt einzeln nacheinander)
+npm run check                    # Tests, Typprüfung, Lint und parity:check gleichzeitig (statt einzeln nacheinander)
 npm run contracts                # nach jeder Änderung an shared/src/api.ts oder den Schemas
 npm run screenshots              # Bilder in docs/assets/screenshots/ (scripts/screenshots/README.md)
 npm run test:apple               # swift test für MBMCore gegen einen Testserver (braucht Xcode)

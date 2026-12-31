@@ -237,7 +237,7 @@ describe("trying a draft", () => {
         const top = await addRule({ query: "zweck:rewe", categoryId: other });
         const r = (await api<RuleTestResult>("POST", "/api/rules/test", { ...spotify, categoryId: cat })).body;
         expect(r).toMatchObject({ matches: 3, hits: 2, missed: 1, wins: 1, takenBy: [{ ruleId: top.id, count: 1 }] });
-        expect(r.samples.find((s) => s.remittance === "Ihr Einkauf bei SPOTIFY")).toMatchObject({ newCounterparty: "Spotify", values: { h: "SPOTIFY" }, hit: true, takenBy: null });
+        expect(r.samples.find((s) => s.remittance === "Ihr Einkauf bei SPOTIFY")).toMatchObject({ accountId, newCounterparty: "Spotify", values: { h: "SPOTIFY" }, hit: true, takenBy: null });
         expect((await list()).every((x) => x.categoryId === null)).toBe(true);
     });
 });

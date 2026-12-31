@@ -24,7 +24,7 @@ Nothing inside an HTML comment is published.
 - **Themen für Regeln:** Regeln lassen sich jetzt in Themen gliedern, etwa „Texte“ und „Kategorien“. Alle Themen laufen der Reihe
   nach, eine Kartenzahlung bekommt so den bereinigten Zweck aus einem Thema und die Kategorie aus einem anderen. Je Thema legst
   du fest, ob nur die erste passende Regel wirkt oder alle. Themen lassen sich einzeln ausführen und abschalten, Regeln
-  ziehst du von einem ins andere.
+  ziehst du von einem ins andere. Beim Öffnen der Seite sind die Themen eingeklappt, ein Klick auf den Namen zeigt die Regeln.
 - **Umbuchungen verknüpfen ist jetzt eine sichtbare Regel:** Was MBM bisher nach festen Merkmalen verknüpfte, steht als zwei
   Regeln im Thema „Umbuchungen“. Du kannst sie ändern, abschalten oder um eigene ergänzen. Die Umsatzdetails, „Umsätze verknüpfen“ und
   Einstellungen → Verknüpfungen nennen die Regel, die ein Paar gefunden hat. Gelöschte stellst du unter Regeln wieder her.
@@ -39,6 +39,7 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Treffer beim Anlegen und Bearbeiten einer Regel:** Jeder angezeigte Umsatz nennt jetzt auch Konto, Buchungsdatum und Betrag.
 - **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
   Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch
   für Regeln: Hast du dort `>0` oder `<0` verwendet, prüfe die Treffer unter Einstellungen → Regeln.
@@ -54,6 +55,8 @@ Nothing inside an HTML comment is published.
 
 - **Verknüpfen und „Gegenbuchung anlegen“ folgen der Reihenfolge der Regeln:** Passt auf einen Umsatz beides, gewinnt die Regel,
   die weiter oben steht. „Umbuchungen“ steht ganz oben, die echte Gegenbuchung geht also vor einer angelegten.
+- **„Regel ausführen“ gilt genau für die Regel, bei der du es startest:** Die Seite bietet keine andere Regel mehr zur Auswahl und
+  auch nicht mehr „Alle aktiven Regeln“. Mehrere Regeln auf einmal startest du mit „Thema ausführen“ im Menü des Themas.
 - **Bleibt offen, welche Gegenbuchung passt, entscheidest du:** Keine Regel weiter unten verknüpft den Umsatz dann noch oder legt
   eine Gegenbuchung an.
 - **Regeln verknüpfen keine Rücklastschriften und keine Saldokorrekturen mehr.** Von Hand geht das weiter.

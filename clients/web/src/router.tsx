@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { createRootRoute, createRoute, createRouter, redirect } from "@tanstack/react-router";
 import { AdminOnly } from "./shell/AdminOnly";
 import { Gate } from "./shell/Gate";
 import { AppError, PageError } from "./components/ErrorBoundary";
@@ -68,6 +68,10 @@ const runRulesRoute = createRoute({
         const id = (v: unknown) => (Number.isSafeInteger(v) && (v as number) > 0 ? (v as number) : undefined);
         const [rule, topic] = [id(raw.rule), id(raw.topic)];
         return rule !== undefined ? { rule } : topic !== undefined ? { topic } : {};
+    },
+    // The page offers no choice of rules: without one, back to the list
+    beforeLoad: ({ search }) => {
+        if (search.rule === undefined && search.topic === undefined) throw redirect({ to: "/settings", search: { tab: "rules" }, replace: true });
     },
     component: () => <AdminOnly><RunRulesPage /></AdminOnly>,
 });
