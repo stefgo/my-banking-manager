@@ -284,6 +284,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 .tr.inscope { background: color-mix(in srgb, var(--act) 5%, transparent); }
 .tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tree:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+/*
+ * Focus inside the edge in the whole sidebar: its columns clip at their edges, and the entries stand so
+ * close that a highlighted neighbour would cover an outline around them.
+ */
+:is(.sidebar, .rail, .sb-trees) :focus-visible { outline-offset: -2px; }
 .tr.edit { grid-template-columns: 14px minmax(0, 1fr) auto; }
 .tr:hover { background: var(--hover); }
 .tr.current { background: var(--iris-soft); }

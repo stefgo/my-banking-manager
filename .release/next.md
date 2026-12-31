@@ -64,6 +64,8 @@ Nothing inside an HTML comment is published.
 
 - **Protokoll:** Wer ein Konto mit dem früheren Namen eines fremden Kontos anlegte, konnte im Protokoll Angaben zu dessen
   gelöschten Buchungen sehen. Der Name spielt dafür keine Rolle mehr.
+- **Seitenleiste mit der Tab-Taste:** Der Rahmen um die gewählte Schaltfläche ist überall ganz zu sehen. Bisher war er etwa bei
+  „Übersicht“, „Überweisen“ und „Konten und Gruppen bearbeiten“ teilweise abgeschnitten.
 
 ### Nach dem Update
 
