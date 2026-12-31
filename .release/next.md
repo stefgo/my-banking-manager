@@ -39,6 +39,7 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Treffer beim Anlegen und Bearbeiten einer Regel:** Jeder angezeigte Umsatz nennt jetzt auch Konto, Buchungsdatum und Betrag.
 - **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
   Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch
   für Regeln: Hast du dort `>0` oder `<0` verwendet, prüfe die Treffer unter Einstellungen → Regeln.

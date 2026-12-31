@@ -95,6 +95,7 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
         });
         const base = {
             transactionId: row.id,
+            accountId: row.accountId,
             bookingDate: row.bookingDate,
             amount: row.amount,
             counterparty: row.ultimateParty || row.counterpartyName,

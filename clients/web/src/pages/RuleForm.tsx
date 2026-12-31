@@ -24,7 +24,7 @@ import {
 } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAccounts, useCategoryIndex, useGroups, useRules, useRuleTopics } from "../lib/queries";
-import { shortDay, fmtSigned, plural } from "../lib/format";
+import { dateText, shortDay, fmtSigned, plural } from "../lib/format";
 import { ruleAccountsText, ruleAccountValues, toggleRuleAccounts, type RuleAccounts } from "../lib/ruleAccounts";
 import { categoryPath } from "../lib/tree";
 import { useSuggest } from "../lib/useSuggest";
@@ -317,6 +317,10 @@ function Probe({ result, ruleName, accountName }: { result: RuleTestResult; rule
             </Hint>
             {result.samples.slice(0, 5).map((s) => (
                 <div key={s.transactionId} className={`rf-sample ${s.hit ? "" : "miss"}`}>
+                    <span className="rf-head">
+                        <span>{accountName(s.accountId)} · {dateText(s.bookingDate)}</span>
+                        <span className="amt">{fmtSigned(s.amount)}</span>
+                    </span>
                     <span className="rf-orig">{s.counterparty || "—"} · {s.remittance}</span>
                     {s.hit ? (
                         <>

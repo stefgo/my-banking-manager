@@ -1162,6 +1162,7 @@ export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "acti
         if (samples.length < 5)
             samples.push({
                 transactionId: t.id,
+                accountId: t.accountId,
                 bookingDate: t.bookingDate,
                 amount: t.amount,
                 counterparty: t.ultimateParty || t.counterpartyName,

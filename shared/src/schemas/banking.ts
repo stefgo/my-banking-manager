@@ -991,6 +991,7 @@ export type RulePath = z.infer<typeof RulePath>;
 
 export const RuleSample = z.object({
     transactionId: Id,
+    accountId: Id,
     bookingDate: IsoDate,
     amount: Cents,
     counterparty: z.string().describe("Bank's value"),
