@@ -54,6 +54,8 @@ Nothing inside an HTML comment is published.
 
 - **Verknüpfen und „Gegenbuchung anlegen“ folgen der Reihenfolge der Regeln:** Passt auf einen Umsatz beides, gewinnt die Regel,
   die weiter oben steht. „Umbuchungen“ steht ganz oben, die echte Gegenbuchung geht also vor einer angelegten.
+- **„Regel ausführen“ gilt genau für die Regel, bei der du es startest:** Die Seite bietet keine andere Regel mehr zur Auswahl und
+  auch nicht mehr „Alle aktiven Regeln“. Mehrere Regeln auf einmal startest du mit „Thema ausführen“ im Menü des Themas.
 - **Bleibt offen, welche Gegenbuchung passt, entscheidest du:** Keine Regel weiter unten verknüpft den Umsatz dann noch oder legt
   eine Gegenbuchung an.
 - **Regeln verknüpfen keine Rücklastschriften und keine Saldokorrekturen mehr.** Von Hand geht das weiter.

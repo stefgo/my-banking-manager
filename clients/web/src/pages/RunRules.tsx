@@ -7,7 +7,6 @@ import { ApiFailure, call, errorText } from "../lib/api";
 import { dateText, fmtSigned, plural } from "../lib/format";
 import { useAction, useAccounts, useCategoryIndex, useRules, useRuleTopics } from "../lib/queries";
 import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
-import type { RunTarget } from "../lib/rules";
 import { actingRules, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 import { ui } from "../lib/ui";
 import { categoryPath, type CategoryIndex } from "../lib/tree";
@@ -16,7 +15,6 @@ import { Ic } from "../components/icons";
 import { Steps } from "../components/Steps";
 import { RuleSummary } from "../components/RuleSummary";
 import { Tip } from "../components/Tip";
-import { Select } from "../components/Select";
 import { Status } from "../components/Status";
 import { PageHead } from "../components/PageHead";
 
@@ -26,13 +24,15 @@ const STEPS = ["Auswahl", "Änderungen prüfen"] as const;
 const NO_CHOICE: RunChoice = new Map();
 const MODE_TEXT: Record<RuleRunMode, string> = { empty: "Nur leere Felder füllen", all: "Alles neu berechnen" };
 
-/** What the chosen scope reaches among the stored bookings; `active`: the rules in it that act. */
-function scopeText(rule: Rule | undefined, topic: RuleTopic | undefined, active: number): string {
-    if (!rule) {
-        if (active === 0) return topic ? "In diesem Thema ist keine Regel aktiv." : "Es ist keine Regel aktiv.";
-        const rules = active === 1 ? "Die einzige aktive Regel läuft" : `${active.toLocaleString("de-DE")} aktive Regeln laufen in ihrer Reihenfolge`;
-        return topic ? `${rules}. ${TOPIC_MODE_TEXT[topic.mode]}. Es ändern sich nur Felder, die dieses Thema mitbestimmt; der Wert ist immer der nach allen Themen.` : `${rules} über alle Umsätze, Thema für Thema.`;
-    }
+/** What the rules of a topic reach among the stored bookings; `active`: the rules in it that act. */
+function topicText(topic: RuleTopic, active: number): string {
+    if (active === 0) return "In diesem Thema ist keine Regel aktiv.";
+    const rules = active === 1 ? "Die einzige aktive Regel läuft" : `${active.toLocaleString("de-DE")} aktive Regeln laufen in ihrer Reihenfolge`;
+    return `${rules}. ${TOPIC_MODE_TEXT[topic.mode]}. Es ändern sich nur Felder, die dieses Thema mitbestimmt; der Wert ist immer der nach allen Themen.`;
+}
+
+/** What a rule reaches among the stored bookings. */
+function ruleText(rule: Rule): string {
     if (rule.hits === 0) return "Passt aktuell auf keinen Umsatz.";
     const taken = rule.hits - rule.wins;
     const hits = `Passt auf ${plural(rule.hits, "Umsatz", "Umsätze")}.`;
@@ -171,20 +171,18 @@ const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accoun
     return texts.some((t) => t?.toLowerCase().includes(q));
 };
 
-/** Checks what the rules would change and writes only what was chosen. */
+/** Checks what the rule or topic from the address would change and writes only what was chosen. */
 export function RunRulesPage() {
-    const fromAddress = route.useSearch();
+    const { rule: ruleId, topic: topicId } = route.useSearch();
     const navigate = useNavigate();
-    const rules = useRules({ fresh: true }).data ?? [];
-    const topics = useRuleTopics().data ?? [];
+    const ruleList = useRules({ fresh: true }).data;
+    const topicList = useRuleTopics().data;
+    const rules = ruleList ?? [];
+    const topics = topicList ?? [];
     const accountList = useAccounts().data;
     const accounts = useMemo(() => accountList ?? [], [accountList]);
     const { index } = useCategoryIndex();
     const action = useAction();
-    // The rule or topic from the address until another one is picked here
-    const [picked, setPicked] = useState<RunTarget | null>(null);
-    const { rule: ruleId, topic: topicId } = picked ?? fromAddress;
-    const everything = ruleId === undefined && topicId === undefined;
     const [mode, setMode] = useState<RuleRunMode>("empty");
     const [preview, setPreview] = useState<RulePreview | null>(null);
     const [choice, setChoice] = useState<RunChoice>(NO_CHOICE);
@@ -201,10 +199,11 @@ export function RunRulesPage() {
     const shown = useMemo(() => items.filter((i) => inRunFilter(i, filter) && matches(i, needle, index, accounts)), [items, filter, needle, index, accounts]);
     const outcome = useMemo(() => runOutcome(items, choice), [items, choice]);
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
-    const activeRules = actingRules(topics, rules);
     const chosenRule = ruleId === undefined ? undefined : rules.find((r) => r.id === ruleId);
     const chosenTopic = topicId === undefined ? undefined : topics.find((t) => t.id === topicId);
-    const scopeName = everything ? "Alle aktiven Regeln" : chosenRule ? chosenRule.name || chosenRule.query : chosenTopic ? `Thema „${chosenTopic.name}“` : "Regel";
+    const isTopic = topicId !== undefined;
+    const scopeName = isTopic ? (chosenTopic?.name ?? "") : chosenRule ? chosenRule.name || chosenRule.query : "";
+    const missing = isTopic ? topicList !== undefined && !chosenTopic : ruleList !== undefined && !chosenRule;
 
     const check = async (keep?: { items: RuleRunItem[]; choice: RunChoice }) => {
         setBusy(true);
@@ -281,37 +280,23 @@ export function RunRulesPage() {
         <>
             <PageHead
                 icon={Wand2}
-                title={everything ? "Alle aktiven Regeln ausführen" : topicId !== undefined ? "Thema ausführen" : "Regel ausführen"}
-                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${everything ? "alle aktiven Regeln" : topicId !== undefined ? "die Regeln des Themas" : "die Regel"} auf bereits vorhandene Umsätze an.`}
+                title={isTopic ? "Thema ausführen" : "Regel ausführen"}
+                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${isTopic ? "die Regeln des Themas" : "die Regel"} auf bereits vorhandene Umsätze an.`}
             />
             <div className={`imp-page ${preview ? "wide" : ""}`}>
                 <Steps steps={STEPS} at={step} onPick={() => restart()} />
                 {!preview && (
                     <>
                         <section className="panel imp-file run-scope">
-                            <label className="run-field">
-                                <span className="flabel">Regeln</span>
-                                <Select
-                                    value={ruleId !== undefined ? `rule:${ruleId}` : topicId !== undefined ? `topic:${topicId}` : "all"}
-                                    options={[
-                                        { value: "all", label: "Alle aktiven Regeln" },
-                                        ...topics
-                                            .filter((t) => activeRules.some((r) => r.topicId === t.id))
-                                            .map((t) => ({
-                                                group: t.name,
-                                                options: [{ value: `topic:${t.id}`, label: `Ganzes Thema „${t.name}“` }, ...activeRules.filter((r) => r.topicId === t.id).map((r) => ({ value: `rule:${r.id}`, label: r.name || r.query }))],
-                                            })),
-                                    ]}
-                                    onChange={(v) => {
-                                        const [kind, id] = v.split(":");
-                                        setPicked(kind === "rule" ? { rule: Number(id) } : kind === "topic" ? { topic: Number(id) } : {});
-                                    }}
-                                />
-                            </label>
-                            {(everything || chosenRule || chosenTopic) && (
-                                <div className="run-rule">
-                                    {chosenRule && <RuleSummary rule={chosenRule} />}
-                                    <p className="muted small">{scopeText(chosenRule, chosenTopic, chosenTopic ? activeRules.filter((r) => r.topicId === chosenTopic.id).length : activeRules.length)}</p>
+                            {missing && <Hint tone="bad">{isTopic ? "Dieses Thema gibt es nicht mehr." : "Diese Regel gibt es nicht mehr."}</Hint>}
+                            {(chosenRule || chosenTopic) && (
+                                <div className="run-field">
+                                    <span className="flabel">{isTopic ? "Thema" : "Regel"}</span>
+                                    <div className="run-rule">
+                                        {chosenTopic && <b>{scopeName}</b>}
+                                        {chosenRule && <RuleSummary rule={chosenRule} />}
+                                        <p className="muted small">{chosenRule ? ruleText(chosenRule) : chosenTopic && topicText(chosenTopic, actingRules(topics, rules).filter((r) => r.topicId === chosenTopic.id).length)}</p>
+                                    </div>
                                 </div>
                             )}
                             <fieldset className="run-modes">
@@ -328,7 +313,7 @@ export function RunRulesPage() {
                             {error && <Hint tone="bad">{error}</Hint>}
                         </section>
                         <ModalFooter bar="narrow" aside={<Button className="btn-ghost" icon={ArrowLeft} onClick={toRules}>Zurück</Button>}>
-                            <Button className="btn-primary" icon={Wand2} busy={busy} disabled={!accounts.length && !rules.length} onClick={() => void check()}>Änderungen anzeigen</Button>
+                            <Button className="btn-primary" icon={Wand2} busy={busy} disabled={!chosenRule && !chosenTopic} onClick={() => void check()}>Änderungen anzeigen</Button>
                         </ModalFooter>
                     </>
                 )}
@@ -336,7 +321,7 @@ export function RunRulesPage() {
                     <div className="rv">
                         <div className="rv-head">
                             <span>
-                                <span><b>{scopeName}</b> · {MODE_TEXT[mode]}</span>
+                                <span><b>{isTopic ? `Thema „${scopeName}“` : scopeName}</b> · {MODE_TEXT[mode]}</span>
                                 <small>{plural(items.length, "Umsatz ändert", "Umsätze ändern")} sich, {preview.unchanged.toLocaleString("de-DE")} {preview.unchanged === 1 ? "bleibt" : "bleiben"} gleich</small>
                             </span>
                         </div>
