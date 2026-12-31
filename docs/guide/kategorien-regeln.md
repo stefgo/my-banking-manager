@@ -73,13 +73,13 @@ Die Aktionen stehen nummeriert untereinander, immer in dieser Reihenfolge: erst 
 Änderungen an Gegenseite und Zweck, dann die Kategorie, zuletzt die Gegenbuchung. So wirkt die Regel auch. Hinweise im Formular
 nennen die Nummer der Aktion.
 
-Je Umsatz wirkt **genau eine Regel: die erste passende aktive**. Neue Umsätze von der Bank und aus
-CSV-Dateien durchlaufen die Regeln einmal, wenn sie ankommen, und bekommen nur Werte für leere Felder.
+Regeln stehen in **[Themen](#themen)**, und alle Themen laufen der Reihe nach. Neue Umsätze von der Bank und aus
+CSV-Dateien durchlaufen sie einmal, wenn sie ankommen, und bekommen nur Werte für leere Felder.
 Buchungen von Hand durchlaufen sie nie von selbst.
 
-![Einstellungen, Regeln: Suche, Kategorie und Trefferzahl jeder Regel](../assets/screenshots/einstellungen-regeln-dark.png)
+![Einstellungen, Regeln: drei Themen mit ihren Regeln, je Regel Suche, Aktionen und Trefferzahl](../assets/screenshots/einstellungen-regeln-dark.png)
 
-*Einstellungen → Regeln: jede Regel mit ihrer Suche, ihren Ausschnitten und Aktionen und wie viele Umsätze sie trifft.*
+*Einstellungen → Regeln: die Themen von oben nach unten, darin jede Regel mit ihrer Suche, ihren Ausschnitten und Aktionen und wie viele Umsätze sie trifft.*
 
 - **Anlegen:** „Regel hinzufügen“ oben rechts, unter „Wenn“ die Suche eingeben, unter „Dann“ über
   „Aktion hinzufügen“ die Aktionen wählen, etwa „Kategorie setzen“, dann „Speichern“. Mit × entfernst
@@ -92,10 +92,14 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   und ihren Untergruppen liegen. Die Regel merkt sich die Konten, nicht die Gruppe: Legst du später ein Konto in
   die Gruppe, gilt die Regel dafür erst, wenn du es hier auswählst. Umbenennen und Verschieben ändern nichts an
   der Wahl. Ist kein gewähltes Konto mehr da, schaltet MBM die Regel ab, und sie zeigt „Konto fehlt“.
-- **Reihenfolge:** Die erste passende Regel gewinnt. Ziehe genauere Regeln nach oben. Die Liste zeigt
-  je Regel ihre Treffer und wie viele davon eine Regel weiter oben erfasst. Eine neue Regel kommt ans
-  Ende. Erfasst eine Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
+- **Thema:** In welches Thema die Regel gehört. Darunter steht, ob dort nur die erste passende Regel wirkt oder alle.
+- **Reihenfolge:** Oben gewinnt. Ziehe genauere Regeln nach oben oder in ein anderes Thema; im Menü „…“ geht das
+  mit „Nach oben“, „Nach unten“ und „In anderes Thema“. Eine neue Regel kommt ans Ende ihres Themas. Erfasst eine
+  Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
   Regeln setzen** an; eingeschaltet kommt die neue Regel beim Speichern vor die erste davon.
+- **Zahlen in der Liste:** „12 Umsätze · 3 oben erfasst“ heißt: Die Regel passt auf 12 Umsätze, bei 3 davon hat eine
+  Regel weiter oben schon alles entschieden. Klein darunter steht, was heute von der Regel stammt, etwa „4 verknüpft“
+  oder „9 Kategorien“. Geänderte Texte zählt MBM dort nicht, denn es speichert nicht, welche Regel sie geändert hat.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit
   „Speichern & ausführen“ wendest du sie direkt danach auf vorhandene Umsätze an.
 - **Aus- und einschalten** mit dem Schalter, ohne die Regel zu löschen.
@@ -114,6 +118,59 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 
 In Regeln gibt es kein `kategorie:`, kein `ist:` und keine relativen Daten wie `-30t`, denn Regeln
 lesen nur die Werte der Bank.
+
+### Themen
+
+Ein **Thema** fasst Regeln zusammen, die dieselbe Aufgabe haben, etwa „Texte“ oder „Kategorien“. So bekommt eine
+Kartenzahlung den bereinigten Zweck aus einem Thema und die Kategorie aus einem anderen. Eine neue Installation hat
+zwei Themen: „Umbuchungen“ mit den [mitgelieferten Regeln](#mitgelieferte-regeln-für-umbuchungen) und „Allgemein“.
+
+Je Thema legst du fest, welche Regeln wirken:
+
+| Einstellung | Bedeutung | Passt für |
+|---|---|---|
+| **Nur die erste passende Regel wirkt** | von oben nach unten; nach der ersten passenden Regel ist das Thema fertig | Kategorien, Ausnahmen vor allgemeinen Regeln |
+| **Alle passenden Regeln wirken** | jede ergänzt, was noch fehlt | Bereinigen von Texten |
+
+Über alle Themen hinweg gilt:
+
+- **Kategorie und Gegenbuchung:** Die oberste Regel, die eine liefert, gewinnt. Findet eine Regel mit „Mit Gegenbuchung
+  verknüpfen“ nichts, ist die nächste an der Reihe.
+- **Gegenseite und Zweck:** Textänderungen bauen aufeinander auf. Die zweite Regel ändert, was die erste übrig lässt.
+- **Bedingungen:** „Wenn“ und Ausschnitte lesen immer die Werte der Bank, nie den Text, den eine andere Regel geändert hat.
+
+So arbeitest du mit Themen:
+
+- **Anlegen:** „Thema hinzufügen“ oben rechts. Name und Einstellung änderst du im Menü „…“ des Themas mit „Bearbeiten …“.
+- **Reihenfolge:** „Nach oben“ und „Nach unten“ im selben Menü.
+- **Abschalten:** Der Schalter am Thema schaltet alle seine Regeln ab. Ihre eigenen Schalter bleiben, wie sie sind.
+- **Ausführen:** „Thema ausführen“ wendet die Regeln des Themas auf vorhandene Umsätze an (siehe [Regeln
+  ausführen](#regeln-ausführen)).
+- **Löschen:** Die Regeln bleiben erhalten. Du wählst das Thema, an dessen Ende sie kommen; dort können sie anders wirken
+  als bisher. Das letzte Thema lässt sich nicht löschen.
+
+### Nachvollziehen, welche Regeln wirken
+
+**Welche Regeln wirken?** in den [Details eines Umsatzes](umsaetze.md#details-eines-umsatzes) zeigt Verwaltern den Weg des
+Umsatzes durch alle Themen: jede Regel, die passt, was sie liefert und was eine Regel weiter oben schon entschieden hat.
+Ein Klick auf den Namen öffnet die Regel.
+
+![Die Details einer Abhebung mit dem aufgeklappten Abschnitt „Welche Regeln wirken?“](../assets/screenshots/umsatz-regeln-dark.png)
+
+*Eine Abhebung am Geldautomaten: Ein Thema kürzt den Zweck, ein anderes setzt die Kategorie und hat die Gegenbuchung im Konto „Bargeld“ angelegt.*
+
+| Der Weg sagt | Bedeutung |
+|---|---|
+| „Wirkt nicht: In diesem Thema war … schneller“ | Im Thema wirkt nur die erste passende Regel, und das war eine andere. |
+| „entscheidet schon …“ | Die Regel weiter oben liefert die Kategorie oder die Gegenbuchung. |
+| „Findet keine Gegenbuchung“ | Die Suche der Regel findet nichts, die nächste Regel ist an der Reihe. |
+| „… verknüpft keinen“ | Mehrere Umsätze kommen infrage. Verknüpfe von Hand, eine Regel weiter unten übernimmt den Umsatz nicht. |
+| „Hat die Gegenbuchung verknüpft“ oder „angelegt“ | Die Gegenbuchung des Umsatzes stammt von dieser Regel. |
+| „Von der Gegenseite“ | Die Regel passt auf den anderen Umsatz und führt von dort zu diesem. |
+
+MBM berechnet den Weg jedes Mal neu, mit den heutigen Regeln und den Werten der Bank. Was gespeichert ist, kann davon
+abweichen, etwa weil du die Regel später geändert hast. Beim Bearbeiten einer Regel zeigt **Weg durch alle Regeln** in der
+Probe dasselbe je Umsatz, mit deinem Entwurf an seiner Stelle.
 
 ### Konten in Regeln
 
@@ -153,7 +210,7 @@ Ausschnitte „REWE MARKT“ und „MUENCHEN“. Als Gegenseite ergibt `{haendle
 
 In Aktionen setzt `{name}` den Ausschnitt ein, `{name:titel}`, `{name:gross}` und `{name:klein}` ändern
 die Schreibweise. `{gegenseite}`, `{zweck}` und `{umsatzart}` stehen immer bereit. **Fehlt ein
-Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste wird geprüft. Die Probe
+Ausschnitt, den eine Aktion braucht, trifft die Regel nicht**, und die nächste ist an der Reihe. Die Probe
 im Formular zeigt das an echten Umsätzen, ohne etwas zu speichern. Ausschnitte allein ändern nichts: Eine
 Regel braucht dazu eine Aktion, die sie einsetzt, oder eine Kategorie.
 
@@ -178,11 +235,13 @@ Neben den Feldern der [Suche](umsaetze.md#suche) kennt die Suche der Gegenseite 
 | `abstand:3` | höchstens 3 Tage vor oder nach dem Umsatz |
 | `abstand>=-2`, `abstand<=8`, `abstand:0` | Tage zum Umsatz: negativ davor, positiv danach, 0 am selben Tag |
 | `konto:gleich`, `konto:anders` | dasselbe Konto wie der Umsatz oder ein anderes; `konto:3490527787` nennt ein bestimmtes über seinen [Ident](#konten-in-regeln) |
+| `iban:gegen` | einer der beiden Umsätze nennt die IBAN des anderen Kontos, der andere nennt keine fremde |
+| `referenz:gegen` | beide tragen dieselbe Referenz |
 | `zweck:{haendler}`, `{gegenseite}` | ein [Ausschnitt](#ausschnitte-aus-texten) der Regel, so wie er ist |
 
 Gezählt wird nach dem Tag der Bank: Hast du einen Buchungstag geändert, zählt der Tag, den die Bank
-geliefert hat. Englisch heißen die Begriffe `amount:opposite`, `distance:` und `account:same` bzw.
-`account:other`. Fehlt ein Ausschnitt, den die Suche braucht, trifft die Regel nicht.
+geliefert hat. Englisch heißen die Begriffe `amount:opposite`, `distance:`, `account:same` bzw.
+`account:other`, dazu `iban:opposite` und `reference:opposite`. Fehlt ein Ausschnitt, den die Suche braucht, trifft die Regel nicht.
 
 | Wenn | Suche der Gegenseite | Verknüpft |
 |---|---|---|
@@ -193,17 +252,39 @@ geliefert hat. Englisch heißen die Begriffe `amount:opposite`, `distance:` und 
 In den Beispielen ist `8660351858` der Ident der Kreditkarte, `3490527787` der des Tagesgelds und `4830175929` der des
 Girokontos.
 
-**MBM verknüpft nur, wenn die Zuordnung eindeutig ist.** Findet die Suche mehr als einen Umsatz, verknüpft
-MBM keinen. Dasselbe gilt, wenn ein anderer Umsatz denselben Umsatz findet oder die Regel der anderen Seite
-woanders hinzeigt. Auch hier wirkt nur die erste passende Regel. Vorgemerkte Umsätze, solche mit einer
-Gegenbuchung und Rückbuchungen nimmt die Aktion nicht.
+**MBM verknüpft nur, wenn die Zuordnung eindeutig ist.** Was bei mehreren Treffern geschieht, wählst du unter der Suche bei
+**Bei mehreren**:
 
-Neue Umsätze von der Bank prüft MBM einmal, wenn sie gebucht ankommen: erst
-[Gegenbuchungen anlegen](#gegenbuchungen-anlegen), dann die festen Merkmale des
-[automatischen Verknüpfens](umsaetze.md#automatisch-beim-abruf), dann die Regeln. Vorhandene Umsätze verknüpfst du mit
-[Regeln ausführen](#regeln-ausführen). Die Probe im Formular zeigt je Umsatz die gefundene Gegenbuchung
+- **Nicht verknüpfen** (so beginnt jede neue Aktion): Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen. Dasselbe
+  gilt, wenn ein anderer Umsatz denselben Umsatz findet oder die Regel der anderen Seite woanders hinzeigt.
+- **Nächster Tag:** MBM nimmt den Umsatz, der am nächsten liegt, wenn auch er keinen näheren hat. Sind zwei gleich nah,
+  verknüpft MBM keinen.
+
+Findet eine Suche etwas, ohne es zu verknüpfen, bleibt der Umsatz offen: Eine Regel weiter unten verknüpft ihn nicht und
+legt auch keine Gegenbuchung an. Vorgemerkte Umsätze, solche mit einer Gegenbuchung, Rückbuchungen und Ausgleiche nimmt
+die Aktion nicht.
+
+Neue Umsätze von der Bank prüft MBM einmal, wenn sie gebucht ankommen, Regel für Regel in der Reihenfolge der Themen.
+Vorhandene Umsätze verknüpfst du mit [Regeln ausführen](#regeln-ausführen) oder mit [Umsätze
+verknüpfen](einstellungen.md#verknüpfungen). Die Probe im Formular zeigt je Umsatz die gefundene Gegenbuchung
 oder wie viele Treffer es gab. In den Details steht dann „verknüpft durch Regel …“; ein Klick auf den
 Namen öffnet die Regel.
+
+#### Mitgelieferte Regeln für Umbuchungen
+
+Umbuchungen zwischen deinen Konten verknüpfen zwei Regeln, die MBM im Thema „Umbuchungen“ mitliefert:
+
+| Regel | Wenn | Suche der Gegenseite | Bei mehreren |
+|---|---|---|---|
+| **Umbuchung mit gleicher Referenz** | `betrag<0` | `konto:anders iban:gegen referenz:gegen abstand:10` | Nächster Tag |
+| **Umbuchung mit IBAN** | `betrag<0` | `konto:anders iban:gegen abstand:5` | Nächster Tag |
+
+Sie sind Regeln wie jede andere: Du kannst sie ändern, abschalten, verschieben, löschen oder um eigene ergänzen. `betrag<0`
+trifft nur Abbuchungen, so sucht immer eine Seite, und die andere wird gefunden. Steht in deiner Installation noch
+`betrag<=-0,01`, bedeutet das dasselbe. Fehlt eine der beiden, bietet die Seite unter
+den Themen **Wiederherstellen** an.
+
+Eine Kategorie setzen diese Regeln nicht. Dafür legst du eigene an, siehe [Umbuchungen](#umbuchungen).
 
 ### Gegenbuchungen anlegen
 
@@ -239,8 +320,8 @@ geht, das keine Bank meldet, etwa eine Abhebung am Geldautomaten in dein Offline
   der Zahlung, die Wertstellung bleibt der Tag der Abbuchung. Findet sie keine oder mehrere, bleibt
   alles, wie es ist. Die Probe zeigt je Umsatz, was die Suche findet.
 
-Neue Umsätze von der Bank bekommen ihre Gegenbuchung einmal, wenn sie gebucht ankommen, noch vor dem
-Verknüpfen. Die Zahlung sucht MBM bei jedem Abruf für Gegenbuchungen der letzten 30 Tage, die noch
+Neue Umsätze von der Bank bekommen ihre Gegenbuchung einmal, wenn sie gebucht ankommen, sobald die Regel an der Reihe
+ist. Steht weiter oben eine Regel mit „Mit Gegenbuchung verknüpfen“, die etwas findet, legt MBM nichts an. Die Zahlung sucht MBM bei jedem Abruf für Gegenbuchungen der letzten 30 Tage, die noch
 keine haben, denn PayPal meldet sie manchmal erst nach der Abbuchung. Für vorhandene Umsätze nutzt du [Regeln ausführen](#regeln-ausführen). Löschst du das
 Zielkonto, verliert die Regel die Aktion; bleibt ihr keine andere, schaltet MBM sie ab.
 
@@ -262,9 +343,11 @@ IBAN, braucht diese Seite eine Regel mit Gegenseite oder Zweck.
 ### Regeln ausführen
 
 Eine neue oder geänderte Regel ändert **keinen vorhandenen Umsatz von selbst**. Starte eine aktive
-Regel über „Regel ausführen“ in ihrem Menü „…“. Sie ändert nur Umsätze, bei denen sie die erste passende ist.
+Regel über „Regel ausführen“ in ihrem Menü „…“, ein ganzes Thema über „Thema ausführen“. Es ändert sich nur, was die Regel
+auch bei einem neuen Umsatz entscheiden würde; was eine Regel weiter oben liefert, bleibt deren Sache. Beim Lauf eines
+Themas ändern sich nur Felder, die es mitbestimmt, und der Wert ist immer der nach allen Themen.
 Die folgende Seite zeigt, was die Regel tut und wie viele Umsätze sie trifft. Unter „Regel“ kannst du
-stattdessen „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich ändern dürfen:
+eine andere Regel, ein „Ganzes Thema“ oder „Alle aktiven Regeln“ wählen und festlegen, welche Werte sich ändern dürfen:
 
 - **Nur leere Felder füllen** lässt vorhandene Werte unverändert.
 - **Alles neu berechnen** aktualisiert auch frühere Ergebnisse von Regeln. Beim Lauf über alle aktiven

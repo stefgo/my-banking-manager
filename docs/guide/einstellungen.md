@@ -18,7 +18,7 @@ Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto lösche
 | Bereich | Inhalt |
 |---|---|
 | **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
-| **Regeln** | Nur für Verwalter: die Regeln für Kategorien. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
+| **Regeln** | Nur für Verwalter: die Regeln für Kategorien, Texte und Gegenbuchungen, gegliedert in Themen. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
 | **Importe** | Importformate anlegen und bearbeiten (nur Verwalter), alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
 | **Verknüpfungen** | Nur für Verwalter: wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |
 | **Gelöschte** | Alle gelöschten Umsätze nach Konto, mit **Wiederherstellen** und bei Importen **Endgültig löschen** |
@@ -32,23 +32,26 @@ Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto lösche
 
 ![Einstellungen, Verknüpfungen](../assets/screenshots/einstellungen-verknuepfungen-dark.png)
 
-*Die Anzahl der Paare je Art.*
+*Die Anzahl der Paare je Art, bei automatisch verknüpften auch je Regel.*
 
 Diesen Bereich haben nur [Verwalter](#rollen-und-rechte), denn er umfasst alle Konten.
 
 Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind
 und wie viele Umsätze im selben Konto im Saldo ausgeglichen sind, etwa nach der [Herkunft von
-Zahlungen](konten.md#herkunft-von-zahlungen).
-„Umsätze“ öffnet sie in der Liste. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
+Zahlungen](konten.md#herkunft-von-zahlungen). Unter **Automatisch verknüpft** steht für jede Regel, wie viele Paare sie
+gefunden hat; „Regel“ öffnet sie. **Ohne Regel** zählt Paare aus der Zeit, bevor es dafür Regeln gab, aus der
+erweiterten Suche und von Regeln, die du gelöscht hast.
+„Umsätze“ öffnet die Paare in der Liste. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
 [Umsätze verknüpfen](umsaetze.md#umsätze-verknüpfen).
 
-**Umsätze verknüpfen** sucht unter den schon vorhandenen Umsätzen, mit denselben Merkmalen wie der Abruf:
+**Umsätze verknüpfen** sucht unter den schon vorhandenen Umsätzen, mit denselben
+[Regeln](kategorien-regeln.md#gegenbuchungen-verknüpfen) wie der Abruf:
 
 1. **Auswahl:** Konten und Zeitraum. Es genügt, wenn eine Seite eines Paars darin liegt. Unter **Erweitert:
    Abstand bis** wählst du 3, 7, 15 oder 30 Tage (am Anfang 7) für die erweiterte Suche, siehe unten. Deine Wahl
    merkt sich der Browser.
 2. **Prüfen:** Alle gefundenen Paare, noch ist nichts verknüpft. Jede Zeile nennt Gegenseite, Konto, Tag und
-   Zweck beider Umsätze. Die Filter über der Liste teilen die Paare auf:
+   Zweck beider Umsätze und die Regel, die das Paar gefunden hat; bei erweiterten steht dort „Betrag“. Die Filter über der Liste teilen die Paare auf:
     - **Eindeutig:** Die beiden passen nur zueinander. Diese Paare sind vorausgewählt.
     - **Mehrdeutig:** Einer der beiden passt auch zu einem anderen Umsatz, du wählst das richtige Paar. Die Zeile
       nennt, mit wie vielen anderen Paaren es einen Umsatz teilt.
@@ -62,7 +65,7 @@ Zahlungen](konten.md#herkunft-von-zahlungen).
     Konto, Tag, Betrag, Gegenseite, Zweck, Buchungstext, IBAN der Gegenseite, Referenz und Kategorie. Nennt eine
     Seite die IBAN eines eigenen Kontos, steht dessen Name mit einem Haken dabei. Hast du einen Buchungstag
     geändert, steht der Tag der Bank daneben. **Warum dieses Paar** sagt in einem Satz, was für das Paar spricht,
-    etwa „Die Abbuchung nennt die IBAN von Tagesgeld, die Gutschrift kommt 1 Tag später.“
+    etwa „Die Abbuchung nennt die IBAN von Tagesgeld, die Gutschrift kommt 1 Tag später.“ Dahinter steht die Regel, ein Klick öffnet sie.
 
     Passt einer der beiden auch zu anderen Umsätzen, stehen diese unter **Andere Möglichkeiten**, und zwar in der
     Spalte des Umsatzes, den sie ersetzen würden: links „Statt dieser Abbuchung, zur selben Gutschrift“, rechts

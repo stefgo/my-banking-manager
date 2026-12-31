@@ -666,7 +666,9 @@ Die Suchsyntax steht in `shared/src/txquery.ts`. Dazu gehören:
   `category:`, `amount:`, `date:`, `is:new`, `is:linked`, `is:autolinked`). Die Umsatzart durchsucht nur ihr Feld, nie die Suche ohne Feld;
   `txQueryField` löst beide Sprachen auf, die Vorschläge zeigen englische Namen nur, wenn kein
   deutscher passt
-- Vergleiche für Betrag und Datum
+- Vergleiche für Betrag und Datum; ein Betrag ohne Vorzeichen zählt in beide Richtungen, mit Vorzeichen nur in eine, und 0
+  trennt sie (`<0` Ausgaben, `>0` Eingänge)
+- nur in der Suche der Gegenseite einer Regel: `betrag:gegen`, `iban:gegen`, `referenz:gegen`, `abstand:` und `konto:gleich`/`konto:anders`
 - absolute, teilweise und relative Daten (`-30t`, `vormonat` …, englisch `-30d`, `lastmonth` …)
 
 `parseTxQuery` liefert einen Syntaxbaum oder eine deutsche Fehlermeldung mit Position.
@@ -684,8 +686,10 @@ Abfrage höchstens passen kann.
     und Gruppen gehören je einem Benutzer (`account_views`, `account_groups`). Der Server wertet sie deshalb ohne
     Benutzer aus (`SYSTEM` in `services/querytarget.ts`), eine Vorschau fragt mit `stored=true` an. Welches Konto
     gemeint ist, sagt im Client `lib/storedQuery.ts`.
-  - `shared/src/ruleEngine.ts` wertet sie aus (`evaluateRules`): Die erste treffende Regel gewinnt.
-    Bedingungen und Ausschnitte lesen nur Bankwerte. `shared/src/textExtract.ts` liest Muster und
+  - `shared/src/ruleEngine.ts` wertet sie aus: `evaluateTopics` geht die Themen (`rule_topics`) in ihrer Reihenfolge durch. Bei
+    `mode = first` wirkt je Thema nur die erste treffende Regel, bei `all` jede. Kategorie und Gegenbuchung liefert die
+    oberste Regel, die eine hat, Textänderungen bauen aufeinander auf. Mit dem Parameter `trace` nennt dieselbe Funktion
+    jede treffende Regel und was ihr zuvorkam. Bedingungen und Ausschnitte lesen nur Bankwerte. `shared/src/textExtract.ts` liest Muster und
     Platzhalter ohne reguläre Ausdrücke aus Nutzereingaben.
   - Ergebnisse liegen in `transaction_edits` und `transaction_categories`, die Spalten von
     `transactions` ändert keine Regel. Sie sind fachliche Schlüssel für Duplikate, Vormerkungen,
@@ -693,6 +697,15 @@ Abfrage höchstens passen kann.
   - `services/rulerun.ts`: `planRuleRun` rechnet einen Lauf samt Prüfsumme, `commitRuleRun` rechnet neu
     und schreibt nur bei gleicher Prüfsumme. Neue Umsätze gehen über `evaluateNew` in
     `services/rules.ts`.
+  - **Gegenbuchungen** entscheidet allein `planCounters` in `services/rulelink.ts`, für den Abruf (`counterByRules`), einen Lauf,
+    „Umsätze verknüpfen“ (`services/counterlink.ts`) und die Probe: Regel für Regel in ihrer Reihenfolge. Was eine Suche findet, ist
+    danach vergeben oder bleibt dem Benutzer (`open`); erst wenn sie nichts findet, ist die nächste an der Reihe. `several = nearest`
+    nimmt den gegenseitig nächsten Tag, `none` nur zwei Umsätze, die ausschließlich zueinander passen. Um ein Paar konkurrieren nur
+    Umsätze desselben Betrags, deshalb genügt ein `linkPool` mit den Beträgen der gefragten Umsätze.
+  - **Mitgelieferte Regeln** (`services/suppliedrules.ts`, `rules.supplied`) verknüpfen Umbuchungen zwischen eigenen Konten. Feste
+    Merkmale außerhalb der Regeln gibt es nicht.
+  - **Weg eines Umsatzes** (`services/rulepath.ts`, Route `rulePath`, `path` in der Probe): setzt die Schritte aus `evaluateTopics` und
+    `planCounters` zusammen, gespeichert wird nichts.
 - **Web-Client:**
   - Er prüft Eingaben selbst und sendet nur gültige Suchen.
   - Enthält die Suche eine Datumsbedingung, sendet er `range=all`, und der Verlauf nutzt `dateBounds`

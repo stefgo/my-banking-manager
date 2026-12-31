@@ -86,6 +86,17 @@ const SHOTS: Shot[] = [
         },
     },
     {
+        name: "umsatz-regeln",
+        route: `/transactions?scope=account:${fx.GIRO}`,
+        themes: ["dark"],
+        viewport: { width: WIDTH, height: 1000 },
+        prepare: async (page) => {
+            await page.getByText("Geldautomat Hauptstraße").first().click();
+            await page.getByRole("button", { name: "Welche Regeln wirken?" }).click();
+            await page.locator(".rpath").waitFor();
+        },
+    },
+    {
         name: "umsaetze-verlauf",
         route: `/transactions?scope=account:${fx.GIRO}&range=365`,
         themes: ["dark"],
@@ -312,7 +323,7 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 760 },
         prepare: async (page) => {
-            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).nth(1).click();
+            await ruleMenu(page, "gegenseite:Hausverwaltung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
         },
@@ -323,7 +334,7 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 700 },
         prepare: async (page) => {
-            await page.getByRole("button", { name: "Weitere Aktionen für die Regel" }).last().click();
+            await ruleMenu(page, "gegenseite:Kreditkartenabrechnung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
             // The rule is the last one: without scrolling, the actions and the test run lie below the picture
@@ -336,11 +347,10 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 700 },
         prepare: async (page) => {
-            // The rule that makes the counter booking of a cash withdrawal, the one before the last
-            const menus = page.getByRole("button", { name: "Weitere Aktionen für die Regel" });
-            await menus.nth((await menus.count()) - 2).click();
+            await ruleMenu(page, "zweck:Bargeldauszahlung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
+            await page.locator(".rule-edit").evaluate((el) => el.scrollIntoView({ block: "start" }));
         },
     },
     {
@@ -444,6 +454,9 @@ const SHOTS: Shot[] = [
     { name: "handy-umsaetze", route: `/transactions?scope=account:${fx.GIRO}`, themes: ["dark"], phone: true },
 ];
 
+/** The "…" of the rule with this query. */
+const ruleMenu = (page: Page, query: string) => page.locator(".rule", { hasText: query }).getByRole("button", { name: "Weitere Aktionen für die Regel" });
+
 async function search(page: Page, text: string): Promise<void> {
     await page.keyboard.press("ControlOrMeta+k");
     await page.keyboard.type(text);
@@ -473,6 +486,8 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listCategories: () => fx.categoryList,
     listRules: () => fx.rules,
     listRuleTopics: () => fx.ruleTopics,
+    getTransaction: (r) => fx.transaction(Number(r.params.id)),
+    rulePath: (r) => fx.rulePath(Number(r.params.id)),
     testRule: (r) => fx.testRule(r.body as Parameters<typeof fx.testRule>[0]),
     listTransactions: (r) => fx.listTransactions(r.query as unknown as fx.TxQuery),
     unreadCounts: () => fx.unreadCounts(),
