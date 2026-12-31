@@ -124,6 +124,12 @@ nur aus, was er ohnehin ablehnt. Ein Konto ohne Zugriff behandelt er wie eines, 
 Öffnet jemand den gesperrten Server, gehen nur die Fenster und Apps ohne Weiteres weiter, die zuletzt in
 Benutzung waren. War deine Sitzung länger als erlaubt unbenutzt, fragt sie trotzdem nach dem Passwort.
 
+Lädst du die Seite neu, während MBM gesperrt ist, steht dort weiter „Angemeldet als …“, und du gibst nur dein
+Passwort ein oder nimmst deinen Passkey. Dafür behält der gesperrte Server die Namen der angemeldeten Browser im
+Arbeitsspeicher, nie auf der Platte oder im Log, und nennt einen Namen nur dem Browser, zu dessen Anmeldung er gehört.
+Nach einem Neustart sind sie weg, dann gibst du auch deinen Namen ein. An einem gemeinsam genutzten Browser
+sieht den Namen, wer die Seite öffnet; mit **Abmelden** vor dem Sperren vermeidest du das.
+
 Die Zeiten stellst du unter [Konfiguration](konfiguration.md) ein. Solange ein Abruf oder eine
 Überweisung auf eine Freigabe wartet, warten die automatischen Sperren. Sperrst du von Hand, bricht ein
 Abruf ab, der auf die TAN wartet; während eine Überweisung läuft, lehnt MBM das Sperren ab.

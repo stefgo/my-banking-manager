@@ -30,8 +30,13 @@ ruft nie selbstständig bei der Bank ab, nur wenn ein Benutzer im Client einen A
 | Wer kommt zurück | Was er eingibt |
 |---|---|
 | Fenster, das vor der Sperre angemeldet war | nur das Passwort |
-| Browser mit gültiger Anmeldung, neu geöffnet | Name und Passwort |
+| Browser mit gültiger Anmeldung, neu geladen oder neu geöffnet | nur das Passwort |
+| Derselbe Browser nach einem Neustart des Servers | Name und Passwort |
 | Neue Anmeldung | Name, Passwort und TOTP-Code |
+
+Den Namen kennt der gesperrte Server aus dem Arbeitsspeicher: Direkt vor dem Schließen der Datenbank merkt er sich zu jeder
+Browser-Sitzung den Hash des Tokens, den Namen und den Ablauf (`server/src/services/lockednames.ts`). `GET /api/status` nennt
+ihn als `lockedAs` nur bei passendem Cookie.
 
 Bei einer neuen Anmeldung bleibt der gesperrte Server gesperrt, bis auch der Code stimmt. Hat der
 Benutzer noch kein TOTP eingerichtet, öffnet schon das Passwort, damit er es einrichten kann.
