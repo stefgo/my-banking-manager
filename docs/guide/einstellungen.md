@@ -32,17 +32,17 @@ Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto lösche
 
 ![Einstellungen, Verknüpfungen](../assets/screenshots/einstellungen-verknuepfungen-dark.png)
 
-*Die Anzahl der Paare je Art, bei automatisch verknüpften auch je Regel.*
+*Die Anzahl der Paare je Art, bei per Regel oder Suche verknüpften auch je Regel.*
 
 Diesen Bereich haben nur [Verwalter](#rollen-und-rechte), denn er umfasst alle Konten.
 
-Der Reiter zeigt, wie viele Paare automatisch verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind
+Der Reiter zeigt, wie viele Paare per Regel oder Suche verknüpft, von Hand verknüpft und als Gegenbuchung angelegt sind
 und wie viele Umsätze im selben Konto im Saldo ausgeglichen sind, etwa nach der [Herkunft von
-Zahlungen](konten.md#herkunft-von-zahlungen). Unter **Automatisch verknüpft** steht für jede Regel, wie viele Paare sie
-gefunden hat; „Regel“ öffnet sie. **Ohne Regel** zählt Paare aus der Zeit, bevor es dafür Regeln gab, aus der
-erweiterten Suche und von Regeln, die du gelöscht hast.
+Zahlungen](konten.md#herkunft-von-zahlungen). Unter **Per Regel oder Suche verknüpft** steht für jede Regel, wie viele Paare sie
+gefunden hat. Die Zahl darüber kann größer sein als ihre Summe: Sie zählt auch Paare aus der Zeit, bevor es dafür Regeln
+gab, aus der erweiterten Suche und von Regeln, die du gelöscht hast.
 „Umsätze“ öffnet die Paare in der Liste, je Art mit der passenden [Suche](umsaetze.md#suche), etwa `ist:handverknüpft` oder
-`ist:gegenbuchung`. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
+`ist:gegenbuchung`, bei einer Regel mit `regel=` und ihrem Namen. Was eine Verknüpfung ist und was der Abruf selbst verknüpft, steht unter
 [Umsätze verknüpfen](umsaetze.md#umsätze-verknüpfen).
 
 **Umsätze verknüpfen** sucht unter den schon vorhandenen Umsätzen, mit denselben

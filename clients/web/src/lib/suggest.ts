@@ -60,6 +60,7 @@ const FIELD_HINTS: Record<string, string> = {
     datum: "z. B. datum:3.2026",
     ist: "z. B. ist:neu, ist:verknüpft",
     herkunft: "Herkunft einer Zahlung, z. B. herkunft:kredit",
+    regel: "Regel, die die Gegenbuchung verknüpft hat",
     counterparty: "wie gegenseite:",
     purpose: "wie zweck:",
     type: "wie umsatzart:",
@@ -71,10 +72,11 @@ const FIELD_HINTS: Record<string, string> = {
     date: "wie datum:",
     is: "wie ist:",
     origin: "wie herkunft:",
+    rule: "wie regel:",
 };
 
 /** Whether a field of the syntax can be used where the search sits. */
-const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : kind === "origin" ? queryAllows(mode, "flag") : true);
+const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : kind === "origin" || kind === "rule" ? queryAllows(mode, "flag") : true);
 
 const MAX = 8;
 

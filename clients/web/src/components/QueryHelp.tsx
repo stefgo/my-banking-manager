@@ -55,6 +55,8 @@ const HELP: Block[] = [
             ["ist:abgelehnt", "nur Zahlungen, die die Bank als abgelehnt oder abgebrochen gemeldet hat", "flag"],
             ["ist:vorgemerkt", "nur vorgemerkte, noch nicht gebuchte Umsätze", "flag"],
             ["ist:bezahlt", "Gegenbuchungen, die einer Zahlung zugeordnet sind, und diese Zahlungen", "flag"],
+            ["regel:umbuchung", "Gegenbuchungen, die eine Regel mit diesem Namen verknüpft oder angelegt hat", "flag"],
+            ['regel="Umbuchung mit IBAN"', "nur die Regel mit genau diesem Namen", "flag"],
         ],
     },
     {

@@ -247,6 +247,16 @@ describe("fields", () => {
         expect(error("herkunft:kredit", "rule")).toMatch(/^herkunft: geht in Regeln nicht/);
     });
 
+    it("finds the pairs of a rule by its name with regel:, only the whole name with regel=", () => {
+        const linked = { ...base, linked: true, counterRule: "PayPal: Auszahlungen (neu)" };
+        for (const q of ["regel:auszahlung", 'Regel:"paypal: aus"', "rule:PayPal", "regel:pay*neu", 'regel="PayPal: Auszahlungen (neu)"', "-regel:umbuchung"]) expect(matches(q, linked), q).toBe(true);
+        for (const q of ["regel:umbuchung", "regel=PayPal", "regel=pay*"]) expect(matches(q, linked), q).toBe(false);
+        expect(matches("regel:*", base)).toBe(false);
+        expect(error("regel:")).toBe("Nach „regel:“ fehlt ein Wert");
+        expect(error("regel>x")).toMatch(/^Vergleiche gehen nur bei betrag und datum/);
+        expect(error("regel:x", "rule")).toMatch(/^regel: geht in Regeln nicht/);
+    });
+
     it("finds payments the bank reported as rejected with ist:abgelehnt, also in English", () => {
         expect(matches("ist:abgelehnt", base)).toBe(false);
         expect(matches("ist:abgelehnt", { ...base, declined: true })).toBe(true);
@@ -532,13 +542,13 @@ describe("field names", () => {
     const sample = (field: string) => (TX_QUERY_FIELDS[field] === "amount" ? "5" : TX_QUERY_FIELDS[field] === "date" ? "2026" : TX_QUERY_FIELDS[field] === "flag" ? "neu" : TX_QUERY_FIELDS[field] === "origin" ? "kredit" : "x");
 
     it("lists every field the parser reads", () => {
-        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "herkunft", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "umsatzart", "verwendungszweck", "zweck"]);
+        expect(Object.keys(TX_QUERY_FIELDS).sort()).toEqual(["art", "betrag", "datum", "gegenseite", "herkunft", "iban", "ist", "kat", "kategorie", "konto", "mandat", "name", "regel", "umsatzart", "verwendungszweck", "zweck"]);
         for (const f of Object.keys(TX_QUERY_FIELDS)) expect(parseTxQuery(`${f}:${sample(f)}`).ok, f).toBe(true);
     });
 
     it("leaves the category and ist: out of rules", () => {
         for (const f of Object.keys(TX_QUERY_FIELDS)) {
-            expect(parseTxQuery(`${f}:${sample(f)}`, { mode: "rule" }).ok, f).toBe(TX_QUERY_FIELDS[f] !== "category" && TX_QUERY_FIELDS[f] !== "flag" && TX_QUERY_FIELDS[f] !== "origin");
+            expect(parseTxQuery(`${f}:${sample(f)}`, { mode: "rule" }).ok, f).toBe(TX_QUERY_FIELDS[f] !== "category" && TX_QUERY_FIELDS[f] !== "flag" && TX_QUERY_FIELDS[f] !== "origin" && TX_QUERY_FIELDS[f] !== "rule");
         }
     });
 
@@ -555,6 +565,7 @@ describe("field names", () => {
             date: "date",
             is: "flag",
             origin: "origin",
+            rule: "rule",
         });
         const tree = (q: string, mode?: "rule") => {
             const r = parseTxQuery(q, { today: "2026-11-20", mode });

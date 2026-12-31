@@ -3,7 +3,10 @@
 
 import { ConnectorTransaction, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { SYSTEM } from "./services/access.js";
+import { readBookings } from "./services/bookingview.js";
 import { applyFetch } from "./services/fetchimport.js";
+import { queryTargets } from "./services/querytarget.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const GIRO = "DE02370502990001234567";
@@ -80,6 +83,12 @@ describe("at the fetch", () => {
         expect(a).toMatchObject({ counter: { transactionId: b!.id, accountId: visa, made: null, origin: "rule", rule: { id: rule.id, name: "Kartenabrechnung" } }, categoryId: null, unread: true });
         expect(b).toMatchObject({ counter: { transactionId: a!.id, rule: { id: rule.id } } });
         expect(await all("ist:autoverknüpft")).toHaveLength(2);
+        expect(await all("regel=Kartenabrechnung")).toHaveLength(2);
+        expect(await all("regel:umbuchung")).toHaveLength(0);
+        // Who does not see the names of the rules finds nothing by them
+        const booking = { accountId: giro, bookingDate: "2026-11-10", amount: 1, counterpartyName: "", ultimateParty: "", counterpartyIban: null, remittance: "", bookingText: "", counter: readBookings(db(), { where: "t.id = ?" }, a!.id)[0]!.counter };
+        expect(queryTargets(db(), SYSTEM)(booking).counterRule).toBe("kartenabrechnung");
+        expect(queryTargets(db(), { ...SYSTEM, all: false })(booking).counterRule).toBe("");
     });
 
     it("links within one account, by a value the rule extracted", async () => {

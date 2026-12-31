@@ -650,7 +650,8 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
     Buchung und behält seinen Lesestand (`fetchimport.ts`).
   - CSV-Import: neu für alle außer dem Importierenden. Von Hand und Gegenbuchungen: nie neu.
   - `Transaction.unread` gilt für den anfragenden Benutzer; `unreadCounts` zählt je Konto,
-    `markRead` markiert per Ids (gelesen oder wieder neu) oder ein ganzes Konto als gelesen.
+    `markRead` markiert per Ids (gelesen oder wieder neu) oder alle Konten eines Bereichs
+    (`scope`: Konto, Gruppe samt Untergruppen, alle) als gelesen.
   - Markieren meldet das Thema `unread` nur an die anderen Geräte desselben Benutzers
     (`events.changedForUser`); der Web-Client ändert seinen Cache sofort (`lib/unread.ts`).
   - Der Web-Client markiert einen Umsatz beim Öffnen der Details als gelesen. Badges stehen an

@@ -34,7 +34,7 @@ describe("what a user is offered", () => {
     it("to everybody: their groups; to administrators only: the access of an account", () => {
         const group = { id: 1, parentId: null, name: "Haushalt", icon: "folder", color: "blue", position: 0, info: { attributes: [], notes: "", dates: [] } } as Parameters<typeof groupMenu>[0];
         signIn("member");
-        expect(groupMenu(group, action, () => undefined, order).map((e) => e.label)).toEqual(expect.arrayContaining(["Umbenennen", "Verschieben nach …", "Gruppe auflösen"]));
+        expect(groupMenu(group, action, () => undefined, [], new Map(), order).map((e) => e.label)).toEqual(expect.arrayContaining(["Umbenennen", "Verschieben nach …", "Gruppe auflösen"]));
         signIn("admin");
         expect(labels({ access: "manage" })).toEqual(expect.arrayContaining(["Zugriff …"]));
     });

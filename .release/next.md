@@ -32,10 +32,14 @@ Nothing inside an HTML comment is published.
   `referenz:gegen` solche mit derselben Referenz. Bei mehreren Treffern kann eine Regel jetzt den mit dem nächsten Tag nehmen.
 - **Von Hand verknüpfte und angelegte Gegenbuchungen finden:** `ist:handverknüpft` findet Umsätze, die du selbst verknüpft hast,
   `ist:gegenbuchung` angelegte Gegenbuchungen samt den Umsätzen dazu. Einstellungen → Verknüpfungen öffnet beide mit „Umsätze“.
+- **Umsätze einer Regel finden:** `regel:` findet Umsätze, deren Gegenbuchung eine Regel mit diesem Namen verknüpft oder angelegt
+  hat, `regel=` nur die mit genau diesem Namen. Das können Verwalter. Einstellungen → Verknüpfungen öffnet damit je Regel ihre Umsätze.
 - **Nachvollziehen, welche Regeln wirken:** „Welche Regeln wirken?“ in den Umsatzdetails zeigt Verwaltern den Weg durch alle
   Themen: welche Regel passt, was sie liefert und was eine Regel weiter oben schon entschieden hat, auch bei Gegenbuchungen.
   Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele Kategorien,
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
+- **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
+  alle Konten darin, auch in ihren Untergruppen.
 
 ### Geändert
 
@@ -69,12 +73,13 @@ Nothing inside an HTML comment is published.
   gelöschten Buchungen sehen. Der Name spielt dafür keine Rolle mehr.
 - **Seitenleiste mit der Tab-Taste:** Der Rahmen um die gewählte Schaltfläche ist überall ganz zu sehen. Bisher war er etwa bei
   „Übersicht“, „Überweisen“ und „Konten und Gruppen bearbeiten“ teilweise abgeschnitten.
+- Bei eingeklappter Seitenleiste und niedrigem Fenster war die Zahl neuer Umsätze an „Umsätze“ rechts abgeschnitten, etwa „99+“.
 
 ### Nach dem Update
 
 - Alle bisherigen Regeln stehen im Thema „Allgemein“, in dem nur die erste passende wirkt. Darüber steht das neue Thema „Umbuchungen“.
-- Schon verknüpfte Paare bleiben verknüpft. Welches Merkmal sie gefunden hat, ist nicht gespeichert, sie stehen unter
-  „Ohne Regel“.
+- Schon verknüpfte Paare bleiben verknüpft. Welches Merkmal sie gefunden hat, ist nicht gespeichert, sie zählen
+  unter Einstellungen → Verknüpfungen nur bei „Per Regel oder Suche verknüpft“ mit.
 - Im Protokoll sehen Mitglieder Angaben zu Buchungen und Importen nicht mehr, die schon vor dem Update endgültig gelöscht
   waren. Zu welchem Konto sie gehörten, lässt sich nicht sicher belegen. Verwalter sehen sie weiter.
 - Jeder sieht seine Konten zunächst so geordnet wie vorher. Der erste Verwalter behält die bisherigen Gruppen, alle anderen

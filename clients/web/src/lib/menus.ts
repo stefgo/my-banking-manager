@@ -129,9 +129,12 @@ export function confirmDeleteAccount(a: Account) {
     });
 }
 
-export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, order?: TreeOrder, rename?: () => void): MenuEntry[] {
-    const key = `group:${g.id}`;
+/** `accountIds`: accounts of the group and its subgroups; `unreadOf`: new bookings per account. */
+export function groupMenu(g: AccountGroup, action: Action, openStyle: () => void, accountIds: number[], unreadOf: ReadonlyMap<number, number>, order?: TreeOrder, rename?: () => void): MenuEntry[] {
+    const key = `group:${g.id}` as const;
     return [
+        { label: "Alle als gelesen markieren", icon: CheckCheck, disabled: !accountIds.some((id) => unreadOf.get(id)), run: () => void markAccountsRead(key, accountIds) },
+        { separator: true },
         { label: "Umbenennen", icon: Pencil, run: rename ?? (() => { ui.setEditing("acc", true); ui.setRenaming(key); }) },
         { label: "Symbol und Farbe …", icon: Palette, run: openStyle },
         { label: "Infos bearbeiten …", icon: NotebookPen, run: () => ui.open({ kind: "info", target: "group", id: g.id }) },

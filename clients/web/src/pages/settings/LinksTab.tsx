@@ -1,9 +1,15 @@
-import { Link2, Wand2 } from "lucide-react";
+import { quoteTxQueryValue, TXQUERY_MAX_LENGTH } from "@mbm/shared";
+import { Link2 } from "lucide-react";
 import { useCounterLinkSummary } from "../../lib/queries";
-import { openRuleForm } from "../../lib/rules";
 import { useOpenTransactions } from "../../lib/useOpenTransactions";
 import { Loaded } from "../../components/Loaded";
 import { Ic } from "../../components/icons";
+
+/** The search for the pairs of a rule; a rule without a name goes by its search, which may be too long as a whole. */
+function ruleSearch(name: string): string {
+    const whole = `regel=${quoteTxQueryValue(name)}`;
+    return whole.length <= TXQUERY_MAX_LENGTH ? whole : `regel:${quoteTxQueryValue(name.slice(0, 90))}`;
+}
 
 /** How many pairs of bookings are linked, and the way to them. */
 export function LinksTab() {
@@ -17,11 +23,9 @@ export function LinksTab() {
             </section>
         );
     }
-    const byRule = summary.rules.reduce((n, r) => n + r.pairs, 0);
-    const rows: { key?: string; label: string; text: string; n: number; q?: string; ruleId?: number }[] = [
-        { label: "Automatisch verknüpft", text: "Beim Abruf oder über „Umsätze verknüpfen“, insgesamt", n: summary.auto, q: "ist:autoverknüpft" },
-        ...summary.rules.map((r) => ({ key: `rule-${r.id}`, label: `Regel „${r.name}“`, text: "Davon durch diese Regel", n: r.pairs, ruleId: r.id })),
-        ...(summary.auto > byRule ? [{ label: "Ohne Regel", text: "Davon vor den Regeln, über die erweiterte Suche oder durch eine gelöschte Regel", n: summary.auto - byRule }] : []),
+    const rows: { key?: string; label: string; text: string; n: number; q: string }[] = [
+        { label: "Per Regel oder Suche verknüpft", text: "Beim Abruf oder über „Umsätze verknüpfen“, insgesamt", n: summary.auto, q: "ist:autoverknüpft" },
+        ...summary.rules.map((r) => ({ key: `rule-${r.id}`, label: `Regel „${r.name}“`, text: "Davon durch diese Regel", n: r.pairs, q: ruleSearch(r.name) })),
         { label: "Von Hand verknüpft", text: "In den Details oder über die Auswahlleiste", n: summary.manual, q: "ist:handverknüpft" },
         { label: "Angelegte Gegenbuchungen", text: "Von Hand oder per Regel in einem anderen Konto angelegt", n: summary.created, q: "ist:gegenbuchung" },
         { label: "Ausgeglichen", text: "Im Saldo ausgeglichen, im selben Konto", n: summary.settled, q: "ist:ausgeglichen" },
@@ -45,14 +49,8 @@ export function LinksTab() {
                             <small>{r.text}</small>
                         </span>
                         <span className="row-actions">
-                            {r.ruleId !== undefined && (
-                                <button className="btn btn-sm btn-ghost" onClick={() => openRuleForm({ kind: "edit", ruleId: r.ruleId! })}>
-                                    <Ic icon={Wand2} size={14} />
-                                    Regel
-                                </button>
-                            )}
-                            {r.q !== undefined && r.n > 0 && (
-                                <button className="btn btn-sm btn-ghost" onClick={() => void open({ kind: "query", q: r.q! })}>
+                            {r.n > 0 && (
+                                <button className="btn btn-sm btn-ghost" onClick={() => void open({ kind: "query", q: r.q })}>
                                     <Ic icon={Link2} size={14} />
                                     Umsätze
                                 </button>

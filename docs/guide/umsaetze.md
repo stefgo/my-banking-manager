@@ -113,7 +113,8 @@ und an jedem Konto.
 
 Ein Umsatz gilt als gelesen, sobald du seine Details öffnest. Von Hand geht das mit
 **Als neu markieren** unter **Weitere** in den Details, mit „Gelesen“ / „Als neu“ für mehrere ausgewählte Umsätze
-oder mit **Alle als gelesen markieren** im Menü eines Kontos.
+oder mit **Alle als gelesen markieren** im Menü eines Kontos oder einer Kontogruppe. Bei einer Gruppe gilt das für alle
+Konten darin, auch in ihren Untergruppen.
 
 ## Details eines Umsatzes
 
@@ -539,6 +540,7 @@ Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel))
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
 | `ist:handverknüpft` | nur Umsätze, die jemand [von Hand verknüpft](#umsätze-verknüpfen) hat |
 | `ist:gegenbuchung` | nur in einem anderen Konto angelegte Gegenbuchungen und die Umsätze dazu, gleich ob von Hand oder per Regel angelegt |
+| `regel:umbuchung` · `regel="Umbuchung mit IBAN"` | nur für [Verwalter](einstellungen.md#rollen-und-rechte): Umsätze, deren Gegenbuchung eine Regel mit diesem Namen verknüpft oder angelegt hat; `regel=` nur die Regel mit genau diesem Namen |
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, etwa [abgelehnte Zahlungen und Erstattungen](#abgelehnte-zahlung-und-erstattung) oder Zahlungen aus einer [anderen Quelle](konten.md#andere-quelle) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `ist:vorgemerkt` | nur vorgemerkte Umsätze, die die Bank noch nicht gebucht hat; `-ist:vorgemerkt` nur gebuchte |
@@ -555,11 +557,11 @@ Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel))
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
 `type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked`,
-`is:autolinked`, `is:handlinked`, `is:created` und `origin:` (`credit`, `balance`, `debit`, `refunded`). Ebenso die Zeiträume: `today`,
+`is:autolinked`, `is:handlinked`, `is:created`, `rule:` und `origin:` (`credit`, `balance`, `debit`, `refunded`). Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 Dieselbe Syntax gilt beim [Import](import.md) im Schritt „Prüfen“ und beim
-[Verknüpfen vorhandener Umsätze](einstellungen.md#verknüpfungen), dort ohne `ist:` und `herkunft:`.
+[Verknüpfen vorhandener Umsätze](einstellungen.md#verknüpfungen), dort ohne `ist:`, `herkunft:` und `regel:`.
 
 ## Am Handy
 

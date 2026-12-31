@@ -7,6 +7,7 @@ import type { Booking } from "./bookingview.js";
 import type { Viewer } from "./access.js";
 import { numberOf, ownTerms } from "./accountviews.js";
 import { getSlot } from "./categories.js";
+import { ruleNames } from "./rulestore.js";
 
 /**
  * What the search reads of a booking. Rules and the searches of their actions pass only the texts
@@ -44,7 +45,8 @@ function pathOf(nodes: Map<number, Node>, id: number | null, cache: Map<number |
 /**
  * `viewer`: `konto:` finds an account by its ident and its number at the bank, and for a user also by
  * its names and their groups it lies in. Stored searches (rules, matcher) read as SYSTEM: their result
- * must not depend on what an account is called or where it lies.
+ * must not depend on what an account is called or where it lies. `regel:` finds something only for a
+ * viewer who sees the names of the rules.
  */
 export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: QueryState) => TxQueryTarget {
     const cats = new Map(
@@ -54,6 +56,8 @@ export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: 
         (db.prepare("SELECT id, ident, name, iban, bank_number FROM accounts").all() as { id: number; ident: string; name: string; iban: string | null; bank_number: string | null }[]).map((a) => [a.id, a]),
     );
     const terms = ownTerms(db, viewer);
+    // The rules are the administrators', and their names may tell of other accounts
+    const rules = viewer.all ? ruleNames(db) : null;
     const catPaths = new Map<number | null, string[]>();
     const accountPaths = new Map<number, string[]>();
     // "Ohne Kategorie" below a category belongs to it like a subcategory
@@ -103,6 +107,7 @@ export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: 
             paid: (b.paidId ?? null) !== null || (b.paidById ?? null) !== null,
             origin: state.funding?.source ?? null,
             paidShare: (b.paidById ?? null) === null ? null : (b.paidByAmount ?? 0) < -b.amount ? "part" : "whole",
+            counterRule: counter?.ruleId == null ? null : (rules?.get(counter.ruleId) ?? null),
             fundingOpen: !!state.funding && (state.funding.open || state.funding.stale),
         });
     };
