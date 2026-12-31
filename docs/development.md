@@ -352,7 +352,7 @@ eine neue Route und alle Regeln der Schichten stehen in der
   mit erfundenen Eingaben auf (`scripts/parity/cases.ts`) und schreibt die Ergebnisse nach
   `Packages/MBMKit/Tests/MBMCoreTests/Fixtures/parity/`; `ParityTests.swift` erwartet dieselben. Änderst du eine dieser
   Funktionen im Web-Client, führst du `npm run parity` aus und ziehst MBMCore nach.
-  `npm run parity:check` prüft in der CI, ob die Dateien aktuell sind.
+  `npm run parity:check` prüft, ob die Dateien aktuell sind; es läuft in `npm run check` und in der CI.
 - **Signatur:** Team-ID und Bundle-ID stehen in `Signing.local.xcconfig`, die nicht im Repository
   liegt (Vorlage `Signing.local.example.xcconfig`).
 - **Version:** Die App trägt die Version des Repositorys. Die Build-Phase „Version aus package.json“
@@ -922,8 +922,8 @@ Web-Client und `scripts` (die Prüfung des Vertrags) aus. Die Swift-Tests laufen
 Schlüsselableitung; **kein Test öffnet die Daten einer laufenden Installation.** Tests sprechen nie
 mit einer Bank.
 
-`npm run check` startet Tests, Typprüfung und Lint gleichzeitig (`scripts/check.mjs`) und zeigt je Prüfung
-eine Zeile, bei einem Fehler die ganze Ausgabe.
+`npm run check` startet Tests, Typprüfung, Lint und `parity:check` gleichzeitig (`scripts/check.mjs`) und zeigt je
+Prüfung eine Zeile, bei einem Fehler die ganze Ausgabe.
 
 Eine Test-App spielt nicht jedes Mal alle Migrationen ein: `server/src/testing/testVault.ts` baut je
 Testdatei einmal eine leere, verschlüsselte Datenbank mit allen Migrationen, kopiert sie und stellt die

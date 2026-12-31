@@ -316,13 +316,14 @@ const SHOTS: Shot[] = [
             await page.locator("#ws-pass").fill("beispiel-passwort");
         },
     },
-    { name: "einstellungen-regeln", route: "/settings?tab=rules", themes: ["dark"] },
+    { name: "einstellungen-regeln", route: "/settings?tab=rules", themes: ["dark"], prepare: openTopics },
     {
         name: "einstellungen-regel-bearbeiten",
         route: "/settings?tab=rules",
         themes: ["dark"],
         viewport: { width: WIDTH, height: 760 },
         prepare: async (page) => {
+            await openTopics(page);
             await ruleMenu(page, "gegenseite:Hausverwaltung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
@@ -334,6 +335,7 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 700 },
         prepare: async (page) => {
+            await openTopics(page);
             await ruleMenu(page, "gegenseite:Kreditkartenabrechnung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
@@ -347,6 +349,7 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 700 },
         prepare: async (page) => {
+            await openTopics(page);
             await ruleMenu(page, "zweck:Bargeldauszahlung").click();
             await page.getByRole("menuitem", { name: "Bearbeiten" }).click();
             await page.locator(".rf-probe").waitFor();
@@ -453,6 +456,13 @@ const SHOTS: Shot[] = [
     { name: "handy-uebersicht", route: "/", themes: ["dark"], phone: true },
     { name: "handy-umsaetze", route: `/transactions?scope=account:${fx.GIRO}`, themes: ["dark"], phone: true },
 ];
+
+/** Opens every topic of the rules; they start closed. */
+async function openTopics(page: Page): Promise<void> {
+    const closed = page.locator(".topic-name[aria-expanded=false]");
+    await closed.first().waitFor();
+    while (await closed.count()) await closed.first().click();
+}
 
 /** The "…" of the rule with this query. */
 const ruleMenu = (page: Page, query: string) => page.locator(".rule", { hasText: query }).getByRole("button", { name: "Weitere Aktionen für die Regel" });
