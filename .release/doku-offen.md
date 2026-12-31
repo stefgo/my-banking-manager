@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- `npm run check` prüft jetzt auch die Erwartungen für MBMCore (`parity:check`) (development.md, Absatz zu `npm run check` und Abschnitt „Apps für iOS“)

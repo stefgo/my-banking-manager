@@ -1,6 +1,6 @@
 // Runs the checks side by side and prints one line for each, with the whole output of those that failed.
 //
-//   npm run check               tests, typecheck of every workspace, lint
+//   npm run check               tests, typecheck of every workspace, lint, parity fixtures up to date
 //   npm run typecheck           the typechecks alone
 //
 // Plain JavaScript: it starts before anything is compiled, and without a loader.
@@ -13,6 +13,8 @@ const cores = availableParallelism();
 
 const typechecks = WORKSPACES.map((w) => ({ name: `typecheck ${w}`, args: ["run", "typecheck", "-w", w] }));
 const lint = { name: "lint", args: ["run", "lint"] };
+// The expectations of MBMCore against the web client; out of date after a change there: npm run parity
+const parity = { name: "parity", args: ["run", "parity:check"] };
 // Leaves cores to the checks beside it: more processes than cores make the tests slower and those with a clock fail
 const test = { name: "test", args: ["test", "--", `--maxWorkers=${Math.max(1, cores - 3)}`] };
 
@@ -56,5 +58,5 @@ async function pool(list, limit) {
 
 // The slowest first, so none of them is left alone at the end
 const small = [...typechecks].reverse();
-const ok = only ? await pool(small, Math.min(small.length, Math.max(1, Math.floor(cores / 2)))) : (await Promise.all([pool([test], 1), pool([lint, ...small], 2)])).every(Boolean);
+const ok = only ? await pool(small, Math.min(small.length, Math.max(1, Math.floor(cores / 2)))) : (await Promise.all([pool([test], 1), pool([lint, ...small, parity], 2)])).every(Boolean);
 process.exit(ok ? 0 : 1);
