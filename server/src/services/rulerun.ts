@@ -13,6 +13,7 @@ import {
     madeInMbm,
     type RuleChangeField,
     ruleConditionHits,
+    ruleHasAction,
     type RuleCounterMatch,
     type RuleCounterStep,
     type RuleFieldChange,
@@ -30,6 +31,7 @@ import { readBookingsById, type Booking } from "./bookingview.js";
 import { createSkip, createTargets } from "./rulecreate.js";
 import { counterSide, linkPool, planCounters, poolOf, type CounterPlan, type LinkPool } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
+import { rulePaths } from "./rulepath.js";
 import { createCounterByRule, linkBookings } from "./counters.js";
 import { activeTopics, allBookings, categoryOf, listTopics, loadRules, requireAccounts, requireRule, requireTopic, ruleBookings, type RuleInput, type StoredRule } from "./rules.js";
 
@@ -80,6 +82,7 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
     const result = { matches: 0, hits: 0, missed: 0, wins: 0 };
     const taken = new Map<number, number>();
     const hitSamples: RuleSample[] = [];
+    const sampled: Booking[] = [];
     const missSamples: RuleSample[] = [];
     for (const row of allBookings(db)) {
         const booking = book(row);
@@ -99,7 +102,7 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
         };
         if (!hit) {
             result.missed++;
-            if (missSamples.length < MISSED_SAMPLES) missSamples.push({ ...base, values: {}, newCounterparty: null, newRemittance: null, hit: false, takenBy: null, counter: null, create: null });
+            if (missSamples.length < MISSED_SAMPLES) missSamples.push({ ...base, values: {}, newCounterparty: null, newRemittance: null, hit: false, takenBy: null, counter: null, create: null, path: null });
             continue;
         }
         result.hits++;
@@ -108,12 +111,24 @@ export function testRule(db: Db, draft: RuleInput & { ruleId?: number | undefine
         if (taker) taken.set(taker.id, (taken.get(taker.id) ?? 0) + 1);
         else result.wins++;
         const create = hit.create ? { accountId: hit.create.accountId, skip: createSkip(row, target(hit.create.accountId)), paid: paidProbe(db, hit, row) } : null;
-        if (hitSamples.length < SAMPLE_COUNT)
-            hitSamples.push({ ...base, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: taker?.id ?? null, counter: null, create });
+        if (hitSamples.length < SAMPLE_COUNT) {
+            sampled.push(row);
+            hitSamples.push({ ...base, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: taker?.id ?? null, counter: null, create, path: null });
+        }
     }
     if (pool) {
         const matches = counterMatches(pool, planCounters(pool, [{ id: topic.id, mode: "all", rules: [{ ...compiled, rule }] }], steps, () => false));
         for (const sample of hitSamples) if (steps.has(sample.transactionId)) sample.counter = matches(sample.transactionId) ?? { matches: 0, other: null };
+    }
+    // The way through all rules, with the draft in its place; without an action it has none
+    if (ruleHasAction({ ...draft, link: rule.link, create: draft.create && { accountId: draft.create.accountId, matchQuery: draft.create.matchQuery ?? null } })) {
+        const whole = compileTopics(topics.map((t) => ({ ...t, active: t.active || t === topic })), all).map((t) => {
+            if (t.id !== topic.id) return t;
+            const own = { ...compiled, rule: { ...rule, create: compiled.rule.create ?? null } as StoredRule };
+            return { ...t, rules: [...upper!.rules, own, ...t.rules.filter((c) => c.rule.id !== draft.ruleId && !upper!.rules.some((u) => u.rule.id === c.rule.id))] };
+        });
+        const paths = rulePaths(db, sampled, whole);
+        for (const sample of hitSamples) sample.path = paths.get(sample.transactionId) ?? null;
     }
     return {
         ...result,

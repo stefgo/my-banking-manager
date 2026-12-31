@@ -1,7 +1,7 @@
 // Topics of rules: all of them run in their order, their rules come together at the fetch, in a
 // run and in the sample of the rule form.
 
-import { ConnectorTransaction, type Rule, type RulePreview, type RuleTestResult, type RuleTopic, type Transaction, type TransactionList } from "@mbm/shared";
+import { ConnectorTransaction, type Rule, type RulePath, type RulePreview, type RuleTestResult, type RuleTopic, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
@@ -204,6 +204,111 @@ describe("counter bookings", () => {
         expect(kinds(await preview(`ruleId=${far.id}`))).toEqual([[-5000, "fill", far.id]]);
         expect((await apply(plan)).status).toBe(200);
         expect((await all()).filter((x) => x.counter !== null)).toHaveLength(4);
+    });
+});
+
+describe("the way of a booking through the rules", () => {
+    const path = async (id: number) => (await api<RulePath>("GET", `/api/transactions/${id}/rule-path`)).body;
+    /** Rule, state and who decided before, per counter step. */
+    const states = (p: RulePath) => p.steps.filter((s) => s.counter).map((s) => [s.ruleId, s.counter!.state, s.counter!.takenBy]);
+    const partner = { amount: 5000, counterpartyName: "Eingang", remittance: "Umbuchung" };
+    const link = (days: number) => ({ query: "gegenseite:rewe", link: { query: `konto:anders abstand:${days}` } });
+    /** Stored without a rule acting, so the way shows what they would do. */
+    const stored = async (work: () => void) => {
+        db().prepare("UPDATE rules SET active = 0").run();
+        work();
+        db().prepare("UPDATE rules SET active = 1").run();
+        return all();
+    };
+    // The supplied rules hit nearly every booking; here only the user's own count
+    beforeEach(() => void db().prepare("UPDATE rule_topics SET active = 0 WHERE id = ?").run(supplied));
+
+    it("names topic and rule, what each gives and which one was first", async () => {
+        const texts = await topic("Texte", "all");
+        const first = await rule(general, { query: "gegenseite:rewe", categoryId: food });
+        const late = await rule(general, { query: "zweck:einkauf", categoryId: trips });
+        const text = await rule(texts, { query: "zweck:einkauf", categoryId: trips, edits: [strip("VISA Debit ")] });
+        await rule(texts, { query: "zweck:anderes", categoryId: trips });
+        fetched(giro, bank());
+        const none = { counterparty: null, remittance: null, counter: null, skippedBy: null, category: null };
+        expect(await path((await all())[0]!.id)).toEqual({
+            steps: [
+                { ...none, topicId: general, ruleId: first.id, category: { id: food, takenBy: null } },
+                { ...none, topicId: general, ruleId: late.id, skippedBy: 0 },
+                { ...none, topicId: texts, ruleId: text.id, category: { id: trips, takenBy: 0 }, remittance: "Einkauf" },
+            ],
+            foundBy: null,
+        });
+        expect((await api("GET", "/api/transactions/999/rule-path")).status).toBe(404);
+    });
+
+    it("follows the counter booking from rule to rule, from both sides", async () => {
+        const visa = account("Visa");
+        const moves = await topic("Bewegungen", "all");
+        const [near, far] = [await rule(moves, link(1)), await rule(moves, link(5))];
+        const make = await rule(moves, { query: "gegenseite:rewe", create: { accountId: cash } });
+        const [credit, debit] = await stored(() => {
+            fetched(visa, bank({ ...partner, bookingDate: "2026-10-27" }));
+            fetched(giro, bank());
+        });
+        const way = await path(debit!.id);
+        expect(states(way)).toEqual([[near.id, "nothing", null], [far.id, "linked", null], [make.id, "taken", 1]]);
+        expect(way.steps[1]!.counter!.other!.transactionId).toBe(credit!.id);
+        expect(await path(credit!.id)).toMatchObject({ steps: [], foundBy: { ruleId: far.id, other: { transactionId: debit!.id } } });
+    });
+
+    it("tells where a search leaves the choice to the user and where a counter booking is made", async () => {
+        const visa = account("Visa");
+        const moves = await topic("Bewegungen", "all");
+        const search = await rule(moves, link(1));
+        const make = await rule(moves, { query: "gegenseite:rewe", create: { accountId: cash } });
+        const list = await stored(() => {
+            fetched(visa, bank(partner), bank({ ...partner, bookingDate: "2026-10-31" }));
+            fetched(giro, bank(), bank({ amount: -700 }));
+        });
+        const at = (amount: number) => list.find((x) => x.amount === amount)!.id;
+        expect(states(await path(at(-5000)))).toEqual([[search.id, "open", null], [make.id, "taken", 0]]);
+        expect(states(await path(at(-700)))).toEqual([[search.id, "nothing", null], [make.id, "made", null]]);
+        // Once linked by a run, every step finds the counter booking there
+        await apply(await preview());
+        expect(states(await path(at(-700)))).toEqual([[search.id, "has_counter", null], [make.id, "stands", null]]);
+        const made = (await all()).find((x) => x.accountId === cash)!;
+        expect((await path(made.id)).foundBy).toMatchObject({ ruleId: make.id, other: { transactionId: at(-700) } });
+        expect((await rules()).map((r) => r.given)).toEqual([{ categories: 0, linked: 0, created: 0 }, { categories: 0, linked: 0, created: 1 }]);
+    });
+
+    it("counts the categories a rule gave", async () => {
+        await rule(general, { query: "gegenseite:rewe", categoryId: food });
+        fetched(giro, bank(), bank({ bookingDate: "2026-10-29" }));
+        expect((await rules())[0]!.given).toEqual({ categories: 2, linked: 0, created: 0 });
+    });
+
+    it("puts a draft in its place, also where it is new, off or replaces a stored rule", async () => {
+        const cat = await rule(general, { query: "gegenseite:rewe", categoryId: food });
+        fetched(giro, bank());
+        const test = async (body: object) => (await api<RuleTestResult>("POST", "/api/rules/test", { query: "zweck:einkauf", ...body })).body.samples[0]!.path;
+        expect((await test({ categoryId: trips }))!.steps.map((s) => [s.ruleId, s.skippedBy])).toEqual([[cat.id, null], [null, 0]]);
+        const empty = await topic("Leer", "all");
+        expect((await test({ topicId: empty, categoryId: trips }))!.steps.map((s) => [s.topicId, s.ruleId, s.category?.takenBy])).toEqual([[general, cat.id, null], [empty, null, 0]]);
+        await api("PATCH", `/api/rule-topics/${general}`, { active: false });
+        expect((await test({ ruleId: cat.id, categoryId: trips }))!.steps.map((s) => [s.ruleId, s.category?.id])).toEqual([[cat.id, trips]]);
+        // Without an action it gives nothing yet
+        expect(await test({})).toBeNull();
+    });
+
+    it("decides the same as a fetch", async () => {
+        const visa = account("Visa");
+        await rule(general, link(3));
+        const list = await stored(() => {
+            fetched(visa, bank(partner), bank({ amount: 900, counterpartyName: "Eingang" }), bank({ amount: 900, counterpartyName: "Eingang", bookingDate: "2026-10-29" }));
+            fetched(giro, bank(), bank({ amount: -900 }));
+        });
+        const plan = await preview();
+        const planned = plan.items.map((i) => [i.transactionId, i.changes.find((c) => c.field === "counter")?.kind === "fill" ? "linked" : "open"]).sort();
+        const said = [];
+        for (const x of list) for (const [, state] of states(await path(x.id))) said.push([x.id, state]);
+        expect(said.sort()).toEqual(planned);
+        expect(said.map(([, state]) => state).sort()).toEqual(["linked", "open"]);
     });
 });
 

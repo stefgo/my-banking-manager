@@ -6,7 +6,7 @@ const groups = [{ id: 1, parentId: null, name: "Alltag" }, { id: 2, parentId: 1,
 const accounts = [{ id: 7, ident: "4830175926", groupId: 2, name: "Meine Karte", accountName: "Visa", iban: null, bankId: "4111000000000001" }, { id: 8, ident: "5830175926", groupId: null, name: "Bargeld", accountName: "Bargeld", iban: null }] as Account[];
 const tx = (accountId: number) =>
     ({ accountId, counterpartyName: "REWE", ultimateParty: "", remittance: "", bookingText: "", reference: "", mandateId: "", creditorId: "", counterpartyIban: null, amount: -100, bookingDate: "2026-11-01" }) as unknown as Transaction;
-const rule = (accountIds: number[] | null) => ({ id: 1, name: "", query: "gegenseite:rewe", categoryId: 3, accountIds, extracts: [], edits: [], link: null, create: null, supplied: null, topicId: 1, position: 0, active: true, hits: 0, wins: 0 }) as Rule;
+const rule = (accountIds: number[] | null) => ({ id: 1, name: "", query: "gegenseite:rewe", categoryId: 3, accountIds, extracts: [], edits: [], link: null, create: null, supplied: null, topicId: 1, position: 0, active: true, hits: 0, wins: 0, given: { categories: 0, linked: 0, created: 0 } }) as Rule;
 
 const topic = (id: number, over: Partial<RuleTopic> = {}): RuleTopic => ({ id, name: `T${id}`, mode: "first", active: true, position: id, ...over });
 /** Whether the rules give the booking a category. */

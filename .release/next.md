@@ -30,6 +30,10 @@ Nothing inside an HTML comment is published.
   Einstellungen → Verknüpfungen nennen die Regel, die ein Paar gefunden hat. Gelöschte stellst du unter Regeln wieder her.
 - **Neue Suchen für Gegenbuchungen:** `iban:gegen` findet Umsätze, bei denen einer die IBAN des anderen Kontos nennt,
   `referenz:gegen` solche mit derselben Referenz. Bei mehreren Treffern kann eine Regel jetzt den mit dem nächsten Tag nehmen.
+- **Nachvollziehen, welche Regeln wirken:** „Welche Regeln wirken?“ in den Umsatzdetails zeigt Verwaltern den Weg durch alle
+  Themen: welche Regel passt, was sie liefert und was eine Regel weiter oben schon entschieden hat, auch bei Gegenbuchungen.
+  Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele Kategorien,
+  Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
 
 ### Geändert
 

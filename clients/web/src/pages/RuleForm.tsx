@@ -38,7 +38,8 @@ import { SuggestList } from "../components/SuggestList";
 import { MenuButton } from "../components/menu";
 import { Tip } from "../components/Tip";
 import { Select } from "../components/Select";
-import { TOPIC_MODE_TEXT } from "../lib/ruleTopics";
+import { SKIP_TEXT, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
+import { RulePathList } from "../components/RulePathList";
 
 export interface RuleValues {
     name: string;
@@ -283,16 +284,6 @@ function CounterProbe({ counter, accountName }: { counter: RuleCounterMatch; acc
     return <small>{counter.matches === 0 ? "Keine Gegenbuchung gefunden" : `${plural(counter.matches, "Treffer", "Treffer")} für die Gegenbuchung, MBM verknüpft keinen`}</small>;
 }
 
-const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
-    has_counter: "hat schon eine Gegenbuchung",
-    pending: "noch nicht gebucht",
-    returned: "Rücklastschrift oder zurückgebucht",
-    same_account: "liegt schon in diesem Konto",
-    closed: "Konto ist an diesem Tag aufgelöst",
-    not_allowed: "dort lassen sich keine Gegenbuchungen anlegen",
-    zero: "Betrag 0",
-};
-
 /** What "Gegenbuchung anlegen" of a draft does with one booking, and which payment "Zahlung suchen" finds. */
 function CreateProbe({ create, amount, accountName }: { create: RuleCreateMatch; amount: number; accountName: (id: number) => string }) {
     if (create.skip !== null) return <small>Keine Gegenbuchung: {SKIP_TEXT[create.skip]}</small>;
@@ -338,6 +329,12 @@ function Probe({ result, ruleName, accountName }: { result: RuleTestResult; rule
                             {s.counter && <CounterProbe counter={s.counter} accountName={accountName} />}
                             {s.create && <CreateProbe create={s.create} amount={s.amount} accountName={accountName} />}
                             {s.takenBy !== null && <small>Erfasst durch „{ruleName(s.takenBy)}“</small>}
+                            {s.path && (
+                                <details className="rf-path">
+                                    <summary>Weg durch alle Regeln</summary>
+                                    <RulePathList path={s.path} />
+                                </details>
+                            )}
                         </>
                     ) : (
                         <small>Ausschnitt nicht gefunden</small>

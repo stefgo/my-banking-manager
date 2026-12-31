@@ -387,30 +387,59 @@ export function decidedBy<R extends RuleDefinition>(r: RuleDefinition, above: Ru
     return r.categoryId !== null ? byCategory : byCreate;
 }
 
-/** Runs the topics in their order; null when no rule hits. */
-export function evaluateTopics<R extends RuleDefinition>(topics: readonly CompiledTopic<R>[], b: RuleBooking): RuleOutcome<R> | null {
+/** A rule that hits a booking, with what it gives and what a rule further up had decided before. */
+export interface RuleStep<R extends RuleDefinition = RuleDefinition> {
+    topicId: number;
+    rule: R;
+    /** The rule that ended the topic before this one's turn; then it gives nothing. */
+    skippedBy: R | null;
+    category: { id: number; takenBy: R | null } | null;
+    /** The text after this rule; null where it changes nothing. */
+    counterparty: string | null;
+    remittance: string | null;
+    counter: RuleCounterStep<R> | null;
+    /** The rule further up that makes the counter booking whatever the searches find. */
+    counterTakenBy: R | null;
+}
+
+/** Runs the topics in their order; null when no rule hits. `trace` receives every rule that hits, also those without a part. */
+export function evaluateTopics<R extends RuleDefinition>(topics: readonly CompiledTopic<R>[], b: RuleBooking, trace?: RuleStep<R>[]): RuleOutcome<R> | null {
     let out: RuleOutcome<R> | null = null;
     const bank = bankTexts(b);
     const texts = { ...bank };
-    for (const topic of topics)
+    for (const topic of topics) {
+        let ended: R | null = null;
         for (const c of topic.rules) {
             const r = evaluateRule(c, b, texts);
             if (!r) continue;
+            const step: RuleStep<R> = { topicId: topic.id, rule: c.rule, skippedBy: ended, category: null, counterparty: null, remittance: null, counter: null, counterTakenBy: null };
+            trace?.push(step);
+            if (ended) continue;
             out ??= { acting: [], category: null, counterparty: null, remittance: null, counters: [] };
             if (!decidedBy(c.rule, out)) out.acting.push(c.rule);
-            if (r.categoryId !== null) out.category ??= { id: r.categoryId, rule: c.rule };
+            if (r.categoryId !== null) {
+                step.category = { id: r.categoryId, takenBy: out.category?.rule ?? null };
+                out.category ??= { id: r.categoryId, rule: c.rule };
+            }
             for (const field of ["counterparty", "remittance"] as const) {
                 const value = r[field];
                 if (value === null) continue;
                 texts[field] = value;
+                step[field] = value;
                 // Changed back to what the bank sent: nothing to store
                 out[field] = foldExact(value) === foldExact(bank[field]) ? null : { value, rules: [...(out[field]?.rules ?? []), c.rule] };
             }
-            if (!decidedCreate(out)) {
-                if (r.link) out.counters.push({ kind: "link", rule: c.rule, link: r.link });
-                if (r.create) out.counters.push({ kind: "create", rule: c.rule, create: r.create, paid: r.paid });
+            const counter: RuleCounterStep<R> | null = r.link ? { kind: "link", rule: c.rule, link: r.link } : r.create ? { kind: "create", rule: c.rule, create: r.create, paid: r.paid } : null;
+            if (counter) {
+                step.counter = counter;
+                step.counterTakenBy = decidedCreate(out);
+                if (!step.counterTakenBy) out.counters.push(counter);
             }
-            if (topic.mode === "first") break;
+            if (topic.mode === "first") {
+                if (!trace) break;
+                ended = c.rule;
+            }
         }
+    }
     return out;
 }

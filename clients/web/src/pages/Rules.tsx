@@ -6,7 +6,7 @@ import { call } from "../lib/api";
 import { useAction, useRules, useRuleTopics } from "../lib/queries";
 import { plural } from "../lib/format";
 import { openRunRules, takeRuleIntent, type RuleIntent } from "../lib/rules";
-import { movedTo, orderWith, rulesByTopic, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
+import { givenText, movedTo, orderWith, rulesByTopic, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 import { ui } from "../lib/ui";
 import { useOpenTransactions } from "../lib/useOpenTransactions";
 import { Empty, Switch } from "../components/common";
@@ -240,6 +240,7 @@ function RuleRow({ r, topic, others, index, count, onEdit, onMove, drop, drag }:
     const show = () => void open({ kind: "query", q: r.query });
     const apply = () => openRunRules({ rule: r.id });
     const title = r.name || r.query;
+    const given = givenText(r.given);
     const taken = r.active && topic.active ? r.hits - r.wins : 0;
     const remove = () =>
         ui.confirm({
@@ -277,6 +278,7 @@ function RuleRow({ r, topic, others, index, count, onEdit, onMove, drop, drag }:
             <span className="muted small r-hits" title={taken > 0 ? `${taken} davon erfasst eine Regel weiter oben` : undefined}>
                 {plural(r.hits, "Umsatz", "Umsätze")}
                 {taken > 0 && ` · ${taken} oben erfasst`}
+                {given && <small className="r-given" title="Steht heute so in den Umsätzen. Welche Regel einen Text geändert hat, speichert MBM nicht.">{given}</small>}
             </span>
             <span className="card-tools">
                 <Switch checked={r.active} label="Regel aktiv" onChange={(active) => void action.run(() => call(routes.updateRule, { params: { id: r.id }, body: { active } }), { topics: ["rules"] })} />

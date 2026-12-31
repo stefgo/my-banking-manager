@@ -9,6 +9,7 @@ import * as accounts from "../services/accounts.js";
 import { listGroups } from "../services/accountviews.js";
 import * as categories from "../services/categories.js";
 import * as counterlink from "../services/counterlink.js";
+import { bookingRulePath } from "../services/rulepath.js";
 import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
@@ -152,6 +153,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
     handle(app, ctx, routes.clearTransactionEdit, ({ change, params }) => change((c) => bookingCases.clearTransactionEdit(c, params.id, params.field)));
 
     handle(app, ctx, routes.createCounterBooking, ({ change, params, body }) => change((c) => bookingCases.createCounterBooking(c, params.id, body.accountId, body.categoryId ?? null)));
+
+    handle(app, ctx, routes.rulePath, ({ db, params }) => bookingRulePath(db, params.id));
 
     handle(app, ctx, routes.counterCandidates, ({ db, viewer, params, query }) => counters.counterCandidates(db, params.id, viewer, query.days));
 

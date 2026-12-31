@@ -947,6 +947,42 @@ export const RuleCreateMatch = z
     .describe("What the action \"Gegenbuchung anlegen\" does with a booking");
 export type RuleCreateMatch = z.infer<typeof RuleCreateMatch>;
 
+const StepIndex = z.number().int().nullable();
+export const RulePathCounter = z.object({
+    kind: z.enum(["link", "create"]),
+    state: z
+        .enum(["linked", "made", "nothing", "open", "taken", "stands", "has_counter", "impossible"])
+        .describe(
+            "linked: links `other`. made: makes a counter booking in `accountId`. nothing: the search finds none, the next rule goes on. open: several fit, the user decides. taken: decided before. stands: the booking has one already, from this rule. has_counter: it has one already, not from this rule. impossible: it can have none, `skip` says why for create",
+        ),
+    matches: z.number().int().describe("Bookings the search finds"),
+    other: RuleCounterSide.nullable(),
+    accountId: Id.nullable().describe("Account of create"),
+    skip: RuleCreateSkip.nullable(),
+    takenBy: StepIndex.describe("With taken: the place in `steps` of the rule that decided; null: the rule of another booking"),
+});
+export type RulePathCounter = z.infer<typeof RulePathCounter>;
+export const RulePath = z
+    .object({
+        steps: z
+            .array(
+                z.object({
+                    topicId: Id,
+                    ruleId: Id.nullable().describe("null: the draft being tried"),
+                    skippedBy: StepIndex.describe("The place in `steps` of the rule that ended the topic before; then it gives nothing"),
+                    category: z.object({ id: Id, takenBy: StepIndex.describe("The place in `steps` of the rule whose category counts; null: this one") }).nullable(),
+                    counterparty: z.string().nullable().describe("The text after this rule; null: unchanged"),
+                    remittance: z.string().nullable().describe("The text after this rule; null: unchanged"),
+                    counter: RulePathCounter.nullable(),
+                }),
+            )
+            .describe("Every rule that hits, in the order they run"),
+        foundBy: z.object({ ruleId: Id.nullable(), other: RuleCounterSide }).nullable().describe("The rule that finds, or has linked, this booking as the other side of `other`; null where it is one of `steps`"),
+    })
+    .meta({ id: "RulePath" })
+    .describe("The way of a booking through the rules of today, worked out anew each time");
+export type RulePath = z.infer<typeof RulePath>;
+
 export const RuleSample = z.object({
     transactionId: Id,
     bookingDate: IsoDate,
@@ -960,6 +996,7 @@ export const RuleSample = z.object({
     takenBy: Id.nullable().describe("The rule further up that leaves the draft nothing to do for this booking"),
     counter: RuleCounterMatch.nullable().describe("null: no link action, no hit, or the booking has a counter booking already"),
     create: RuleCreateMatch.nullable().describe("null: no action \"Gegenbuchung anlegen\" or no hit"),
+    path: RulePath.nullable().describe("The way through all rules with the draft in its place; null: no hit, or the draft has no action yet"),
 });
 export type RuleSample = z.infer<typeof RuleSample>;
 export const RuleTestResult = z.object({

@@ -1,8 +1,24 @@
 // The topics of the rules as the pages show them, and moving rules within and between them.
 
-import type { Rule, RuleTopic, RuleTopicMode } from "@mbm/shared";
+import type { Rule, RuleCreateMatch, RuleTopic, RuleTopicMode } from "@mbm/shared";
+import { plural } from "./format";
 
 export const TOPIC_MODE_TEXT: Record<RuleTopicMode, string> = { first: "Nur die erste passende Regel wirkt", all: "Alle passenden Regeln wirken" };
+
+/** Why "Gegenbuchung anlegen" makes none. */
+export const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
+    has_counter: "hat schon eine Gegenbuchung",
+    pending: "noch nicht gebucht",
+    returned: "Rücklastschrift oder zurückgebucht",
+    same_account: "liegt schon in diesem Konto",
+    closed: "Konto ist an diesem Tag aufgelöst",
+    not_allowed: "dort lassen sich keine Gegenbuchungen anlegen",
+    zero: "Betrag 0",
+};
+
+/** What stands in the bookings from a rule: "12 verknüpft · 3 Kategorien"; "" for nothing. */
+export const givenText = ({ categories, linked, created }: Rule["given"]): string =>
+    [categories && plural(categories, "Kategorie", "Kategorien"), linked && `${linked.toLocaleString("de-DE")} verknüpft`, created && `${created.toLocaleString("de-DE")} angelegt`].filter(Boolean).join(" · ");
 
 export interface TopicRules {
     topic: RuleTopic;

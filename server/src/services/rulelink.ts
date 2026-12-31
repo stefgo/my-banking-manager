@@ -141,6 +141,8 @@ export interface CounterPlan {
     open: Map<number, { ruleId: number; others: number[] }>;
     /** Counter bookings to make. */
     creates: { id: number; step: CreateStep }[];
+    /** Every booking that is settled, also one left to the user, with the rule at whose turn that was. */
+    settledBy: Map<number, number>;
 }
 
 /**
@@ -149,9 +151,9 @@ export interface CounterPlan {
  * booking; where not, it stays free for the searches of others.
  */
 export function planCounters(pool: LinkPool<LinkRow>, topics: readonly CompiledTopic<StoredRule>[], steps: ReadonlyMap<number, readonly Step[]>, creatable: (id: number, step: CreateStep) => boolean): CounterPlan {
-    const plan: CounterPlan = { pairs: [], open: new Map(), creates: [] };
+    const plan: CounterPlan = { pairs: [], open: new Map(), creates: [], settledBy: new Map() };
     // Settled: in a pair, given a counter booking, or left to the user
-    const done = new Set<number>();
+    const done = plan.settledBy;
     const byRule = new Map<number, { id: number; step: Step }[]>();
     for (const [id, list] of steps)
         for (const step of list) {
@@ -189,12 +191,12 @@ export function planCounters(pool: LinkPool<LinkRow>, topics: readonly CompiledT
             for (const e of found) {
                 const id = matches.has(e.out.id) ? e.out.id : e.in.id;
                 plan.pairs.push({ id, other: id === e.out.id ? e.in.id : e.out.id, ruleId, matches: matches.get(id)! });
-                done.add(e.out.id).add(e.in.id);
+                done.set(e.out.id, ruleId).set(e.in.id, ruleId);
             }
             left = left.filter((e) => !done.has(e.out.id) && !done.has(e.in.id));
         }
         for (const [n, list] of perNode(left)) if (matches.has(n.id)) plan.open.set(n.id, { ruleId, others: list.map((e) => (e.out === n ? e.in.id : e.out.id)) });
-        for (const e of left) done.add(e.out.id).add(e.in.id);
+        for (const e of left) done.set(e.out.id, ruleId).set(e.in.id, ruleId);
     };
 
     const only = (ruleId: number, entries: readonly { id: number; step: Step }[]) => {
@@ -223,7 +225,7 @@ export function planCounters(pool: LinkPool<LinkRow>, topics: readonly CompiledT
             for (const n of group) for (const o of linked.get(n) ?? []) group.add(o);
             if (group.size === 2) plan.pairs.push({ id, other: finds.get(id)!.others[0]!, ruleId, matches: 1 });
             for (const n of group) {
-                done.add(n);
+                done.set(n, ruleId);
                 if (group.size > 2 && finds.has(n)) plan.open.set(n, finds.get(n)!);
             }
         }
@@ -236,7 +238,7 @@ export function planCounters(pool: LinkPool<LinkRow>, topics: readonly CompiledT
             for (const { id, step } of entries)
                 if (step.kind === "create" && creatable(id, step)) {
                     plan.creates.push({ id, step });
-                    done.add(id);
+                    done.set(id, rule.id);
                 }
         } else if (rule.link?.several === "nearest") nearest(rule.id, entries);
         else only(rule.id, entries);

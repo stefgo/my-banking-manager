@@ -1519,6 +1519,215 @@ components:
       required:
         - query
       additionalProperties: false
+    RulePath:
+      type: object
+      properties:
+        steps:
+          type: array
+          items:
+            type: object
+            properties:
+              topicId:
+                type: integer
+                exclusiveMinimum: 0
+                maximum: 9007199254740991
+              ruleId:
+                type:
+                  - integer
+                  - "null"
+                exclusiveMinimum: 0
+                maximum: 9007199254740991
+                description: "null: the draft being tried"
+              skippedBy:
+                type:
+                  - integer
+                  - "null"
+                minimum: -9007199254740991
+                maximum: 9007199254740991
+                description: The place in `steps` of the rule that ended the topic before; then it gives nothing
+              category:
+                type:
+                  - object
+                  - "null"
+                properties:
+                  id:
+                    type: integer
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                  takenBy:
+                    type:
+                      - integer
+                      - "null"
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: "The place in `steps` of the rule whose category counts; null: this one"
+                required:
+                  - id
+                  - takenBy
+              counterparty:
+                description: "The text after this rule; null: unchanged"
+                type:
+                  - string
+                  - "null"
+              remittance:
+                description: "The text after this rule; null: unchanged"
+                type:
+                  - string
+                  - "null"
+              counter:
+                type:
+                  - object
+                  - "null"
+                properties:
+                  kind:
+                    anyOf:
+                      - type: string
+                        enum:
+                          - link
+                          - create
+                      - type: string
+                  state:
+                    description: "linked: links `other`. made: makes a counter booking in `accountId`. nothing: the search finds none, the next rule goes on. open: several fit, the user decides. taken: decided before. stands: the booking has one already, from this rule. has_counter: it has one already, not from this rule. impossible: it can have none, `skip` says why for create"
+                    anyOf:
+                      - type: string
+                        enum:
+                          - linked
+                          - made
+                          - nothing
+                          - open
+                          - taken
+                          - stands
+                          - has_counter
+                          - impossible
+                      - type: string
+                  matches:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Bookings the search finds
+                  other:
+                    type:
+                      - object
+                      - "null"
+                    properties:
+                      transactionId:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      accountId:
+                        type: integer
+                        exclusiveMinimum: 0
+                        maximum: 9007199254740991
+                      bookingDate:
+                        type: string
+                      amount:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      counterparty:
+                        type: string
+                        description: Bank's value
+                      remittance:
+                        type: string
+                        description: Bank's value
+                    required:
+                      - transactionId
+                      - accountId
+                      - bookingDate
+                      - amount
+                      - counterparty
+                      - remittance
+                  accountId:
+                    type:
+                      - integer
+                      - "null"
+                    exclusiveMinimum: 0
+                    maximum: 9007199254740991
+                    description: Account of create
+                  skip:
+                    description: "Why no counter booking is made: has_counter: the booking has one already; pending: not booked yet; returned: a return or given back; same_account: the target is the booking's own account; closed: the target was closed before the booking; not_allowed: the target accepts no counter bookings; zero: amount 0"
+                    anyOf:
+                      - type: string
+                        enum:
+                          - has_counter
+                          - pending
+                          - returned
+                          - same_account
+                          - closed
+                          - not_allowed
+                          - zero
+                      - type: string
+                  takenBy:
+                    type:
+                      - integer
+                      - "null"
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: "With taken: the place in `steps` of the rule that decided; null: the rule of another booking"
+                required:
+                  - kind
+                  - state
+                  - matches
+                  - other
+                  - accountId
+                  - takenBy
+            required:
+              - topicId
+              - ruleId
+              - skippedBy
+              - category
+              - counterparty
+              - remittance
+              - counter
+          description: Every rule that hits, in the order they run
+        foundBy:
+          type:
+            - object
+            - "null"
+          properties:
+            ruleId:
+              type:
+                - integer
+                - "null"
+              exclusiveMinimum: 0
+              maximum: 9007199254740991
+            other:
+              type: object
+              properties:
+                transactionId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                accountId:
+                  type: integer
+                  exclusiveMinimum: 0
+                  maximum: 9007199254740991
+                bookingDate:
+                  type: string
+                amount:
+                  type: integer
+                  minimum: -9007199254740991
+                  maximum: 9007199254740991
+                counterparty:
+                  type: string
+                  description: Bank's value
+                remittance:
+                  type: string
+                  description: Bank's value
+              required:
+                - transactionId
+                - accountId
+                - bookingDate
+                - amount
+                - counterparty
+                - remittance
+          required:
+            - ruleId
+            - other
+          description: The rule that finds, or has linked, this booking as the other side of `other`; null where it is one of `steps`
+      required:
+        - steps
+        - foundBy
     RuleTopic:
       type: object
       properties:
@@ -8731,6 +8940,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/transactions/{id}/rule-path:
+    get:
+      operationId: rulePath
+      summary: "The way of a booking through the rules of today: which hit, what each gives and what was decided before"
+      tags:
+        - Transactions
+      security:
+        - session: []
+        - device: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            exclusiveMinimum: 0
+            maximum: 9007199254740991
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                description: The way of a booking through the rules of today, worked out anew each time
+                $ref: "#/components/schemas/RulePath"
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/transactions/{id}/counter/candidates:
     get:
       operationId: counterCandidates
@@ -11655,6 +11895,29 @@ paths:
                       minimum: -9007199254740991
                       maximum: 9007199254740991
                       description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
+                    given:
+                      type: object
+                      properties:
+                        categories:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Bookings that carry its category
+                        linked:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Pairs it linked
+                        created:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                          description: Counter bookings it made
+                      required:
+                        - categories
+                        - linked
+                        - created
+                      description: What stands in the bookings from it today; which rule changed a text is not stored
                   required:
                     - name
                     - query
@@ -11670,6 +11933,7 @@ paths:
                     - active
                     - hits
                     - wins
+                    - given
         default:
           description: Error
           content:
@@ -11865,6 +12129,29 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
+                  given:
+                    type: object
+                    properties:
+                      categories:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Bookings that carry its category
+                      linked:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Pairs it linked
+                      created:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Counter bookings it made
+                    required:
+                      - categories
+                      - linked
+                      - created
+                    description: What stands in the bookings from it today; which rule changed a text is not stored
                 required:
                   - name
                   - query
@@ -11880,6 +12167,7 @@ paths:
                   - active
                   - hits
                   - wins
+                  - given
         default:
           description: Error
           content:
@@ -12069,6 +12357,29 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: "Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"
+                  given:
+                    type: object
+                    properties:
+                      categories:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Bookings that carry its category
+                      linked:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Pairs it linked
+                      created:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                        description: Counter bookings it made
+                    required:
+                      - categories
+                      - linked
+                      - created
+                    description: What stands in the bookings from it today; which rule changed a text is not stored
                 required:
                   - name
                   - query
@@ -12084,6 +12395,7 @@ paths:
                   - active
                   - hits
                   - wins
+                  - given
         default:
           description: Error
           content:
@@ -12698,6 +13010,12 @@ paths:
                             - accountId
                             - paid
                           description: 'null: no action "Gegenbuchung anlegen" or no hit'
+                        path:
+                          anyOf:
+                            - description: The way of a booking through the rules of today, worked out anew each time
+                              $ref: "#/components/schemas/RulePath"
+                            - type: "null"
+                          description: "The way through all rules with the draft in its place; null: no hit, or the draft has no action yet"
                       required:
                         - transactionId
                         - bookingDate
@@ -12711,6 +13029,7 @@ paths:
                         - takenBy
                         - counter
                         - create
+                        - path
                 required:
                   - matches
                   - hits

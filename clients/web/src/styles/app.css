@@ -995,6 +995,13 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .rf-sample .rf-orig { color: var(--muted); }
 .rf-sample small { color: var(--faint); }
 .rf-sample .rf-new { display: inline-flex; align-items: center; gap: 5px; }
+.r-given { display: block; }
+.rf-path summary { width: fit-content; color: var(--muted); font-size: var(--fs-2); cursor: pointer; }
+.rf-path .rpath { margin-top: 6px; }
+.rpath { display: grid; gap: 6px; font-size: var(--fs-2); }
+.rpath h4 { margin: 4px 0 0; color: var(--faint); font-size: var(--fs-1); font-weight: 600; }
+.rpath-step { display: grid; gap: 1px; justify-items: start; padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.rpath-step .off { color: var(--muted); }
 .run-scope { display: grid; gap: 14px; width: min(640px, 100%); justify-self: center; }
 .run-field { display: grid; gap: 6px; }
 .run-rule { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-sm); background: var(--surface-2); }

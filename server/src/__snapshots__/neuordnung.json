@@ -1886,7 +1886,12 @@
       "active": true,
       "supplied": "transfer-reference",
       "hits": 21,
-      "wins": 21
+      "wins": 21,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 0
+      }
     },
     {
       "id": 2,
@@ -1906,7 +1911,12 @@
       "active": true,
       "supplied": "transfer-iban",
       "hits": 21,
-      "wins": 21
+      "wins": 21,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 0
+      }
     },
     {
       "id": 3,
@@ -1923,7 +1933,12 @@
       "active": true,
       "supplied": null,
       "hits": 2,
-      "wins": 2
+      "wins": 2,
+      "given": {
+        "categories": 2,
+        "linked": 0,
+        "created": 0
+      }
     },
     {
       "id": 4,
@@ -1954,7 +1969,12 @@
       "active": true,
       "supplied": null,
       "hits": 3,
-      "wins": 3
+      "wins": 3,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 1
+      }
     },
     {
       "id": 5,
@@ -1973,7 +1993,12 @@
       "active": true,
       "supplied": null,
       "hits": 0,
-      "wins": 0
+      "wins": 0,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 0
+      }
     }
   ],
   "categories": {

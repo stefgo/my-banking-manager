@@ -27,6 +27,7 @@ import {
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
+import { live } from "./bookingsql.js";
 import { queryTargets } from "./querytarget.js";
 import { requireCounterTarget } from "./accounts.js";
 import { createSkip, createTargets } from "./rulecreate.js";
@@ -112,6 +113,22 @@ function liveBookings(db: Db, ids: readonly number[]): Booking[] {
     return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
 }
 
+/** What stands in the live bookings from each rule. */
+function givenByRules(db: Db): Map<number, Rule["given"]> {
+    const rows = db
+        .prepare(
+            `SELECT rule_id AS id, SUM(what = 'category') AS categories, SUM(what = 'linked') AS linked, SUM(what = 'created') AS created FROM (
+                SELECT DISTINCT c.rule_id, 'category' AS what, c.transaction_id FROM transaction_categories c JOIN transactions t ON t.id = c.transaction_id
+                WHERE c.source = 'rule' AND c.rule_id IS NOT NULL AND ${live("t")}
+                UNION ALL
+                SELECT l.rule_id, CASE WHEN l.created THEN 'created' ELSE 'linked' END, l.from_id FROM transaction_links l JOIN transactions t ON t.id = l.from_id
+                WHERE l.kind = 'counter' AND l.rule_id IS NOT NULL AND ${live("t")}
+             ) GROUP BY rule_id`,
+        )
+        .all() as (Rule["given"] & { id: number })[];
+    return new Map(rows.map(({ id, ...given }) => [id, given]));
+}
+
 export function listRules(db: Db): Rule[] {
     const rules = loadRules(db);
     const compiled = rules.map((r) => compileRule(r));
@@ -127,7 +144,8 @@ export function listRules(db: Db): Rule[] {
         });
         for (const r of evaluateTopics(topics, booking)?.acting ?? []) wins[at.get(r.id)!]!++;
     }
-    return rules.map((r, i) => ({ ...r, hits: hits[i]!, wins: wins[i]! }));
+    const given = givenByRules(db);
+    return rules.map((r, i) => ({ ...r, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { categories: 0, linked: 0, created: 0 } }));
 }
 
 export function getRule(db: Db, id: number): Rule {

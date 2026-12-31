@@ -962,6 +962,7 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     active: true,
     hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
     wins: transactions.filter((t) => parsedRules.find((x) => matchTxQuery(x.node, targetOf(t)))?.query === r.query).length,
+    given: { categories: transactions.filter((t) => t.categorySource === "rule" && parsedRules.find((x) => matchTxQuery(x.node, targetOf(t)))?.query === r.query).length, linked: 0, created: 0 },
 }));
 
 // The counter bookings the PayPal rule made name it, at both sides
@@ -1023,7 +1024,7 @@ function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch |
 }
 
 /** The sample in the rule form, worked out as the server does. */
-export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
+export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied" | "hits" | "wins" | "given"> & { ruleId?: number }): RuleTestResult {
     const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
     const upper = compileTopics(ruleTopics, own < 0 ? rules : rules.slice(0, own));
     const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
@@ -1042,7 +1043,7 @@ export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "acti
         result.hits++;
         const first = evaluateTopics(upper, booking)?.acting[0];
         if (!first) result.wins++;
-        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid) });
+        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid), path: null });
     }
     return { ...result, samples };
 }

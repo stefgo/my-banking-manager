@@ -28,6 +28,7 @@ import { Picker, PickerButton } from "../components/pickers";
 import { useCategoryItems } from "../components/pickItems";
 import { TxOriginal } from "./TxOriginal";
 import { TxHistory } from "./TxHistory";
+import { TxRules } from "./TxRules";
 import { TxTechnical } from "./TxTechnical";
 import { TxFundingRow } from "./TxFundingRow";
 import { Tip } from "../components/Tip";
@@ -372,6 +373,7 @@ function Drawer({ id, panel }: { id: number; panel: boolean }) {
                             </dl>
                         </section>
                         <TxOriginal key={tx.id} tx={tx} canEdit={canEdit} />
+                        {admin && !tx.deletedAt && <TxRules key={`rules-${tx.id}`} id={tx.id} />}
                         <TxHistory key={`history-${tx.id}`} id={tx.id} />
                         {showTechnical && <TxTechnical key={`tech-${tx.id}`} id={tx.id} />}
                         {tx.marks.declined && (
