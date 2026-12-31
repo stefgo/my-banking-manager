@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - `npm run check` prüft jetzt auch die Erwartungen für MBMCore (`parity:check`) (development.md, Absatz zu `npm run check` und Abschnitt „Apps für iOS“)
+- Einstellungen → Regeln: Themen beim Öffnen eingeklappt (guide/kategorien-regeln.md, Abschnitt zu den Themen; Bilder einstellungen-regeln, einstellungen-regel-bearbeiten, einstellungen-regel-gegenbuchung, einstellungen-regel-anlegen: in capture.ts vorher die Themen aufklappen, sonst findet `ruleMenu` die Regel nicht)

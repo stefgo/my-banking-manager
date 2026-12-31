@@ -45,11 +45,14 @@ export function RulesTab() {
     // Dragging a rule: where it comes from and where it would land
     const [dragged, setDragged] = useState<number | null>(null);
     const [dropAt, setDropAt] = useState<{ topicId: number; rule: { id: number; pos: "before" | "after" } | null } | null>(null);
-    const [closed, setClosed] = useState<ReadonlySet<number>>(new Set());
+    // Topics start closed; one whose rule was just added or edited opens, so the rule stays in sight
+    const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+    const openTopic = (id: number) => setOpened((prev) => new Set(prev).add(id));
 
     const create = async (values: RuleValues, run: boolean) => {
         const r = await action.run(() => call(routes.createRule, { body: values }), { topics: ["rules"], ok: "Regel angelegt" });
         if (!r) return;
+        openTopic(r.topicId);
         if (run) openRunRules({ rule: r.id });
         else closeForm();
     };
@@ -58,6 +61,7 @@ export function RulesTab() {
         const r = await action.run(() => call(routes.updateRule, { params: { id: rule.id }, body: values }), { topics: ["rules"], ok: "Regel gespeichert" });
         if (!r) return;
         stopEditing();
+        openTopic(r.topicId);
         if (run && r.active) openRunRules({ rule: r.id });
     };
 
@@ -75,9 +79,9 @@ export function RulesTab() {
     const missing = SUPPLIED_RULES.filter((k) => !rules.some((r) => r.supplied === k)).length;
     const restore = () => void action.run(() => call(routes.restoreRules), { topics: ["rules"], ok: missing === 1 ? "Regel wiederhergestellt" : "Regeln wiederhergestellt" });
     const toggle = (id: number) => {
-        const next = new Set(closed);
+        const next = new Set(opened);
         if (!next.delete(id)) next.add(id);
-        setClosed(next);
+        setOpened(next);
     };
 
     return (
@@ -107,7 +111,7 @@ export function RulesTab() {
                 rulesByTopic(topics, rules).map(({ topic, rules: own }, at) => {
                     const ids = own.map((r) => r.id);
                     // A rule being edited stays in sight
-                    const open = !closed.has(topic.id) || ids.includes(editing ?? -1);
+                    const open = opened.has(topic.id) || ids.includes(editing ?? -1);
                     const toEnd = dropAt?.topicId === topic.id && dropAt.rule === null;
                     return (
                         <section
@@ -148,7 +152,10 @@ export function RulesTab() {
                                                 ruleId={r.id}
                                                 canRun={r.active && topic.active}
                                                 onSubmit={(values, run) => update(r, values, run)}
-                                                onCancel={stopEditing}
+                                                onCancel={() => {
+                                                    stopEditing();
+                                                    openTopic(topic.id);
+                                                }}
                                                 note={patch?.note}
                                                 autoFocus
                                             />

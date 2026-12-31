@@ -24,7 +24,7 @@ Nothing inside an HTML comment is published.
 - **Themen für Regeln:** Regeln lassen sich jetzt in Themen gliedern, etwa „Texte“ und „Kategorien“. Alle Themen laufen der Reihe
   nach, eine Kartenzahlung bekommt so den bereinigten Zweck aus einem Thema und die Kategorie aus einem anderen. Je Thema legst
   du fest, ob nur die erste passende Regel wirkt oder alle. Themen lassen sich einzeln ausführen und abschalten, Regeln
-  ziehst du von einem ins andere.
+  ziehst du von einem ins andere. Beim Öffnen der Seite sind die Themen eingeklappt, ein Klick auf den Namen zeigt die Regeln.
 - **Umbuchungen verknüpfen ist jetzt eine sichtbare Regel:** Was MBM bisher nach festen Merkmalen verknüpfte, steht als zwei
   Regeln im Thema „Umbuchungen“. Du kannst sie ändern, abschalten oder um eigene ergänzen. Die Umsatzdetails, „Umsätze verknüpfen“ und
   Einstellungen → Verknüpfungen nennen die Regel, die ein Paar gefunden hat. Gelöschte stellst du unter Regeln wieder her.
