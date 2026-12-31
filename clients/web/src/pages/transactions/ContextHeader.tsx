@@ -392,7 +392,7 @@ export function ContextHeader({
                         {!compact && node && <InfoToggle info={node.info} open={infoOpen} onToggle={toggleInfo} />}
                         {node ? (
                             <MenuButton
-                                items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), undefined, () => setRenaming(scope)))}
+                                items={withSep(viewEntries(ids.length > 0, node.info), account ? accountMenu(account, action, () => setStyleOpen(true), undefined, unreadOf.get(account.id) ?? 0, () => setRenaming(scope), !!funding) : groupMenu(group!, action, () => setStyleOpen(true), ids.map((a) => a.id), unreadOf, undefined, () => setRenaming(scope)))}
                                 label={account ? "Weitere Aktionen für das Konto" : "Weitere Aktionen für die Gruppe"}
                                 className="btn btn-sm btn-more"
                             />

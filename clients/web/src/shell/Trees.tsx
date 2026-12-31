@@ -220,11 +220,13 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
     };
     const [moveOpen, setMoveOpen] = useState(false);
     const order = useTreeOrder("group", g.id, parentId, index, count, () => setMoveOpen(true));
-    const items = groupMenu(g, action, () => setStyleOpen(true), order);
+    const inGroup = accountsInScope(key, groups, accounts);
+    const inGroupIds = inGroup.map((x) => x.id);
+    const items = groupMenu(g, action, () => setStyleOpen(true), inGroupIds, useUnreadByAccount(), order);
     const picked = sidebarScope(search);
     const current = isChosen(key, picked);
     // A closed group stands in for the accounts it hides
-    const syncing = useIsSyncing(collapsed ? accountsInScope(key, groups, accounts).map((x) => x.id) : []);
+    const syncing = useIsSyncing(collapsed ? inGroupIds : []);
     return (
         <>
             <WithContextMenu items={items}>
@@ -262,7 +264,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
                     </span>
                     <span className="tr-end">
                         {syncing && <SyncingMark label="Konten werden aktualisiert" />}
-                        <BalanceAmt accounts={accountsInScope(key, groups, accounts)} className="tr-sum" />
+                        <BalanceAmt accounts={inGroup} className="tr-sum" />
                         {moveOpen && <MoveTreePicker kind="group" id={g.id} name={g.name} parentId={parentId} groups={groups} onClose={() => setMoveOpen(false)} />}
                         {editing && <MenuButton items={items} tabIndex={-1} />}
                     </span>

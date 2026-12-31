@@ -63,6 +63,19 @@ describe("new bookings", () => {
         expect(await counts()).toEqual({ accounts: [{ accountId: cash.id, count: 2 }], total: 2 });
     });
 
+    it("are marked as read for a group with its subgroups, and nowhere else", async () => {
+        const { api, cash, other, counts } = await setUp();
+        const db = t.vault.database;
+        const anna = (await api<{ id: number }>("GET", "/api/auth/me")).body.id;
+        db.prepare("INSERT INTO transaction_unread (user_id, transaction_id) SELECT ?, id FROM transactions_full WHERE source = 'import'").run(anna);
+        const top = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Haushalt" })).body.id;
+        const sub = (await api<{ id: number }>("POST", "/api/account-groups", { name: "Rücklagen", parentId: top })).body.id;
+        expect((await api("POST", "/api/account-tree/move", { kind: "account", id: cash.id, parentId: sub, index: 0 })).status).toBe(200);
+
+        expect((await api("POST", "/api/transactions/read", { scope: `group:${top}` })).body).toEqual({ changed: 2 });
+        expect(await counts()).toEqual({ accounts: [{ accountId: other.id, count: 2 }], total: 2 });
+    });
+
     it("never count deleted bookings, even with a row left over", async () => {
         const { api, cash, other, list, counts } = await setUp();
         const db = t.vault.database;

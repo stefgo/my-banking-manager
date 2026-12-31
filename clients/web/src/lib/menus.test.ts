@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Account } from "@mbm/shared";
-import { accountMenu, deletedTxEntries, txMoreEntries } from "./menus";
+import type { Account, AccountGroup } from "@mbm/shared";
+import { accountMenu, deletedTxEntries, groupMenu, txMoreEntries } from "./menus";
 
 const account = (patch: Partial<Account> = {}): Account => ({
     id: 1, ident: "1000000001", kind: "other", connectionId: null, name: "Bar", accountName: "Bar", bankId: null, icon: "wallet", color: "green", groupId: null, position: 0, hidden: false, access: "manage", closedOn: null, iban: null, cardNumber: null, owner: null,
@@ -34,6 +34,16 @@ describe("accountMenu", () => {
         const menu = (funding: boolean) => accountMenu(account({ connectionId: 1 }), {} as Parameters<typeof accountMenu>[1], () => undefined, undefined, 0, undefined, funding).flatMap((e) => e.label ?? []);
         expect(menu(false)).not.toContain("Herkunft von Zahlungen …");
         expect(menu(true)).toContain("Herkunft von Zahlungen …");
+    });
+});
+
+describe("groupMenu", () => {
+    it("marks as read only where an account of the group has new bookings", () => {
+        const group: AccountGroup = { id: 1, parentId: null, name: "Haushalt", icon: "folder", color: "blue", position: 0, info: { attributes: [], notes: "", dates: [] } };
+        const entry = (unread: [number, number][]) => groupMenu(group, {} as Parameters<typeof groupMenu>[1], () => undefined, [1, 2], new Map(unread)).find((e) => e.label === "Alle als gelesen markieren");
+        expect(entry([])?.disabled).toBe(true);
+        expect(entry([[3, 4]])?.disabled).toBe(true);
+        expect(entry([[2, 1]])?.disabled).toBe(false);
     });
 });
 

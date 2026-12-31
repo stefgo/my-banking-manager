@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Transaction, TransactionList } from "@mbm/shared";
+import type { Transaction, TransactionList, UnreadCounts } from "@mbm/shared";
 import { transaction } from "../testing/fixtures";
+import { call } from "./api";
 import { queryClient } from "./queries";
-import { badgeText, markTxs, unreadLabel } from "./unread";
+import { badgeText, markAccountsRead, markTxs, unreadLabel } from "./unread";
 
 vi.mock("./api", async (original) => ({ ...(await original<typeof import("./api")>()), call: vi.fn(async () => ({})) }));
 
@@ -37,5 +38,14 @@ describe("marking as read", () => {
         expect(queryClient.getQueryData<Transaction>(["transactions", "one", 1])?.unread).toBe(false);
         expect(queryClient.getQueryData<Transaction>(["transactions", "one", 2])).toBe(b);
         expect(queryClient.getQueryCache().findAll({ queryKey: ["transactions"] })).toHaveLength(3);
+    });
+
+    it("empties the counts of all accounts of a group with one request", async () => {
+        queryClient.setQueryData<UnreadCounts>(["unread"], { accounts: [{ accountId: 1, count: 2 }, { accountId: 2, count: 3 }, { accountId: 3, count: 4 }], total: 9 });
+
+        await markAccountsRead("group:7", [1, 2]);
+
+        expect(queryClient.getQueryData(["unread"])).toEqual({ accounts: [{ accountId: 3, count: 4 }], total: 4 });
+        expect(call).toHaveBeenLastCalledWith(expect.anything(), { body: { scope: "group:7", unread: false } });
     });
 });
