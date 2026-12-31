@@ -40,7 +40,7 @@ const TOPIC_KEYS: Record<Topic, string[][]> = {
     // A fetch also lets the matcher decide anew
     transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"], ["funding"]],
     categories: [["categories"], ["paypal-templates"]],
-    rules: [["rules"], ["paypal-templates"]],
+    rules: [["rules"], ["transactions", "rule-path"], ["paypal-templates"]],
     imports: [["imports"]],
     importFormats: [["import-formats"]],
     users: [["users"]],
@@ -90,9 +90,14 @@ export const useAccounts = () => useQuery({ queryKey: ["accounts"], queryFn: () 
 export const useGroups = () => useQuery({ queryKey: ["groups"], queryFn: () => call(routes.listGroups) });
 export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn: () => call(routes.listCategories) });
 /** `fresh`: fetch again on mount, for current hit counts (bookings do not refetch the rules). */
+/** The way of a booking through the rules of today; asked for once shown, and again with every change of rules or bookings. */
+export const useRulePath = (id: number, enabled: boolean) => useQuery({ queryKey: ["transactions", "rule-path", id], queryFn: () => call(routes.rulePath, { params: { id } }), enabled });
+
 export const useRules = (opts: { fresh?: boolean } = {}) =>
     // The rules are the administrators'; a member works without them
     useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true, enabled: useMe(true).data?.role === "admin" });
+/** The topics of the rules in their order; administrators only. */
+export const useRuleTopics = () => useQuery({ queryKey: ["rules", "topics"], queryFn: () => call(routes.listRuleTopics), enabled: useMe(true).data?.role === "admin" });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });
 /** The levels of the members on the accounts; administrators only. */
 export const useAccess = () => useQuery({ queryKey: ["users", "access"], queryFn: () => call(routes.listAccess) });

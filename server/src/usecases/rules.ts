@@ -3,6 +3,7 @@
 import type { Change } from "../services/change.js";
 import * as rulerun from "../services/rulerun.js";
 import * as rules from "../services/rules.js";
+import { restoreSupplied } from "../services/suppliedrules.js";
 
 export function createRule(c: Change, input: Parameters<typeof rules.createRule>[1]) {
     // Existing bookings change only once the user confirms the check of a run
@@ -26,8 +27,37 @@ export function deleteRule(c: Change, id: number): void {
     c.touch("rules", "transactions");
 }
 
-export function orderRules(c: Change, ids: number[]): void {
-    rules.orderRules(c.db, ids);
+/** "Mitgelieferte Regeln wiederherstellen": those that were deleted; changed ones stay as they are. */
+export function restoreRules(c: Change): { restored: number } {
+    const restored = restoreSupplied(c.db);
+    if (restored) c.touch("rules");
+    return { restored };
+}
+
+export function orderRules(c: Change, input: { ids: number[]; topicId?: number | undefined }): void {
+    rules.orderRules(c.db, input.ids, input.topicId);
+    c.touch("rules");
+}
+
+export function createTopic(c: Change, input: Parameters<typeof rules.createTopic>[1]) {
+    const id = rules.createTopic(c.db, input);
+    c.touch("rules");
+    return rules.requireTopic(c.db, id);
+}
+
+export function updateTopic(c: Change, id: number, input: Parameters<typeof rules.updateTopic>[2]) {
+    rules.updateTopic(c.db, id, input);
+    c.touch("rules");
+    return rules.requireTopic(c.db, id);
+}
+
+export function deleteTopic(c: Change, id: number, moveTo: number | undefined): void {
+    rules.deleteTopic(c.db, id, moveTo);
+    c.touch("rules");
+}
+
+export function orderTopics(c: Change, ids: number[]): void {
+    rules.orderTopics(c.db, ids);
     c.touch("rules");
 }
 

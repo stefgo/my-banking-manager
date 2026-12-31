@@ -9,6 +9,7 @@ import * as accounts from "../services/accounts.js";
 import { listGroups } from "../services/accountviews.js";
 import * as categories from "../services/categories.js";
 import * as counterlink from "../services/counterlink.js";
+import { bookingRulePath } from "../services/rulepath.js";
 import { forecast } from "../services/forecast.js";
 import * as importFormats from "../services/importFormats.js";
 import * as imports from "../services/imports.js";
@@ -153,6 +154,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
 
     handle(app, ctx, routes.createCounterBooking, ({ change, params, body }) => change((c) => bookingCases.createCounterBooking(c, params.id, body.accountId, body.categoryId ?? null)));
 
+    handle(app, ctx, routes.rulePath, ({ db, params }) => bookingRulePath(db, params.id));
+
     handle(app, ctx, routes.counterCandidates, ({ db, viewer, params, query }) => counters.counterCandidates(db, params.id, viewer, query.days));
 
     handle(app, ctx, routes.linkCounterBooking, ({ change, params, body }) => change((c) => bookingCases.linkCounterBooking(c, params.id, body.transactionId)));
@@ -224,14 +227,32 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.restoreRules, ({ change }) => change((c) => ruleCases.restoreRules(c)));
+
     handle(app, ctx, routes.orderRules, ({ change, body }) => {
-        change((c) => ruleCases.orderRules(c, body.ids));
+        change((c) => ruleCases.orderRules(c, body));
+        return OK;
+    });
+
+    handle(app, ctx, routes.listRuleTopics, ({ db }) => rules.listTopics(db));
+
+    handle(app, ctx, routes.createRuleTopic, ({ change, body }) => change((c) => ruleCases.createTopic(c, body)));
+
+    handle(app, ctx, routes.updateRuleTopic, ({ change, params, body }) => change((c) => ruleCases.updateTopic(c, params.id, body)));
+
+    handle(app, ctx, routes.deleteRuleTopic, ({ change, params, query }) => {
+        change((c) => ruleCases.deleteTopic(c, params.id, query.moveTo));
+        return OK;
+    });
+
+    handle(app, ctx, routes.orderRuleTopics, ({ change, body }) => {
+        change((c) => ruleCases.orderTopics(c, body.ids));
         return OK;
     });
 
     handle(app, ctx, routes.testRule, ({ db, body }) => rulerun.testRule(db, body));
 
-    handle(app, ctx, routes.previewRules, ({ db, query }) => rulerun.previewRules(db, query.ruleId, query.mode));
+    handle(app, ctx, routes.previewRules, ({ db, query }) => rulerun.previewRules(db, query, query.mode));
 
     handle(app, ctx, routes.applyRules, ({ change, body }) => change((c) => ruleCases.applyRules(c, body)));
 

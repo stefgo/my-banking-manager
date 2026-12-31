@@ -39,14 +39,23 @@ import {
     toTxQueryTarget,
     matchTxQuery,
     isAutoLinked,
+    isCounterCreated,
+    isHandLinked,
     madeInMbm,
     settlementOf,
     compileRule,
-    compileRules,
+    compileTopics,
     evaluateRule,
-    evaluateRules,
+    evaluateTopics,
     ruleConditionHits,
+    ruleHasAction,
+    type CompiledTopic,
     type RuleBooking,
+    type RuleCounterSide,
+    type RulePath,
+    type RulePathCounter,
+    type RuleStep,
+    type SuppliedRuleKey,
     type RuleCounterMatch,
     type RuleCreateMatch,
     type Mandate,
@@ -68,6 +77,7 @@ import {
     type RuleExtract,
     type RuleSample,
     type RuleTestResult,
+    type RuleTopic,
     type AccessGrant,
     type Account,
     type AccountGroup,
@@ -421,6 +431,9 @@ const IBAN = {
     sam: "DE91100000000123456789",
 };
 
+/** What the bank writes before the purpose of a card payment; a rule of the topic "Texte" takes it away. */
+const CARD_PREFIX = "VISA Debit ";
+
 const MONTHS = ["2026-05", "2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"];
 let cardSum = 0;
 for (const m of MONTHS) {
@@ -438,7 +451,7 @@ for (const m of MONTHS) {
     book({ account: GIRO, date: d(12), amount: -between(1400, 3200), name: "Drogerie Blau", remittance: "Kartenzahlung", category: "Drogerie" });
 
     // Cash: taken from the giro account, spent at the market
-    const cash = book({ account: GIRO, date: d(14), amount: -20000, name: "Geldautomat Hauptstraße", remittance: "Bargeldauszahlung", category: "Bargeld" });
+    const cash = book({ account: GIRO, date: d(14), amount: -20000, name: "Geldautomat Hauptstraße", remittance: `${CARD_PREFIX}Bargeldauszahlung`, category: "Bargeld" });
     if (cash) book({ account: CASH, date: d(14), amount: 20000, name: "Girokonto", remittance: "Abhebung", category: "Umbuchung", counterOf: cash.id });
     for (const day of [15, 22, 29]) book({ account: CASH, date: d(day), amount: -between(900, 2400), name: "Wochenmarkt", remittance: "Obst und Gemüse", category: "Lebensmittel" });
     book({ account: CASH, date: d(17), amount: -between(2500, 4500), name: "Eiscafé Venezia", remittance: "", category: "Freizeit" });
@@ -453,7 +466,7 @@ for (const m of MONTHS) {
         if (book({ account: CARD, date: d(day), amount: -amount, name, remittance, category })) cardSum += amount;
     };
     card(3, 1299, "Streamio Europe", "Monatsabo Familie", "Streaming & Musik");
-    card(9, between(2400, 8900), "Versandhaus Nordlicht", `Bestellung 4711-${mm}`, "Online-Handel");
+    card(9, between(2400, 8900), "Versandhaus Nordlicht", `${CARD_PREFIX}Bestellung 4711-${mm}`, "Online-Handel");
     card(21, 999, "Klangwelle Music", "Premium", "Streaming & Musik");
 
     pair(
@@ -902,12 +915,17 @@ function targetOf(t: Transaction) {
         accountPath: [a.name, ...groupPath(a.groupId)],
         accountNumber: a.iban ?? a.bankId,
         accountIdent: a.ident,
+        accountIban: a.iban,
+        reference: t.reference,
+        mandateId: t.mandateId,
         bookingDate: t.bookingDate,
         bankDate: t.bookingDate,
         accountId: t.accountId,
         unread: t.unread,
         linked: t.counter !== null,
         autoLinked: isAutoLinked(t.counter),
+        handLinked: isHandLinked(t.counter),
+        counterCreated: isCounterCreated(t),
         settled: settlementOf(t) !== null,
         declined: t.marks.declined !== null,
         origin: t.funding?.source ?? null,
@@ -915,8 +933,32 @@ function targetOf(t: Transaction) {
     });
 }
 
-/** Query, category and, for some rules, further actions. */
-const RULES: [string, string, { name?: string; extracts?: RuleExtract[]; edits?: RuleEdit[]; link?: string; create?: number }?][] = [
+export const ruleTopics: RuleTopic[] = (
+    [
+        ["Umbuchungen", "all"],
+        ["Texte", "all"],
+        ["Allgemein", "first"],
+    ] as const
+).map(([name, mode], i) => ({ id: i + 1, name, mode, active: true, position: i }));
+const topicId = (name: string) => ruleTopics.find((t) => t.name === name)!.id;
+
+interface RuleSeed {
+    name?: string;
+    extracts?: RuleExtract[];
+    edits?: RuleEdit[];
+    link?: string;
+    create?: number;
+    /** "Allgemein" by default. */
+    topic?: string;
+    supplied?: SuppliedRuleKey;
+}
+
+/** Query, category and, for some rules, further actions. In the order of the topics. */
+const RULES: [string, string | null, RuleSeed?][] = [
+    // As services/suppliedrules.ts has them
+    ["betrag<0", null, { name: "Umbuchung mit gleicher Referenz", link: "konto:anders iban:gegen referenz:gegen abstand:10", topic: "Umbuchungen", supplied: "transfer-reference" }],
+    ["betrag<0", null, { name: "Umbuchung mit IBAN", link: "konto:anders iban:gegen abstand:5", topic: "Umbuchungen", supplied: "transfer-iban" }],
+    ['zweck:"VISA Debit"', null, { name: "Kartenzahlung kürzen", edits: [{ op: "remove", field: "remittance", text: CARD_PREFIX }], topic: "Texte" }],
     ["gegenseite:Frischemarkt", "Supermarkt"],
     [
         "gegenseite:Hausverwaltung",
@@ -932,6 +974,7 @@ const RULES: [string, string, { name?: string; extracts?: RuleExtract[]; edits?:
     ["gegenseite:Bäckerei", "Bäckerei"],
     ["gegenseite:Streamio ODER gegenseite:Klangwelle", "Streaming & Musik"],
     ["zweck:Zinsgutschrift", "Zinsen"],
+    ['gegenseite:"Versandhaus Nordlicht" betrag<0', "Online-Handel"],
     [`gegenseite:paypal <-0 mandat:${PAYPAL_MANDATE.mandateId}`, "Umbuchung", { name: "PayPal: Lastschriften", create: PAYPAL }],
     ["zweck:Bargeldauszahlung", "Bargeld", { create: CASH }],
     ["gegenseite:Kreditkartenabrechnung", "Umbuchung", { link: `betrag:gegen abstand:3 konto:${identOf(CARD)}` }],
@@ -943,34 +986,66 @@ const parsedRules = RULES.map(([query, category, actions]) => {
     return { query, category, actions, node: parsed.query };
 });
 
-export const rules: Rule[] = parsedRules.map((r, i) => ({
+const ruleRows: Rule[] = parsedRules.map((r, i) => ({
     id: i + 1,
     name: r.actions?.name ?? "",
     query: r.query,
-    categoryId: cat(r.category),
+    categoryId: r.category === null ? null : cat(r.category),
     accountIds: null,
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
-    link: r.actions?.link ? { query: r.actions.link } : null,
+    link: r.actions?.link ? { query: r.actions.link, several: r.actions.supplied ? "nearest" : "none" } : null,
     create: r.actions?.create ? { accountId: r.actions.create, matchQuery: null } : null,
+    supplied: r.actions?.supplied ?? null,
+    topicId: topicId(r.actions?.topic ?? "Allgemein"),
     position: i,
     active: true,
-    hits: transactions.filter((t) => matchTxQuery(r.node, targetOf(t))).length,
-    wins: transactions.filter((t) => parsedRules.find((x) => matchTxQuery(x.node, targetOf(t)))?.query === r.query).length,
+    hits: 0,
+    wins: 0,
+    given: { categories: 0, linked: 0, created: 0 },
 }));
+const compiledTopics = compileTopics(ruleTopics, ruleRows);
+const IBAN_RULE = ruleRows.find((r) => r.supplied === "transfer-iban")!;
 
-// The counter bookings the PayPal rule made name it, at both sides
-{
-    const rule = rules.find((r) => r.create?.accountId === PAYPAL)!;
-    for (const t of transactions.filter((x) => x.counter?.made === "self" && x.counter.origin === "user" && x.accountId === PAYPAL && settlementOf(x) === null)) {
+// The counter bookings a rule made name it, at both sides; so do the pairs a rule linked
+for (const rule of ruleRows.filter((r) => r.create)) {
+    for (const t of transactions.filter((x) => x.counter?.made === "self" && x.counter.origin === "user" && x.accountId === rule.create!.accountId && settlementOf(x) === null)) {
         const origin = transactions.find((x) => x.id === t.counter!.transactionId)!;
-        for (const x of [t, origin]) x.counter = { ...x.counter!, origin: "rule", rule: { id: rule.id, name: rule.name } };
+        for (const x of [t, origin]) x.counter = { ...x.counter!, origin: "rule", rule: { id: rule.id, name: rule.name || rule.query } };
     }
 }
+for (const t of transactions) if (t.counter?.origin === "auto") t.counter = { ...t.counter, origin: "rule", rule: { id: IBAN_RULE.id, name: IBAN_RULE.name } };
+
+// A fetched booking has its category and texts from the rules; what no rule gives was set by hand
+for (const t of transactions) {
+    if (t.source !== "bank") continue;
+    const outcome = evaluateTopics(compiledTopics, ruleBooking(t));
+    if (t.categorySource === "rule" && !outcome?.category) t.categorySource = "manual";
+    if (outcome?.remittance && outcome.remittance.rules.some((r) => r.topicId === topicId("Texte"))) t.edits = { ...t.edits, remittance: { value: outcome.remittance.value, source: "rule" } };
+}
+
+export const rules: Rule[] = ruleRows.map((r, i) => {
+    const compiled = compileRule(r)!;
+    const outcomes = transactions.map((t) => ({ t, outcome: evaluateTopics(compiledTopics, ruleBooking(t)) }));
+    return {
+        ...r,
+        hits: outcomes.filter(({ t }) => ruleConditionHits(compiled, ruleBooking(t))).length,
+        wins: outcomes.filter(({ outcome }) => outcome?.acting.includes(ruleRows[i]!)).length,
+        given: {
+            categories: outcomes.filter(({ t, outcome }) => t.categorySource === "rule" && outcome?.category?.rule.id === r.id).length,
+            // Each pair counts once, at its debit
+            linked: transactions.filter((t) => t.counter?.rule?.id === r.id && t.counter.made === null && t.amount < 0).length,
+            created: transactions.filter((t) => t.counter?.rule?.id === r.id && t.counter.made === "self").length,
+        },
+    };
+});
 
 function ruleBooking(t: Transaction): RuleBooking {
     return { ...t, target: targetOf(t) };
 }
+
+/** A booking as the rule form shows the other side. */
+const ruleSide = (t: Transaction): RuleCounterSide => ({ transactionId: t.id, accountId: t.accountId, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance });
 
 /** What "Gegenbuchung anlegen" does with booking `t`, as the server works it out. */
 function createOf(t: Transaction, create: RuleResult["create"], paid: RuleResult["paid"] = null): RuleCreateMatch | null {
@@ -997,7 +1072,7 @@ function paidOf(t: Transaction, accountId: number, paid: RuleResult["paid"]): Ru
         matches: found.length,
         other:
             found.length === 1 && side
-                ? { transactionId: side.id, accountId: side.accountId, bookingDate: side.bookingDate, amount: side.amount, counterparty: side.ultimateParty || side.counterpartyName, remittance: side.remittance }
+                ? ruleSide(side)
                 : null,
     };
 }
@@ -1012,18 +1087,65 @@ function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch |
         matches: found.length,
         other:
             found.length === 1 && side
-                ? { transactionId: side.id, accountId: side.accountId, bookingDate: side.bookingDate, amount: side.amount, counterparty: side.ultimateParty || side.counterpartyName, remittance: side.remittance }
+                ? ruleSide(side)
                 : null,
     };
 }
 
+/** The way of booking `t` through the rules, as services/rulepath.ts works it out: here no two rules compete for a pair. */
+function pathOf(t: Transaction, topics: readonly CompiledTopic<Rule>[]): RulePath {
+    const trace: RuleStep<Rule>[] = [];
+    evaluateTopics(topics, ruleBooking(t), trace);
+    const at = (rule: Rule | null) => (rule ? trace.findIndex((s) => s.rule === rule) : null);
+    let decided: Rule | null = null;
+    const counter = (s: RuleStep<Rule>): RulePathCounter | null => {
+        if (!s.counter) return null;
+        const { counter: c } = s;
+        const base = { kind: c.kind, matches: 0, other: null, accountId: c.kind === "create" ? c.create.accountId : null, skip: null, takenBy: null };
+        if (t.counter) return { ...base, state: t.counter.rule?.id === s.rule.id ? "stands" : "has_counter" };
+        if (decided) return { ...base, state: "taken", takenBy: at(decided) };
+        if (c.kind === "create") {
+            const skip = createOf(t, c.create)!.skip;
+            if (skip) return { ...base, state: "impossible", skip };
+            decided = s.rule;
+            return { ...base, state: "made" };
+        }
+        const found = counterOf(t, c.link);
+        if (!found?.matches) return { ...base, state: "nothing" };
+        decided = s.rule;
+        return { ...base, state: found.other ? "linked" : "open", ...found };
+    };
+    const other = t.counter?.rule && !trace.some((s) => s.rule.id === t.counter!.rule!.id && s.counter) ? transactions.find((x) => x.id === t.counter!.transactionId) : undefined;
+    return {
+        steps: trace.map((s) => ({
+            topicId: s.topicId,
+            ruleId: s.rule.id || null,
+            skippedBy: at(s.skippedBy),
+            category: s.category && { id: s.category.id, takenBy: at(s.category.takenBy) },
+            counterparty: s.counterparty,
+            remittance: s.remittance,
+            counter: counter(s),
+        })),
+        foundBy: other ? { ruleId: t.counter!.rule!.id, other: ruleSide(other) } : null,
+    };
+}
+
+export const transaction = (id: number): Transaction | undefined => transactions.find((t) => t.id === id);
+
+export const rulePath = (id: number): RulePath => pathOf(transactions.find((t) => t.id === id)!, compileTopics(ruleTopics, rules));
+
 /** The sample in the rule form, worked out as the server does. */
-export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
-    const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
-    const upper = compileRules((own < 0 ? rules : rules.slice(0, own)).filter((r) => r.active));
+export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied" | "hits" | "wins" | "given"> & { ruleId?: number; topicId?: number }): RuleTestResult {
+    const stored = rules.find((r) => r.id === draft.ruleId);
+    const topic = ruleTopics.find((t) => t.id === (draft.topicId ?? stored?.topicId ?? topicId("Allgemein")))!;
+    const siblings = rules.filter((r) => r.topicId === topic.id && r !== stored);
+    const above = stored?.topicId === topic.id ? siblings.filter((r) => rules.indexOf(r) < rules.indexOf(stored)) : siblings;
+    const upper = compileTopics(ruleTopics.slice(0, ruleTopics.indexOf(topic) + 1), [...rules.filter((r) => r.topicId !== topic.id), ...above]);
     const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
     const result: RuleTestResult = { matches: 0, hits: 0, missed: 0, wins: 0, takenBy: [], samples: [] };
     if (!compiled) return result;
+    const own: Rule = { ...(stored ?? rules[0]!), ...draft, id: draft.ruleId ?? 0, topicId: topic.id, active: true };
+    const whole = ruleHasAction(own) ? compileTopics(ruleTopics, [...rules.filter((r) => r.topicId !== topic.id), ...above, own, ...siblings.filter((r) => !above.includes(r))]) : null;
     const samples: RuleSample[] = [];
     for (const t of [...transactions].sort((a, b) => b.bookingDate.localeCompare(a.bookingDate))) {
         const booking = ruleBooking(t);
@@ -1035,16 +1157,26 @@ export function testRule(draft: Omit<Rule, "id" | "position" | "active" | "hits"
             continue;
         }
         result.hits++;
-        const first = evaluateRules(upper, booking);
+        const first = topic.mode === "first" ? evaluateTopics(upper.slice(-1), booking)?.acting[0] : undefined;
         if (!first) result.wins++;
-        if (samples.length < 5) samples.push({ transactionId: t.id, bookingDate: t.bookingDate, amount: t.amount, counterparty: t.ultimateParty || t.counterpartyName, remittance: t.remittance, values: hit.values, newCounterparty: hit.counterparty, newRemittance: hit.remittance, hit: true, takenBy: first?.rule.id ?? null, counter: counterOf(t, hit.link), create: createOf(t, hit.create, hit.paid) });
+        if (samples.length < 5)
+            samples.push({
+                transactionId: t.id,
+                bookingDate: t.bookingDate,
+                amount: t.amount,
+                counterparty: t.ultimateParty || t.counterpartyName,
+                remittance: t.remittance,
+                values: hit.values,
+                newCounterparty: hit.counterparty,
+                newRemittance: hit.remittance,
+                hit: true,
+                takenBy: first?.id ?? null,
+                counter: counterOf(t, hit.link),
+                create: createOf(t, hit.create, hit.paid),
+                path: whole && pathOf(t, whole),
+            });
     }
     return { ...result, samples };
-}
-
-// A fetched booking no rule matches got its category by hand
-for (const t of transactions) {
-    if (t.categorySource === "rule" && !parsedRules.some((r) => matchTxQuery(r.node, targetOf(t)))) t.categorySource = "manual";
 }
 
 // ---------- Queries the client sends ----------
@@ -1459,7 +1591,7 @@ export function paypalTemplates(accountId: number): PaypalTemplates {
                 create: { accountId, matchQuery: PAID_SEARCH },
                 gap: "accounts",
             },
-            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8", several: "none" as const }, create: null, gap: null },
         ],
         rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
     };
@@ -1697,6 +1829,7 @@ export function searchBanks(q: string) {
 
 export const counterLinkSummary = {
     auto: transactions.filter((t) => isAutoLinked(t.counter)).length / 2,
+    rules: rules.filter((r) => r.given.linked > 0).map((r) => ({ id: r.id, name: r.name || r.query, pairs: r.given.linked })),
     manual: 0,
     created: transactions.filter((t) => t.counter?.made === "self" && settlementOf(t) === null).length,
     settled: transactions.filter((t) => settlementOf(t) === "entry").length,
@@ -1716,14 +1849,14 @@ export function counterLinks() {
         reference: "",
         categoryId: t.categoryId,
     });
-    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), rule: { id: IBAN_RULE.id, name: IBAN_RULE.name }, sure: true }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
     const open = [-1, -3].map((days, i) => ({
         key: `open-${i}`,
         out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, bankDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
         in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", bankDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
-        feature: "iban" as const,
+        rule: { id: IBAN_RULE.id, name: IBAN_RULE.name },
         sure: false,
     }));
     // The extended search: only amount and days fit. Two withdrawals around one deposit in cash, and the card's settlement
@@ -1738,7 +1871,7 @@ export function counterLinks() {
             out: at(90022, GIRO, "2026-07-10", -48735, "Kartenabrechnung", "Abrechnung Kreditkarte 4910 •••• 1234, Juni", "Lastschrift"),
             in: at(90032, CARD, "2026-07-12", 48735, "Ausgleich", "Zahlung erhalten, vielen Dank", "Gutschrift"),
         },
-    ].map((x) => ({ ...x, feature: "amount" as const, sure: false }));
+    ].map((x) => ({ ...x, rule: null, sure: false }));
     const pairs = [...sure, ...open, ...extended].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
     return { pairs, planHash: "fixture" };
 }

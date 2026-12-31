@@ -157,6 +157,9 @@ zurück. Einen eigenen Text setzt du mit [Bearbeiten](#buchungen-erfassen-änder
 Überweisungen nutzen immer Name, IBAN und Zweck der Bank. Die Suche findet angepasste und originale
 Werte.
 
+**Welche Regeln wirken?** zeigt Verwaltern, welche Regeln auf den Umsatz passen, was jede liefert und welche schneller war.
+Mehr unter [Nachvollziehen, welche Regeln wirken](kategorien-regeln.md#nachvollziehen-welche-regeln-wirken).
+
 **Protokoll** klappt alle Einträge des [Protokolls](einstellungen.md#protokoll) zu diesem Umsatz auf,
 die neuesten oben: wer wann was getan hat und was sich dabei an diesem Umsatz geändert hat, etwa
 „Betrag −40,00 € → −45,00 €“. Betraf ein Eintrag weitere Umsätze, etwa die Gegenbuchung oder alle
@@ -300,27 +303,29 @@ schätzt MBM die [Herkunft](#herkunft-in-den-details) der beteiligten Zahlungen 
 
 ### Automatisch beim Abruf
 
-Bringt ein [Abruf](konten.md#abrufen) einen gebuchten Umsatz, sucht MBM die andere Seite auf deinen anderen Konten
-und verknüpft beide, wenn die Zuordnung sicher ist. Der Betrag muss genau entgegengesetzt sein, dazu braucht es
-eines dieser Merkmale:
+Bringt ein [Abruf](konten.md#abrufen) einen gebuchten Umsatz, sucht MBM die andere Seite und verknüpft beide, wenn die
+Zuordnung sicher ist. Wonach es sucht, legen die [Regeln](kategorien-regeln.md#gegenbuchungen-verknüpfen) mit der Aktion „Mit
+Gegenbuchung verknüpfen“ fest. Der Betrag muss immer genau entgegengesetzt sein. Zwei Regeln für Umbuchungen zwischen
+deinen Konten bringt MBM mit:
 
-| Merkmal | Abstand der Buchungstage |
-|---|---|
-| Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde | höchstens 5 Tage |
-| Dazu tragen beide dieselbe Referenz | höchstens 10 Tage |
+| Mitgelieferte Regel | Was passen muss | Abstand der Buchungstage |
+|---|---|---|
+| **Umbuchung mit gleicher Referenz** | Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde. Beide tragen dieselbe Referenz. | höchstens 10 Tage |
+| **Umbuchung mit IBAN** | Einer der beiden nennt die IBAN des anderen Kontos, der andere nennt keine fremde. | höchstens 5 Tage |
 
-Gleicher Betrag und Tag allein genügen nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind zwei
-gleich nah, verknüpft MBM keinen. Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
-geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Kategorien ändert auch das nicht.
-
-Findet keines dieser Merkmale die andere Seite, kommen die Regeln mit der Aktion [Mit Gegenbuchung
-verknüpfen](kategorien-regeln.md#gegenbuchungen-verknüpfen) zum Zug. Dort legst du selbst fest, wonach
-MBM sucht, auch im selben Konto. In den Details steht dann „verknüpft durch Regel …“. So verknüpfen auch
+Gleicher Betrag und Tag allein genügen diesen Regeln nie. Passen mehrere Umsätze, gewinnt der mit dem nächsten Tag; sind
+zwei gleich nah, verknüpft MBM keinen. Verwalter können beide Regeln [ändern oder um eigene
+ergänzen](kategorien-regeln.md#mitgelieferte-regeln-für-umbuchungen), auch für Umsätze im selben Konto. So verknüpfen etwa
 die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte) eine Auszahlung mit ihrer Gutschrift,
 denn PayPal nennt keine IBAN.
 
+Vorgemerkte Umsätze prüft MBM, sobald sie gebucht sind. Jeder Umsatz wird einmal
+geprüft: Ein Paar, das du löst, verknüpft kein Abruf wieder. Seine Kategorie behält ein Umsatz beim Verknüpfen.
+
 Vorhandene Umsätze verknüpfst du unter [Einstellungen → Verknüpfungen](einstellungen.md#verknüpfungen). In den
-Details steht „automatisch verknüpft“, `ist:autoverknüpft` in der [Suche](#suche) findet diese Umsätze.
+Details steht „verknüpft durch Regel …“. Bei Paaren ohne Regel, etwa älteren oder solchen
+aus der erweiterten Suche, steht „automatisch verknüpft“. `ist:autoverknüpft` in der [Suche](#suche) findet alle diese
+Umsätze.
 
 ## Abgelehnte Zahlung und Erstattung
 
@@ -532,13 +537,17 @@ Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel))
 | `ist:neu` | nur neue Umsätze |
 | `ist:verknüpft` | nur Umsätze mit [Gegenbuchung](#umsätze-verknüpfen) |
 | `ist:autoverknüpft` | nur Umsätze, die MBM [selbst verknüpft](#automatisch-beim-abruf) hat |
+| `ist:handverknüpft` | nur Umsätze, die jemand [von Hand verknüpft](#umsätze-verknüpfen) hat |
+| `ist:gegenbuchung` | nur in einem anderen Konto angelegte Gegenbuchungen und die Umsätze dazu, gleich ob von Hand oder per Regel angelegt |
 | `ist:ausgeglichen` | nur ausgeglichene Umsätze und ihre Ausgleiche, etwa [abgelehnte Zahlungen und Erstattungen](#abgelehnte-zahlung-und-erstattung) oder Zahlungen aus einer [anderen Quelle](konten.md#andere-quelle) |
 | `ist:abgelehnt` | nur Zahlungen, die die Bank [als abgelehnt oder abgebrochen](#abgelehnte-zahlung-und-erstattung) gemeldet hat |
 | `ist:vorgemerkt` | nur vorgemerkte Umsätze, die die Bank noch nicht gebucht hat; `-ist:vorgemerkt` nur gebuchte |
 | `herkunft:kredit` · `guthaben` · `abbuchung` · `erstattet` | Zahlungen mit dieser [Herkunft](konten.md#herkunft-von-zahlungen), dazu ihre Erstattungen, Rückzahlung, Kredit und Ausgleiche; `abbuchung` auch Zahlungen, die eine Gegenbuchung bezahlt hat, `guthaben` auch die, bei denen sie nur einen Teil bezahlt hat |
 | `ist:bezahlt` | Zahlungen mit einer zugeordneten Abbuchung und deren Gegenbuchungen ([Bezahlt mit](#herkunft-in-den-details)) |
 | `ist:herkunft-offen` | Fälle, die MBM offen gelassen hat oder heute anders zuordnen würde |
-| `>50` · `<=12,99` · `<-100` | Betrag; negativ heißt Ausgabe |
+| `<0` · `>0` | alle Ausgaben, alle Eingänge |
+| `>50` · `<=12,99` | Betrag ohne Vorzeichen: Ausgaben und Eingänge dieser Höhe |
+| `<-100` · `>+100` | Betrag mit Vorzeichen: Ausgaben über 100 €, Eingänge über 100 € |
 | `datum:3.2026` · `datum>=1.3.2026` | im März 2026, ab dem 1. März 2026 |
 | `datum:-30t` · `-2w` · `-3m` · `-1j` | letzte 30 Tage, 2 Wochen, 3 Monate, 1 Jahr |
 | `datum:vormonat` · `heute` · `woche` · `quartal` | relative Zeiträume, auch `vorwoche`, `vorjahr` … |
@@ -546,7 +555,7 @@ Seitenleiste oder ++cmd+k++ (siehe [Tastenkürzel](uebersicht.md#tastenkürzel))
 `UND`, `ODER` und `NICHT` (oder `AND`, `OR`, `NOT`) schreibst du in Großbuchstaben; Klammern
 gruppieren. Die Felder gibt es auch mit englischen Namen: `counterparty:`, `purpose:`,
 `type:`, `mandate:`, `account:`, `category:` (`cat:`), `amount:`, `date:`, `is:new`, `is:linked`,
-`is:autolinked` und `origin:` (`credit`, `balance`, `debit`, `refunded`). Ebenso die Zeiträume: `today`,
+`is:autolinked`, `is:handlinked`, `is:created` und `origin:` (`credit`, `balance`, `debit`, `refunded`). Ebenso die Zeiträume: `today`,
 `yesterday`, `week`, `month`, `quarter`, `year`, mit `last…` davor (`lastmonth`), und `-30d`, `-1y`. Ein Datum in der Suche ersetzt den Zeitraum-Filter. ++esc++ leert das Feld.
 
 Dieselbe Syntax gilt beim [Import](import.md) im Schritt „Prüfen“ und beim

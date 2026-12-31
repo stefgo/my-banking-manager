@@ -16,7 +16,7 @@ afterEach(() => {
 
 const firstUser = (db: Db) => Number(db.prepare("INSERT INTO users (name, created_at) VALUES ('Anna', '2026-01-01T00:00:00.000Z')").run().lastInsertRowid);
 
-/** Everything a new installation holds, but for the times the migrations ran. */
+/** Everything a new installation holds, but for the times the migrations ran (the supplied rules are of 0064). */
 async function contentsOf(Kind: typeof Vault) {
     const dataDir = mkdtempSync(path.join(tmpdir(), "mbm-testvault-"));
     dirs.push(dataDir);
@@ -25,6 +25,7 @@ async function contentsOf(Kind: typeof Vault) {
     const db = vault.database;
     const schema = db.prepare("SELECT type, name, tbl_name, sql FROM sqlite_master ORDER BY type, name").all() as { type: string; name: string }[];
     const rows = Object.fromEntries(schema.filter((o) => o.type === "table").map(({ name }) => [name, db.prepare(`SELECT ${name === "migrations" ? "name" : "*"} FROM "${name}"`).all()]));
+    for (const r of rows.rules as Record<string, unknown>[]) r.created_at = r.updated_at = null;
     const pragmas = ["user_version", "journal_mode", "synchronous", "foreign_keys", "page_size", "auto_vacuum", "encoding"].map((p) => [p, db.pragma(p, { simple: true })]);
     vault.close();
     return { file: path.join(dataDir, "mbm.db"), contents: { schema, rows, pragmas } };

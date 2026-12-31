@@ -1,7 +1,7 @@
 // Turns bookings into targets of the search syntax (`shared/src/txquery.ts`). Category and account
 // paths are loaded once per operation, not once per booking.
 
-import { isAutoLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
+import { isAutoLinked, isCounterCreated, isHandLinked, settlementOf, toTxQueryTarget, type FundingSource, type TxQueryTarget } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Booking } from "./bookingview.js";
 import type { Viewer } from "./access.js";
@@ -13,7 +13,7 @@ import { getSlot } from "./categories.js";
  * (they never read stored results); the list passes the whole booking.
  */
 export type QueryBooking = Pick<Booking, "accountId" | "bookingDate" | "amount" | "counterpartyName" | "ultimateParty" | "counterpartyIban" | "remittance" | "bookingText"> &
-    Partial<Pick<Booking, "recordDate" | "mandateId" | "counter" | "declined" | "status" | "paidId" | "paidById" | "paidByAmount">>;
+    Partial<Pick<Booking, "recordDate" | "reference" | "mandateId" | "counter" | "declined" | "status" | "paidId" | "paidById" | "paidByAmount">>;
 
 /** What the search reads besides the booking: its category, the texts shown instead of the bank's, and its state for the user. */
 export interface QueryState {
@@ -87,12 +87,16 @@ export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: 
             accountPath: accountPath(b.accountId),
             accountNumber: account ? numberOf(account) : null,
             accountIdent: account?.ident ?? null,
+            accountIban: account?.iban ?? null,
+            reference: b.reference ?? "",
             bookingDate: b.bookingDate,
             bankDate: b.recordDate ?? null,
             accountId: b.accountId,
             unread: state.unread ?? false,
             linked: counter !== null,
             autoLinked: isAutoLinked(counter),
+            handLinked: isHandLinked(counter),
+            counterCreated: isCounterCreated({ accountId: b.accountId, counter }),
             settled: counter !== null && settlementOf({ accountId: b.accountId, counter }) !== null,
             declined: (b.declined ?? null) !== null,
             pending: b.status === "pending",

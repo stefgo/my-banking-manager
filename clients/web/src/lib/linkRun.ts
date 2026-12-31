@@ -11,7 +11,7 @@ export type LinkChoice = ReadonlyMap<string, boolean>;
 export const isChosen = (pair: CounterLinkPair, choice: LinkChoice): boolean => choice.get(pair.key) ?? pair.sure;
 
 /** Found by the extended search: only amount and days fit. */
-export const isExtended = (pair: CounterLinkPair): boolean => pair.feature === "amount";
+export const isExtended = (pair: CounterLinkPair): boolean => pair.rule === null;
 
 const KIND: Record<LinkFilter, (pair: CounterLinkPair) => boolean> = {
     all: () => true,
@@ -175,20 +175,15 @@ export function thisPairGap(pair: CounterLinkPair): string {
 export function reasonOf(pair: CounterLinkPair, lookup: AccountLookup): string {
     const gap = pairGap(pair);
     const iban = ibanClause(pair, lookup);
-    switch (pair.feature) {
-        case "reference":
-            return `Beide tragen dieselbe Referenz${iban ? `, ${iban}` : ""}. Die Gutschrift kommt ${creditComes(gap)}.`;
-        case "iban":
-            // "Die Gutschrift nennt … und kommt …" rather than naming the credit twice
-            return iban.startsWith("die Gutschrift")
-                ? `${cap(iban)} und kommt ${creditComes(gap)}.`
-                : `${cap(iban || "einer nennt die IBAN des anderen Kontos")}, die Gutschrift kommt ${creditComes(gap)}.`;
-        case "amount": {
-            const n = Math.abs(gap);
-            const apart = n === 0 ? "am selben Tag" : `${days(n)} auseinander`;
-            return `Nur Betrag und Abstand passen (${apart}). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.`;
-        }
+    if (pair.rule === null) {
+        const n = Math.abs(gap);
+        const apart = n === 0 ? "am selben Tag" : `${days(n)} auseinander`;
+        return `Nur Betrag und Abstand passen (${apart}). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.`;
     }
+    if (pair.out.reference && pair.out.reference === pair.in.reference) return `Beide tragen dieselbe Referenz${iban ? `, ${iban}` : ""}. Die Gutschrift kommt ${creditComes(gap)}.`;
+    if (!iban) return `Die Suche der Regel findet dieses Paar. Die Gutschrift kommt ${creditComes(gap)}.`;
+    // "Die Gutschrift nennt … und kommt …" rather than naming the credit twice
+    return iban.startsWith("die Gutschrift") ? `${cap(iban)} und kommt ${creditComes(gap)}.` : `${cap(iban)}, die Gutschrift kommt ${creditComes(gap)}.`;
 }
 
 /** The choice as the server takes it: only pairs that differ from the preview's. */

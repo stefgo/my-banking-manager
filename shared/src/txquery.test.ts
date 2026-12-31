@@ -14,6 +14,7 @@ import {
     txQueryField,
     txQueryParts,
     type TxQueryInput,
+    txQueryDays,
     type TxQueryRef,
     txQueryTerms,
 } from "./txquery.js";
@@ -207,6 +208,17 @@ describe("fields", () => {
         expect(matches("ist:verknüpft -ist:autoverknüpft", auto)).toBe(false);
     });
 
+    it("finds bookings linked by hand with ist:handverknüpft, created pairs with ist:gegenbuchung", () => {
+        for (const q of ["ist:handverknüpft", "ist:handverknuepft", "is:handlinked"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, { ...base, linked: true, handLinked: true }), q).toBe(true);
+        }
+        for (const q of ["ist:gegenbuchung", "is:created"]) {
+            expect(matches(q, { ...base, linked: true }), q).toBe(false);
+            expect(matches(q, { ...base, linked: true, counterCreated: true }), q).toBe(true);
+        }
+    });
+
     it("finds new bookings with ist:neu", () => {
         expect(matches("ist:neu")).toBe(false);
         expect(matches("ist:neu", { ...base, unread: true })).toBe(true);
@@ -214,7 +226,7 @@ describe("fields", () => {
         expect(matches("-ist:neu", { ...base, unread: true })).toBe(false);
         expect(matches("ist:bezahlt", { ...base, paid: true })).toBe(true);
         expect(matches("is:paid", base)).toBe(false);
-        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
+        expect(error("ist:alt")).toBe("„alt“ gibt es bei ist: nicht – möglich sind ist:neu, ist:verknüpft, ist:autoverknüpft, ist:handverknüpft, ist:gegenbuchung, ist:ausgeglichen, ist:abgelehnt, ist:vorgemerkt, ist:bezahlt und ist:herkunft-offen");
     });
 
     it("finds bookings by the origin of their payment with herkunft:, and open cases with ist:herkunft-offen", () => {
@@ -282,6 +294,19 @@ describe("amounts", () => {
         expect(matches(">+1000")).toBe(false);
         expect(matches(">1.000", salary)).toBe(true);
         expect(matches(">2.500,01", salary)).toBe(false);
+        // The size alone, in both directions
+        expect(matches("<5000")).toBe(true);
+        expect(matches("<5000", salary)).toBe(true);
+    });
+
+    it("parts debits and credits at 0, with and without a sign", () => {
+        const zero = { ...base, amount: 0 };
+        const hits = (q: string) => [base, zero, salary].map((b) => matches(q, b));
+        for (const q of ["<0", "betrag<0", "betrag:<0", "betrag<0,00", "betrag<-0", "betrag<+0"]) expect(hits(q), q).toEqual([true, false, false]);
+        for (const q of [">0", "betrag>0", "betrag>+0"]) expect(hits(q), q).toEqual([false, false, true]);
+        expect(hits("betrag<=0")).toEqual([true, true, false]);
+        expect(hits("betrag>=0")).toEqual([false, true, true]);
+        expect(hits("betrag=0")).toEqual([false, true, false]);
     });
 });
 
@@ -669,6 +694,42 @@ describe("the search for the other side (counter mode)", () => {
         expect(counter("amount:opposite")).toBe(true);
         expect(counter("betrag:gegen", { ...purchase, amount: 1299 })).toBe(false);
         expect(counter("NICHT betrag:gegen", { ...purchase, amount: -1300 })).toBe(true);
+    });
+
+    it("tells by the IBANs that one names the account of the other", () => {
+        const [OWN, OTHER, FOREIGN] = ["DE02370502990001234567", "DE89370400440532013000", "DE75512108001245126199"];
+        const self = (iban: string | null, accountIban: string | null = OWN) => ({ ...ref, self: toTxQueryTarget({ ...purchase, iban, accountIban }) });
+        const other = (iban: string | null) => ({ ...purchase, accountId: 2, iban, accountIban: OTHER });
+        expect(counter("iban:gegen", other(null), self("DE89 3704 0044 0532 0130 00"))).toBe(true);
+        expect(counter("iban:opposite", other(OWN), self(null))).toBe(true);
+        expect(counter("iban:gegen", other(FOREIGN), self(OTHER))).toBe(false);
+        expect(counter("iban:gegen", other(FOREIGN), self(OTHER, null))).toBe(true);
+        expect(counter("iban:gegen", other(null), self(null))).toBe(false);
+        // Without the booking itself it finds nothing; quoted, it is text
+        expect(counter("iban:gegen", other(OWN))).toBe(false);
+        expect(counter('iban:"gegen"', other(OWN), self(OTHER))).toBe(false);
+    });
+
+    it("compares the end-to-end references", () => {
+        const self = (reference: string) => ({ ...ref, self: toTxQueryTarget({ ...purchase, reference }) });
+        expect(counter("referenz:gegen", { ...purchase, reference: " R1 " }, self("R1"))).toBe(true);
+        expect(counter("reference:opposite", { ...purchase, reference: "r1" }, self("R1"))).toBe(false);
+        for (const none of ["", "NOTPROVIDED", "notprovided "]) expect(counter("referenz:gegen", { ...purchase, reference: none }, self(none))).toBe(false);
+        // Any other value is a word, here and in a search
+        expect(counter("referenz:4711", { ...purchase, remittance: "Referenz:4711" })).toBe(true);
+        for (const q of ["iban:gegen", "referenz:gegen"]) expect(parseTxQuery(q)).toMatchObject({ ok: false, error: expect.stringContaining("nur in der Suche der Gegenseite") });
+    });
+
+    it("tells the days a search can reach", () => {
+        const days = (q: string) => {
+            const r = parseTxQuery(q, { mode: "counter" });
+            return r.ok ? txQueryDays(r.query) : null;
+        };
+        expect(days("abstand:5")).toEqual({ from: -5, to: 5 });
+        expect(days("konto:anders abstand>=-2 abstand<=8")).toEqual({ from: -2, to: 8 });
+        expect(days("abstand>1")).toEqual({ from: 1, to: null });
+        expect(days("abstand:5 ODER konto:anders")).toEqual({ from: null, to: null });
+        expect(days("-abstand:5 konto:anders")).toEqual({ from: null, to: null });
     });
 
     it("counts the distance in days from the booking, by the bank's day", () => {

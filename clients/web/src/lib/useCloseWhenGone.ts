@@ -36,4 +36,5 @@ export const GONE = {
     link: "Die Verknüpfung besteht nicht mehr.",
     order: "Den Auftrag gibt es nicht mehr.",
     transfer: "Den Eintrag gibt es nicht mehr.",
+    ruleTopic: "Das Thema gibt es nicht mehr.",
 } as const;

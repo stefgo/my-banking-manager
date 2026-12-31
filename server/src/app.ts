@@ -12,6 +12,7 @@ import type { Db } from "./db/database.js";
 import { BankSessions } from "./services/banksessions.js";
 import { ConnectorRegistry, type EmbeddableConnector, type EmbeddedLoader } from "./connectors/client.js";
 import { LockedFailures } from "./services/lockedfailures.js";
+import { LockedNames } from "./services/lockednames.js";
 import { SyncManager } from "./services/sync.js";
 import { TransferManager } from "./services/transfers.js";
 import type { Config } from "./config.js";
@@ -64,6 +65,9 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     // Failed sign-ins while the database was closed
     const lockedFailures = new LockedFailures(clock);
     vault.onOpen((db) => lockedFailures.write(db));
+    // Who is signed in, for windows that reload while the database is closed
+    const lockedNames = new LockedNames(config, clock);
+    vault.onBeforeLock((db) => lockedNames.remember(db));
     // The log keeps its entries as long as the installation says: at each opening and once a day
     const pruneLog = (db: Db) => {
         if (pruneActivity(db, new Date())) events.changed("activity");
@@ -101,7 +105,7 @@ export async function buildApp(config: Config, vault: Vault, logger: Logger, opt
     // Encrypted backups into <dataDir>/backups/ every backupHours hours, open or locked
     const backupSchedule = new BackupSchedule(vault, config, logger);
     backupSchedule.start();
-    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, lockedFailures, webClient: loadWebClient(config.webRoot) };
+    const ctx: AppContext = { config, vault, events, autoLock, connectors, sync, transfers, bankDirectory, bankSessions, reauth, webauthn, network, lockedFailures, lockedNames, webClient: loadWebClient(config.webRoot) };
     app.addHook("onClose", async () => {
         clearInterval(pruneDaily);
         backupSchedule.stop();

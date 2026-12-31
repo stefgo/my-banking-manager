@@ -1,5 +1,11 @@
+// The supplied rules on moves between own accounts, each case also compared with the fixed features
+// they replaced (testing/fixedLinks.ts).
+
+import { compileTopics, toTxQueryTarget, type RuleBooking, type SuppliedRuleKey, SUPPLIED_RULES } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
-import { findPairs, type LinkBooking } from "./counterlink.js";
+import { findPairs, type LinkBooking } from "../testing/fixedLinks.js";
+import { counterSteps, planCounters, poolOf, type LinkPool } from "./rulelink.js";
+import { SUPPLIED } from "./suppliedrules.js";
 
 const GIRO = "DE02370502990001234567";
 const SAVINGS = "DE89370400440532013000";
@@ -12,7 +18,33 @@ const tx = (over: Partial<LinkBooking>): LinkBooking => ({
 const giro = (over: Partial<LinkBooking> = {}) => tx(over);
 const savings = (over: Partial<LinkBooking> = {}) => tx({ accountId: 2, accountIban: SAVINGS, amount: 5000, ...over });
 const day = (n: number) => `2026-11-${String(n).padStart(2, "0")}`;
-const run = (...list: LinkBooking[]) => findPairs(list);
+
+const TOPICS = compileTopics([{ id: 1, mode: "all", active: true }], SUPPLIED_RULES.map((supplied: SuppliedRuleKey, i) => ({ ...SUPPLIED[supplied], id: i + 1, topicId: 1, position: i, active: true, supplied })));
+const FEATURE = ["", "reference", "iban"];
+
+const booking = (b: LinkBooking): RuleBooking => ({
+    accountId: b.accountId, counterpartyName: b.counterparty, ultimateParty: b.ultimateParty, remittance: b.remittance, bookingText: "", reference: b.reference, mandateId: "", creditorId: "",
+    target: toTxQueryTarget({
+        counterparty: b.counterparty, ultimateParty: b.ultimateParty, remittance: b.remittance, iban: b.iban, amount: b.amount, category: "", categoryPath: [], uncategorized: true, accountPath: [],
+        accountNumber: b.accountIban, accountIban: b.accountIban, reference: b.reference, bookingDate: b.date, accountId: b.accountId,
+    }),
+});
+
+type Pair = { outId: number; inId: number; feature: string };
+/** The pairs of the rules, in the form of the fixed features. */
+function run(...list: LinkBooking[]): { sure: Pair[]; ambiguous: Pair[] } {
+    // A booking of 0 can never be linked and is not in the pool
+    const pool = poolOf(list.filter((b) => b.amount !== 0).map((b) => ({ ...b, recordDate: b.date })), booking);
+    const plan = planCounters(pool, TOPICS, counterSteps(pool as unknown as LinkPool, TOPICS), () => false);
+    const result = {
+        sure: plan.pairs.map((p) => ({ outId: p.id, inId: p.other, feature: FEATURE[p.ruleId]! })),
+        ambiguous: [...plan.open].flatMap(([outId, o]) => o.others.map((inId) => ({ outId, inId, feature: FEATURE[o.ruleId]! }))),
+    };
+    const sorted = (pairs: Pair[]) => pairs.map((p) => `${p.outId}-${p.inId} ${p.feature}`).sort();
+    const fixed = findPairs(list);
+    expect({ sure: sorted(result.sure), ambiguous: sorted(result.ambiguous) }).toEqual({ sure: sorted(fixed.sure), ambiguous: sorted(fixed.ambiguous) });
+    return result;
+}
 const sure = (...list: LinkBooking[]) => run(...list).sure.map((p) => [p.outId, p.inId, p.feature]);
 const open = (...list: LinkBooking[]) => run(...list).ambiguous.map((p) => [p.outId, p.inId]);
 
@@ -122,5 +154,36 @@ describe("many bookings", () => {
         const result = run(...list);
         expect(result.sure).toHaveLength(5000);
         expect(performance.now() - start).toBeLessThan(2000);
+    });
+});
+
+describe("compared with the fixed features", () => {
+    it("finds the same pairs, sure and ambiguous, for random bookings", () => {
+        // A fixed seed: a failure comes again
+        let seed = 20261231;
+        const random = (n: number) => {
+            seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff;
+            return (seed >> 8) % n;
+        };
+        const pick = <T,>(list: readonly T[]): T => list[random(list.length)]!;
+        const accounts = [{ accountId: 1, accountIban: GIRO }, { accountId: 2, accountIban: SAVINGS }, { accountId: 3, accountIban: "DE12500105170648489890" }, { accountId: 4, accountIban: null }];
+        let found = 0;
+        let left = 0;
+        for (let round = 0; round < 8000; round++) {
+            const list = Array.from({ length: 2 + random(14) }, () =>
+                tx({
+                    ...pick(accounts),
+                    amount: pick([-5000, 5000, -5000, 5000, -700, 700, 0]),
+                    date: day(1 + random(pick([4, 12, 28]))),
+                    iban: pick([null, null, GIRO, SAVINGS, SAVINGS.toLowerCase(), "DE12 5001 0517 0648 4898 90", FOREIGN, ""]),
+                    reference: pick(["", "", "R1", "R2", "r1", " R1 ", "NOTPROVIDED"]),
+                }),
+            );
+            const r = run(...list);
+            found += r.sure.length;
+            left += r.ambiguous.length;
+        }
+        expect(found).toBeGreaterThan(1000);
+        expect(left).toBeGreaterThan(200);
     });
 });

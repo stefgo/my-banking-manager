@@ -81,6 +81,7 @@ const MAX = 8;
 /** Values of the counter mode that come before names, with what they mean. */
 const COUNTER_VALUES: Partial<Record<string, Readonly<Record<string, string>>>> = {
     amount: { gegen: "entgegengesetzter Betrag" },
+    iban: { gegen: "einer nennt die IBAN des anderen Kontos" },
     account: { gleich: "dasselbe Konto", anders: "ein anderes Konto" },
 };
 
@@ -113,7 +114,12 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
         const fields = (names: Readonly<Record<string, string>>) =>
             Object.keys(names).filter((f) => f.startsWith(word) && fieldFits(names[f]!, mode));
         const german = fields(TX_QUERY_FIELDS);
-        const extra = counter && "abstand".startsWith(word) ? [{ label: "abstand:", hint: "Tage zum Umsatz, z. B. abstand:3", insert: "abstand:" }] : [];
+        const extra = !counter
+            ? []
+            : [
+                  { label: "abstand:", hint: "Tage zum Umsatz, z. B. abstand:3", insert: "abstand:" },
+                  { label: "referenz:gegen", hint: "beide tragen dieselbe Referenz", insert: "referenz:gegen " },
+              ].filter((x) => x.label.startsWith(word));
         const items = [...(german.length || extra.length ? german : fields(TX_QUERY_FIELDS_EN)).map((f) => ({ label: `${f}:`, hint: FIELD_HINTS[f], insert: `${f}:` })), ...extra];
         return items.length ? { from, to, items } : null;
     }
@@ -146,7 +152,8 @@ export function suggest(text: string, caret: number, ctx: SuggestContext): Sugge
             label: n,
             insert: `${field}${/^[^\s"()]+$/.test(n) ? n : quoteTxQueryValue(n)} `,
         })),
-    ].slice(0, MAX);
+        // The values of ist: are few and fixed: all of them, the list scrolls
+    ].slice(0, kind === "flag" ? undefined : MAX);
     // Nothing to offer once the value is written out in full
     if (items.length === 1 && foldText(items[0]!.label) === typed) return null;
     return items.length ? { from, to, items } : null;

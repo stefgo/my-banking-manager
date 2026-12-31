@@ -230,6 +230,13 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
 
     // ---------- System ----------
 
+    /** The user of this browser's session while the server is locked: only for the cookie of that session. */
+    const lockedAs = (request: FastifyRequest) => {
+        const token = vault.state() === "locked" ? request.cookies?.[SESSION_COOKIE] : undefined;
+        const name = token ? ctx.lockedNames.nameOf(token) : undefined;
+        return name === undefined ? {} : { lockedAs: { name } };
+    };
+
     handle(app, ctx, routes.status, ({ request }) => ({
         state: vault.state(),
         passkeys: vault.hasPasskeys(),
@@ -238,6 +245,7 @@ export function registerSystemRoutes(app: FastifyInstance, ctx: AppContext): voi
         webBuild: ctx.webClient?.build ?? null,
         webTheme: config.profileDefaults.web.theme,
         appApi: { ...APP_API },
+        ...lockedAs(request),
     }));
 
     handle(app, ctx, routes.versions, async ({ db }) => {

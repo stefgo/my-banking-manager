@@ -35,6 +35,9 @@ export type Dialog =
     /** VW Bank (web access, read only): user name and password; without `connectionId` the access is added. */
     | { kind: "webSetup"; connectionId?: number }
     | { kind: "renameAccess"; connectionId: number }
+    /** Adds a topic of rules, or changes one. */
+    | { kind: "ruleTopic"; topicId?: number }
+    | { kind: "deleteRuleTopic"; topicId: number }
     | { kind: "detachAccount"; accountId: number }
     | { kind: "paypalRules"; accountId: number }
     | { kind: "closeAccount"; accountId: number }

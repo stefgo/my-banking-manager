@@ -1,4 +1,4 @@
-import { upgradeRuleDocument } from "@mbm/shared";
+import { RuleDocument, SUPPLIED_RULES, upgradeRuleDocument } from "@mbm/shared";
 import Database from "better-sqlite3-multiple-ciphers";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { initial } from "./0001-initial.js";
@@ -55,6 +55,9 @@ import { permissions } from "./0059-permissions.js";
 import { accountIdent } from "./0060-account-ident.js";
 import { ruleAccounts } from "./0061-rule-accounts.js";
 import { accountTree } from "./0062-account-tree.js";
+import { ruleTopics } from "./0063-rule-topics.js";
+import { transferRules } from "./0064-transfer-rules.js";
+import { SUPPLIED } from "../../services/suppliedrules.js";
 import { applyMigration, migrations, type Migration } from "./index.js";
 
 const columns = (db: Database.Database, table: string) => (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -1710,7 +1713,7 @@ describe("0042-rule-definitions", () => {
                 id: 2,
                 position: 0,
                 active: 0,
-                definition: { name: "", query: "bar", categoryId: null, accountIds: null, groupIds: [], extracts: [], edits: [], link: { query: "konto:anders betrag:gegen" }, create: null },
+                definition: { name: "", query: "bar", categoryId: null, accountIds: null, groupIds: [], extracts: [], edits: [], link: { query: "konto:anders betrag:gegen", several: "none" }, create: null },
                 version: 1,
                 created_at: T0,
                 updated_at: T0,
@@ -2608,7 +2611,7 @@ describe("0061-rule-accounts", () => {
             "konto:karten ist:neu",
         );
         expect(after.map((r) => r.doc.query)).toEqual(["rewe -(konto:1000000001 ODER konto:1000000002) >5", "konto:1000000002 ODER edeka", `konto:${IBAN} ODER konto:DE02*`, "konto:unbekannt", "a", "konto:1000000004"]);
-        expect(after[4]!.doc.link).toEqual({ query: "konto:anders (konto:1000000004 ODER konto:1000000005) betrag:gegen" });
+        expect(after[4]!.doc.link).toEqual({ query: "konto:anders (konto:1000000004 ODER konto:1000000005) betrag:gegen", several: "none" });
         expect(after[4]!.doc.create).toEqual({ accountId: 3, matchQuery: "konto:gleich konto:1000000002" });
         expect(after.map((r) => [r.active, r.changed])).toEqual([[true, true], [true, true], [true, false], [true, false], [true, true], [true, true]]);
         expect(db.prepare("SELECT never_credit_query AS q FROM funding_settings").get()).toEqual({ q: "konto:1000000002 ist:neu" });
@@ -2631,7 +2634,7 @@ describe("0061-rule-accounts", () => {
         const { db, after, log } = run([{ query: "a", link: "betrag:gegen konto:{ziel}" }, { query: "b", link: "-konto:{ziel} konto:giro" }, { query: "c", match: "konto:gleich konto:{ziel}" }, { query: "d", link: "konto:gleich gegenseite:{ziel}" }]);
         expect(after.map((r) => r.active)).toEqual([false, false, false, true]);
         // What can be replaced is, for whoever switches the rule on again
-        expect(after[1]!.doc.link).toEqual({ query: "-konto:{ziel} konto:1000000001" });
+        expect(after[1]!.doc.link).toEqual({ query: "-konto:{ziel} konto:1000000001", several: "none" });
         expect(log.map((l) => l.target)).toEqual(["R1", "R2", "R3"]);
         expect(log[0]!.details).toBe("konto:{…} findet keine Namen mehr, bitte prüfen; Regel abgeschaltet");
         db.close();
@@ -2685,6 +2688,59 @@ describe("0062-account-tree", () => {
         expect(() => db.exec("UPDATE account_groups SET parent_id = 2 WHERE id = 10")).toThrow(/FOREIGN KEY/);
         db.exec("DELETE FROM users WHERE id = 3");
         expect(group(3)).toEqual([]);
+        db.close();
+    });
+});
+
+describe("0063-rule-topics", () => {
+    it("puts every rule into one topic of mode first, in its order", () => {
+        const db = before(ruleTopics);
+        const add = db.prepare("INSERT INTO rules (id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, ?, '{}', 2, ?, ?)");
+        for (const [id, position, active] of [[3, 0, 1], [1, 1, 0], [9, 2, 1]]) add.run(id, position, active, T0, T0);
+        db.exec(`
+            INSERT INTO categories (id, parent_id, name, icon, color, position) VALUES (1, NULL, 'Essen', 'tag', 'green', 0);
+            INSERT INTO rule_refs (rule_id, role, category_id) VALUES (3, 'category', 1);
+            DELETE FROM rules WHERE id = 9;
+        `);
+        applyMigration(db, ruleTopics);
+        expect(db.prepare("SELECT * FROM rule_topics").all()).toEqual([{ id: 1, name: "Allgemein", mode: "first", active: 1, position: 0 }]);
+        expect(db.prepare("SELECT id, topic_id, position, active, updated_at FROM rules ORDER BY position").all()).toEqual([
+            { id: 3, topic_id: 1, position: 0, active: 1, updated_at: T0 },
+            { id: 1, topic_id: 1, position: 1, active: 0, updated_at: T0 },
+        ]);
+        expect(db.prepare("SELECT rule_id FROM rule_refs").all()).toEqual([{ rule_id: 3 }]);
+        expect(() => db.exec("DELETE FROM rule_topics")).toThrow();
+        // An id never comes back
+        expect(db.prepare("INSERT INTO rules (topic_id, position, definition, version, created_at, updated_at) VALUES (1, 9, '{}', 2, ?, ?)").run(T0, T0).lastInsertRowid).toBe(10);
+        db.close();
+    });
+});
+
+describe("0064-transfer-rules", () => {
+    const documents = (db: Database.Database) =>
+        (db.prepare("SELECT supplied, definition FROM rules WHERE supplied IS NOT NULL ORDER BY position").all() as { supplied: string; definition: string }[]).map((r) => [r.supplied, RuleDocument.parse(JSON.parse(r.definition))]);
+
+    it("puts the supplied rules in a topic of their own above all others", () => {
+        const db = before(transferRules);
+        db.prepare("INSERT INTO rules (topic_id, position, definition, version, created_at, updated_at) VALUES (1, 0, '{}', 2, ?, ?)").run(T0, T0);
+        db.exec("INSERT INTO rule_topics (name, mode, position) VALUES ('Texte', 'all', 1)");
+        applyMigration(db, transferRules);
+        expect(db.prepare("SELECT name, mode, active, position FROM rule_topics ORDER BY position").all()).toEqual([
+            { name: "Umbuchungen", mode: "all", active: 1, position: 0 },
+            { name: "Allgemein", mode: "first", active: 1, position: 1 },
+            { name: "Texte", mode: "all", active: 1, position: 2 },
+        ]);
+        expect(db.prepare("SELECT supplied, position, topic_id FROM rules WHERE id = 1").get()).toEqual({ supplied: null, position: 0, topic_id: 1 });
+        // What "Mitgelieferte Regeln wiederherstellen" would make
+        expect(documents(db)).toEqual(SUPPLIED_RULES.map((k) => [k, SUPPLIED[k]]));
+        db.close();
+    });
+
+    it("takes another name where the user has that topic already", () => {
+        const db = before(transferRules);
+        db.exec("INSERT INTO rule_topics (name, mode, position) VALUES ('umbuchungen', 'first', 1)");
+        applyMigration(db, transferRules);
+        expect(db.prepare("SELECT name FROM rule_topics ORDER BY position LIMIT 1").get()).toEqual({ name: "Umbuchungen 2" });
         db.close();
     });
 });

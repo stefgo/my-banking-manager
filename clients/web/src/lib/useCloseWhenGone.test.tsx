@@ -11,7 +11,7 @@ import { getUi, ui } from "./ui";
 import { GONE, useCloseDialogWhenGone } from "./useCloseWhenGone";
 
 /** What the details of a booking load besides the booking. */
-const DRAWER = { listRules: [], transferAccounts: [] };
+const DRAWER = { listRules: [], listRuleTopics: [], transferAccounts: [] };
 
 const notes = () => getUi().toasts.map((t) => [t.text, t.tone]);
 

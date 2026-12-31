@@ -106,7 +106,7 @@ describe("the action", () => {
         const kat = await addRule({ name: "Kat", query: "x", categoryId: cat });
         expect((await api("DELETE", `/api/categories/${cat}`)).status).toBe(200);
         // The rule left without an action is switched off, not deleted
-        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.id, r.active])).toEqual([
+        expect((await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null).map((r) => [r.id, r.active])).toEqual([
             [rule.id, true],
             [kat.id, false],
         ]);
@@ -219,7 +219,7 @@ describe("a rule run and the sample", () => {
         const rule = await addRule(cashRule({ categoryId: cat }));
         const plan = await preview(rule.id);
         expect(plan.items).toHaveLength(2);
-        for (const item of plan.items) expect(item.changes).toContainEqual({ field: "counter", kind: "create", before: null, after: String(cash), selected: true });
+        for (const item of plan.items) expect(item.changes).toContainEqual({ field: "counter", kind: "create", before: null, after: String(cash), selected: true, ruleId: expect.any(Number) });
         const [first, second] = plan.items;
         const applied = await apply(plan, [{ key: second!.key, field: "counter", selected: false }], rule.id);
         expect(applied.status, JSON.stringify(applied.body)).toBe(200);

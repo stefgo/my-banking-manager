@@ -9,7 +9,7 @@
 
 import { z } from "zod";
 import { Id } from "./schemas/common.js";
-import { RuleEdit, RuleExtract } from "./schemas/banking.js";
+import { RuleEdit, RuleExtract, RuleLinkSeveral, SuppliedRuleKey } from "./schemas/banking.js";
 
 /** The version of the format `RuleDocument` describes. */
 export const RULE_DOCUMENT_VERSION = 2;
@@ -22,7 +22,10 @@ export const RuleDocument = z.strictObject({
     accountIds: z.array(Id).nullable().describe("null: all accounts. Empty only when every chosen account was deleted"),
     extracts: z.array(RuleExtract),
     edits: z.array(RuleEdit),
-    link: z.strictObject({ query: z.string().describe("Search for the other side") }).nullable().describe("null: the rule links nothing"),
+    link: z
+        .strictObject({ query: z.string().describe("Search for the other side"), several: RuleLinkSeveral.default("none") })
+        .nullable()
+        .describe("null: the rule links nothing"),
     create: z
         .strictObject({
             accountId: Id.describe("Account the counter booking goes to"),
@@ -40,10 +43,19 @@ export type RuleDocumentV1 = z.infer<typeof RuleDocumentV1>;
 /** A rule as the API gives it: its document, its place and state, and what it hits today. */
 export const Rule = RuleDocument.extend({
     id: Id,
-    position: z.number().int(),
+    topicId: Id.describe("The topic it belongs to"),
+    position: z.number().int().describe("Place among the rules of its topic"),
+    supplied: SuppliedRuleKey.nullable().describe("Which of the rules MBM comes with it is, also after changes; null: one of the user's own"),
     active: z.boolean(),
     hits: z.number().int().describe("Bookings the rule hits"),
-    wins: z.number().int().describe("Bookings where it is the first active rule that hits"),
+    wins: z.number().int().describe("Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"),
+    given: z
+        .object({
+            categories: z.number().int().describe("Bookings that carry its category"),
+            linked: z.number().int().describe("Pairs it linked"),
+            created: z.number().int().describe("Counter bookings it made"),
+        })
+        .describe("What stands in the bookings from it today; which rule changed a text is not stored"),
 });
 export type Rule = z.infer<typeof Rule>;
 
@@ -59,7 +71,7 @@ export function normalizeRuleDocument(d: {
     accountIds: readonly number[] | null;
     extracts: readonly RuleExtract[];
     edits: readonly RuleEdit[];
-    link: { query: string } | null;
+    link: { query: string; several?: RuleLinkSeveral | undefined } | null;
     create: { accountId: number; matchQuery?: string | null } | null;
 }): RuleDocument {
     return {
@@ -69,7 +81,7 @@ export function normalizeRuleDocument(d: {
         accountIds: d.accountIds === null ? null : sortedIds(d.accountIds),
         extracts: [...d.extracts],
         edits: [...d.edits],
-        link: d.link === null ? null : { query: d.link.query },
+        link: d.link === null ? null : { query: d.link.query, several: d.link.several ?? "none" },
         create: d.create === null ? null : { accountId: d.create.accountId, matchQuery: d.create.matchQuery || null },
     };
 }

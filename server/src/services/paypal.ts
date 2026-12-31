@@ -79,13 +79,13 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
             query: `umsatzart:"${PAYOUT_TEXT}"`,
             accountIds: [accountId],
             extracts: [],
-            link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}` },
+            link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}`, several: "none" },
             create: null,
             gap: null,
         },
     ];
     const rules = (
-        db.prepare("SELECT r.id FROM rules r JOIN rule_refs x ON x.rule_id = r.id WHERE x.role = 'create' AND x.account_id = ? ORDER BY r.position, r.id").all(accountId) as { id: number }[]
+        db.prepare("SELECT r.id FROM rules r JOIN rule_topics t ON t.id = r.topic_id JOIN rule_refs x ON x.rule_id = r.id WHERE x.role = 'create' AND x.account_id = ? ORDER BY t.position, t.id, r.position, r.id").all(accountId) as { id: number }[]
     ).map((r) => r.id);
     return { templates, rules };
 }

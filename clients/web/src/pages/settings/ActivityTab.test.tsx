@@ -53,6 +53,7 @@ describe("the activity log", () => {
             series: { points: [] },
             payees: [],
             listRules: [],
+            listRuleTopics: [],
             transferAccounts: [],
             fundingSummary: [],
         });

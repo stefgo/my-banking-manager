@@ -2,8 +2,8 @@ import type { RuleFieldChange, RuleRunItem } from "@mbm/shared";
 import { describe, expect, it } from "vitest";
 import { carryChoice, deviationsOf, inRunFilter, itemKind, rowCheck, runCounts, runOutcome, setChosen, toggleRow, toggleShown } from "./ruleRun";
 
-const change = (field: RuleFieldChange["field"], kind: RuleFieldChange["kind"], selected = kind !== "replace"): RuleFieldChange => ({ field, kind, before: "a", after: "b", selected });
-const item = (key: string, ...changes: RuleFieldChange[]): RuleRunItem => ({ key, transactionId: 1, accountId: 1, bookingDate: "2026-01-01", amount: -1, counterparty: "x", remittance: "y", manual: false, split: false, ruleId: 1, changes, counter: null });
+const change = (field: RuleFieldChange["field"], kind: RuleFieldChange["kind"], selected = kind !== "replace"): RuleFieldChange => ({ field, kind, before: "a", after: "b", selected, ruleId: 1 });
+const item = (key: string, ...changes: RuleFieldChange[]): RuleRunItem => ({ key, transactionId: 1, accountId: 1, bookingDate: "2026-01-01", amount: -1, counterparty: "x", remittance: "y", manual: false, split: false, changes, counter: null });
 
 describe("the choice of a rule run", () => {
     const mixed = item("t:1", change("counterparty", "fill"), change("category", "replace"));
@@ -62,7 +62,7 @@ describe("the choice of a rule run", () => {
     });
 
     it("counts a counter booking to make under its own kind and as chosen", () => {
-        const make = item("t:9", { field: "counter", kind: "create", before: null, after: "5", selected: true });
+        const make = item("t:9", { field: "counter", kind: "create", before: null, after: "5", selected: true, ruleId: 1 });
         expect(itemKind(make)).toBe("create");
         expect(runCounts([make, mixed])).toMatchObject({ create: 1, replace: 1 });
         expect(inRunFilter(make, "create")).toBe(true);

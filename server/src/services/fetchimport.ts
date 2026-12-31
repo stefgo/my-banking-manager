@@ -8,9 +8,8 @@
 //   sends goes.
 // - New bookings run through the rules, which fill only what is empty; a pending booking that
 //   merely comes back keeps its values and skips them. Nothing else sets a category.
-// - Moves between own accounts: what came as booked first gets the counter booking a rule's action
-//   "Gegenbuchung anlegen" makes, then is linked to its other side where that is sure (counterlink.ts,
-//   then the rules' links), whichever of the two accounts is fetched first.
+// - Moves between own accounts: what came as booked is linked to its other side by the rules, or gets
+//   the counter booking one of them makes (rulelink.ts), whichever of the two accounts is fetched first.
 // - Returns: a counter booking MBM made for the booking given back goes (returns.ts).
 // - New bookings are new (unread) for every user; a pending booking that comes again stays read for
 //   whoever had read it.
@@ -48,14 +47,13 @@
 import { createHash } from "node:crypto";
 import { duplicateKey, normalizeText, sameCounterparty, todayIso, type ConnectorBalance, type ConnectorTransaction } from "@mbm/shared";
 import type { Db } from "../db/database.js";
-import { createByRules, evaluateNew, linkByRules, linkPaidCounters, writeRuleCategories, writeRuleTexts } from "./rules.js";
+import { counterByRules, evaluateNew, linkPaidCounters, writeRuleCategories, writeRuleTexts } from "./rules.js";
 import { PAID_CATCH_UP_DAYS } from "./rulepaid.js";
 import { cleanIban, dropCountersOfReturns, inheritReturnCategories, linkReturns } from "./returns.js";
 import { runAccountFunding } from "./funding.js";
 import { requireBooking } from "./bookingview.js";
 import { followAmount, releaseCounter, separateCounter } from "./transactions.js";
 import { deleteBookings, insertBooking, recordOf, replaceRecord, type RecordInput } from "./bookingstore.js";
-import { autoLinkCounters } from "./counterlink.js";
 import { linkBookedTransfers } from "./transferlinks.js";
 import { markNew } from "./unread.js";
 import { declinedMark, rawText, transferMark } from "./rawdata.js";
@@ -489,14 +487,12 @@ export function applyFetch(db: Db, accountId: number, txs: ConnectorTransaction[
                  ON CONFLICT (account_id, day) DO UPDATE SET amount = excluded.amount, fetched_at = excluded.fetched_at`,
             ).run(accountId, balance.date ?? todayIso(), balance.booked, now);
         }
-        // Each booking is checked once, when a fetch brings it as booked: counter bookings the rules
-        // make first, then the fixed features, then the links of the rules
+        // Each booking is checked once, when a fetch brings it as booked: the rules link it or make
+        // its counter booking
         // The matcher first: a booking with its settling booking is no
         // candidate for the links that follow
         runAccountFunding(db, accountId);
-        createByRules(db, toCheck);
-        autoLinkCounters(db, toCheck);
-        linkByRules(db, toCheck);
+        counterByRules(db, toCheck);
         // Counter bookings find the payment they paid, also those made before the payment came; the
         // matcher of those accounts looks again
         for (const id of linkPaidCounters(db, PAID_CATCH_UP_DAYS)) runAccountFunding(db, id);

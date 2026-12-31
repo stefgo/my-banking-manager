@@ -1,13 +1,14 @@
-// Rules: stored, edited and applied to new bookings. The first active rule that hits a booking wins.
+// Rules and their topics: stored, edited and applied to new bookings. What acts on a booking is
+// decided in shared (ruleEngine.ts, evaluateTopics).
 // New bookings get the result once when they arrive. Trying a draft and runs over stored bookings are
 // in rulerun.ts.
 
 import {
-    type CompiledRule,
+    type CompiledTopic,
     compileRule,
-    compileRules,
+    compileTopics,
     evaluateRule,
-    evaluateRules,
+    evaluateTopics,
     normalizeRuleDocument,
     type RuleDocument,
     type Rule,
@@ -17,33 +18,56 @@ import {
     type RuleExtract,
     ruleIssues,
     type RuleLinkDefinition,
+    type RuleOutcome,
     type RuleResult,
+    type RuleTopic,
+    type RuleTopicMode,
     todayIso,
 } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { badRequest, notFound } from "../errors.js";
 import { readBookings, readBookingsById, type Booking } from "./bookingview.js";
+import { live } from "./bookingsql.js";
 import { queryTargets } from "./querytarget.js";
 import { requireCounterTarget } from "./accounts.js";
 import { createSkip, createTargets } from "./rulecreate.js";
 import { SYSTEM } from "./access.js";
-import { linkPool, ruleFinds, surePairs } from "./rulelink.js";
+import { counterSteps, linkPool, planCounters, poolOf } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
 import { paidOf } from "./linkstore.js";
-import { insertRule, readRules, removeRule, saveRule, searchesPayment, setRuleActive, setRulePositions } from "./rulestore.js";
+import {
+    firstTopic,
+    insertRule,
+    insertTopic,
+    readRules,
+    readTopics,
+    removeRule,
+    removeTopic,
+    saveRule,
+    saveTopic,
+    searchesPayment,
+    setRuleActive,
+    setRulePositions,
+    setTopicPositions,
+    topicRuleIds,
+} from "./rulestore.js";
 import { createCounterByRule, linkBookings, linkPaid } from "./counters.js";
 
-/** A rule as stored: its document, with its id, place and state. */
-export type StoredRule = RuleDocument & { id: number; position: number; active: boolean };
+/** A rule as stored: its document, with its id, topic, place and state. */
+export type StoredRule = RuleDocument & Pick<Rule, "id" | "topicId" | "position" | "active" | "supplied">;
 
-export type StoredResult = RuleResult<StoredRule>;
+export type StoredOutcome = RuleOutcome<StoredRule>;
 
 export function loadRules(db: Db, activeOnly = false): StoredRule[] {
     // Without accounts left a rule hits nothing; it never turns into "all accounts"
-    return readRules(db, activeOnly).map((r) => ({ id: r.id, ...r.doc, position: r.position, active: r.active }));
+    return readRules(db, activeOnly).map((r) => ({ id: r.id, topicId: r.topicId, ...r.doc, position: r.position, active: r.active, supplied: r.supplied }));
 }
 
-export const activeRules = (db: Db): CompiledRule<StoredRule>[] => compileRules(loadRules(db, true));
+/** What runs: the topics that are on, each with its active rules. */
+export const activeTopics = (db: Db): CompiledTopic<StoredRule>[] => compileTopics(readTopics(db), loadRules(db, true));
+
+/** A rule among those that run fulfils `test`. */
+const someRule = (topics: readonly CompiledTopic<StoredRule>[], test: (r: StoredRule) => boolean): boolean => topics.some((t) => t.rules.some((c) => test(c.rule)));
 
 /** What the rules read of a booking: the values it came with, never stored results (category, links, edits). */
 export type RuleBookingInput = Pick<
@@ -75,6 +99,7 @@ export function ruleBookings(db: Db): (b: RuleBookingInput) => RuleBooking {
             mandateId: b.mandateId,
             remittance: b.remittance,
             bookingText: b.bookingText,
+            reference: b.reference,
         }),
     });
 }
@@ -88,26 +113,39 @@ function liveBookings(db: Db, ids: readonly number[]): Booking[] {
     return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
 }
 
+/** What stands in the live bookings from each rule. */
+function givenByRules(db: Db): Map<number, Rule["given"]> {
+    const rows = db
+        .prepare(
+            `SELECT rule_id AS id, SUM(what = 'category') AS categories, SUM(what = 'linked') AS linked, SUM(what = 'created') AS created FROM (
+                SELECT DISTINCT c.rule_id, 'category' AS what, c.transaction_id FROM transaction_categories c JOIN transactions t ON t.id = c.transaction_id
+                WHERE c.source = 'rule' AND c.rule_id IS NOT NULL AND ${live("t")}
+                UNION ALL
+                SELECT l.rule_id, CASE WHEN l.created THEN 'created' ELSE 'linked' END, l.from_id FROM transaction_links l JOIN transactions t ON t.id = l.from_id
+                WHERE l.kind = 'counter' AND l.rule_id IS NOT NULL AND ${live("t")}
+             ) GROUP BY rule_id`,
+        )
+        .all() as (Rule["given"] & { id: number })[];
+    return new Map(rows.map(({ id, ...given }) => [id, given]));
+}
+
 export function listRules(db: Db): Rule[] {
     const rules = loadRules(db);
     const compiled = rules.map((r) => compileRule(r));
     const hits = rules.map(() => 0);
     const wins = rules.map(() => 0);
+    const topics = activeTopics(db);
+    const at = new Map(rules.map((r, i) => [r.id, i]));
     const book = ruleBookings(db);
     for (const row of allBookings(db)) {
         const booking = book(row);
-        let won = false;
-        rules.forEach((rule, i) => {
-            const c = compiled[i];
-            if (!c || !evaluateRule(c, booking)) return;
-            hits[i]!++;
-            if (rule.active && !won) {
-                wins[i]!++;
-                won = true;
-            }
+        compiled.forEach((c, i) => {
+            if (c && evaluateRule(c, booking)) hits[i]!++;
         });
+        for (const r of evaluateTopics(topics, booking)?.acting ?? []) wins[at.get(r.id)!]!++;
     }
-    return rules.map((r, i) => ({ ...r, hits: hits[i]!, wins: wins[i]! }));
+    const given = givenByRules(db);
+    return rules.map((r, i) => ({ ...r, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { categories: 0, linked: 0, created: 0 } }));
 }
 
 export function getRule(db: Db, id: number): Rule {
@@ -148,24 +186,23 @@ function requireCreateTarget(db: Db, create: RuleCreateDefinition | null | undef
     if (requireCounterTarget(db, create.accountId).closed_on !== null) throw badRequest("Dieses Konto ist aufgelöst. Gegenbuchungen lassen sich dort nicht mehr anlegen.");
 }
 
-/** A new rule goes after all others, or in front of `before`, which moves down with those after it. */
-export function createRule(db: Db, input: RuleInput & { before?: number | null }): number {
+/** A new rule goes after all others of its topic, or in front of `before`, which moves down with those after it. */
+export function createRule(db: Db, input: RuleInput & { topicId?: number | undefined; before?: number | null }): number {
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
     requireCreateTarget(db, input.create);
-    const order = (db.prepare("SELECT id FROM rules ORDER BY position, id").all() as { id: number }[]).map((r) => r.id);
+    const topicId = input.topicId ?? (input.before == null ? undefined : loadRules(db).find((r) => r.id === input.before)?.topicId) ?? firstTopic(db);
+    if (input.topicId !== undefined) inputTopic(db, input.topicId);
+    const order = topicRuleIds(db, topicId);
     const at = input.before == null ? order.length : order.indexOf(input.before);
-    if (at < 0) throw badRequest("Die Regel, vor die die neue kommen soll, gibt es nicht.");
-    const pos = (db.prepare("SELECT COALESCE(MAX(position), -1) + 1 AS p FROM rules").get() as { p: number }).p;
-    const id = insertRule(db, input, pos);
-    if (at < order.length) {
-        order.splice(at, 0, id);
-        setRulePositions(db, order);
-    }
+    if (at < 0) throw badRequest("Die Regel, vor die die neue kommen soll, gibt es in diesem Thema nicht.");
+    const id = insertRule(db, input, order.length, topicId);
+    order.splice(at, 0, id);
+    setRulePositions(db, topicId, order);
     return id;
 }
 
-export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { active?: boolean }): void {
+export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { active?: boolean | undefined; topicId?: number | undefined }): void {
     const rule = requireRule(db, id);
     requireCategory(db, input.categoryId);
     requireAccounts(db, input.accountIds);
@@ -185,9 +222,13 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
     const [issue] = ruleIssues(next);
     if (issue) throw badRequest(issue);
     // Switching a rule on or off leaves its document as it is
-    const { id: _, position: __, active: ___, ...stored } = rule;
+    const { id: _, topicId: __, position: ___, active: ____, supplied: _____, ...stored } = rule;
     if (JSON.stringify(normalizeRuleDocument(next)) !== JSON.stringify(normalizeRuleDocument(stored))) saveRule(db, id, next);
     if (input.active !== undefined) setRuleActive(db, id, input.active);
+    if (input.topicId !== undefined && input.topicId !== rule.topicId) {
+        inputTopic(db, input.topicId);
+        setRulePositions(db, input.topicId, [...topicRuleIds(db, input.topicId), id]);
+    }
 }
 
 export function deleteRule(db: Db, id: number): void {
@@ -195,84 +236,127 @@ export function deleteRule(db: Db, id: number): void {
     removeRule(db, id);
 }
 
-export function orderRules(db: Db, ids: number[]): void {
-    const all = new Set((db.prepare("SELECT id FROM rules").all() as { id: number }[]).map((r) => r.id));
-    if (ids.length !== all.size || new Set(ids).size !== ids.length || ids.some((id) => !all.has(id))) throw badRequest("Die Reihenfolge muss alle Regeln genau einmal nennen.");
-    setRulePositions(db, ids);
+/** Orders the rules of a topic, by default `firstTopic`; a rule of another topic among them moves here. */
+export function orderRules(db: Db, ids: number[], topicId: number = firstTopic(db)): void {
+    inputTopic(db, topicId);
+    const all = new Set(loadRules(db).map((r) => r.id));
+    const named = new Set(ids);
+    if (named.size !== ids.length || ids.some((id) => !all.has(id)) || topicRuleIds(db, topicId).some((id) => !named.has(id)))
+        throw badRequest("Die Reihenfolge muss alle Regeln des Themas genau einmal nennen.");
+    setRulePositions(db, topicId, ids);
+}
+
+// ---------- Topics ----------
+
+export const listTopics = (db: Db): RuleTopic[] => readTopics(db);
+
+export function requireTopic(db: Db, id: number): RuleTopic {
+    const topic = readTopics(db).find((t) => t.id === id);
+    if (!topic) throw notFound("Thema");
+    return topic;
+}
+
+/** A topic a request names besides its path. */
+function inputTopic(db: Db, id: number): RuleTopic {
+    const topic = readTopics(db).find((t) => t.id === id);
+    if (!topic) throw badRequest("Dieses Thema gibt es nicht.");
+    return topic;
+}
+
+function requireFreeName(db: Db, name: string, own?: number): void {
+    const fold = (s: string) => s.toLocaleLowerCase("de-DE");
+    if (readTopics(db).some((t) => t.id !== own && fold(t.name) === fold(name))) throw badRequest(`Das Thema „${name}“ gibt es schon.`);
+}
+
+export function createTopic(db: Db, input: { name: string; mode: RuleTopicMode }): number {
+    requireFreeName(db, input.name);
+    return insertTopic(db, input);
+}
+
+export function updateTopic(db: Db, id: number, input: { name?: string | undefined; mode?: RuleTopicMode | undefined; active?: boolean | undefined }): void {
+    const topic = requireTopic(db, id);
+    if (input.name !== undefined) requireFreeName(db, input.name, id);
+    saveTopic(db, { id, name: input.name ?? topic.name, mode: input.mode ?? topic.mode, active: input.active ?? topic.active });
+}
+
+/** Deletes a topic; its rules go to `moveTo`, after those there. The last topic stays. */
+export function deleteTopic(db: Db, id: number, moveTo: number | undefined): void {
+    requireTopic(db, id);
+    if (readTopics(db).length === 1) throw badRequest("Das letzte Thema lässt sich nicht löschen.");
+    const own = topicRuleIds(db, id);
+    if (own.length) {
+        if (moveTo === undefined) throw badRequest("Das Thema hat noch Regeln. Wähle, in welches Thema sie kommen.");
+        if (moveTo === id) throw badRequest("Bitte ein anderes Thema wählen.");
+        inputTopic(db, moveTo);
+        setRulePositions(db, moveTo, [...topicRuleIds(db, moveTo), ...own]);
+    }
+    removeTopic(db, id);
+}
+
+export function orderTopics(db: Db, ids: number[]): void {
+    const all = new Set(readTopics(db).map((t) => t.id));
+    if (ids.length !== all.size || new Set(ids).size !== ids.length || ids.some((id) => !all.has(id))) throw badRequest("Die Reihenfolge muss alle Themen genau einmal nennen.");
+    setTopicPositions(db, ids);
 }
 
 // ---------- New bookings ----------
 
 /** The result of the rules for new bookings, by id; nothing is written yet. */
-export function evaluateNew(db: Db, ids: readonly number[]): Map<number, StoredResult> {
-    const out = new Map<number, StoredResult>();
+export function evaluateNew(db: Db, ids: readonly number[]): Map<number, StoredOutcome> {
+    const out = new Map<number, StoredOutcome>();
     if (!ids.length) return out;
-    const rules = activeRules(db);
-    if (!rules.length) return out;
+    const topics = activeTopics(db);
+    if (!someRule(topics, () => true)) return out;
     const book = ruleBookings(db);
     for (const b of liveBookings(db, ids)) {
-        const result = evaluateRules(rules, book(b));
-        if (result) out.set(b.id, result);
+        const outcome = evaluateTopics(topics, book(b));
+        if (outcome) out.set(b.id, outcome);
     }
     return out;
 }
 
 /** Gives bookings without a category the one of their rule, except those in `skip`. */
-export function writeRuleCategories(db: Db, results: ReadonlyMap<number, StoredResult>, skip: ReadonlySet<number> = new Set()): void {
+export function writeRuleCategories(db: Db, results: ReadonlyMap<number, StoredOutcome>, skip: ReadonlySet<number> = new Set()): void {
     const insert = db.prepare(
         `INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id)
          SELECT t.id, ?, t.amount, 'rule', ? FROM transactions t
          WHERE t.id = ? AND NOT EXISTS (SELECT 1 FROM transaction_categories c WHERE c.transaction_id = t.id)`,
     );
-    for (const [id, r] of results) if (r.categoryId !== null && !skip.has(id)) insert.run(r.categoryId, r.rule.id, id);
+    for (const [id, r] of results) if (r.category && !skip.has(id)) insert.run(r.category.id, r.category.rule.id, id);
 }
 
 /** Stores the texts of the rules where a field has no value yet. */
-export function writeRuleTexts(db: Db, results: ReadonlyMap<number, StoredResult>): void {
+export function writeRuleTexts(db: Db, results: ReadonlyMap<number, StoredOutcome>): void {
     const insert = db.prepare("INSERT OR IGNORE INTO transaction_edits (transaction_id, field, value, source) VALUES (?, ?, ?, 'rule')");
     for (const [id, r] of results) {
-        if (r.counterparty !== null) insert.run(id, "counterparty", r.counterparty);
-        if (r.remittance !== null) insert.run(id, "remittance", r.remittance);
+        if (r.counterparty) insert.run(id, "counterparty", r.counterparty.value);
+        if (r.remittance) insert.run(id, "remittance", r.remittance.value);
     }
 }
 
+/** The category of an outcome and the rule it is from, as a counter booking takes it over. */
+export const categoryOf = (o: Pick<StoredOutcome, "category">): { id: number; ruleId: number } | null => o.category && { id: o.category.id, ruleId: o.category.rule.id };
+
 /**
- * Books the counter booking of each of these bookings whose rule has the action "Gegenbuchung
- * anlegen", with the rule's category on both sides; returns their number. Call before the links of
- * a fetch, so that a booking with a counter booking is no longer free for them.
+ * Gives each of these bookings the counter booking of the rules: linked to its other side, or made.
+ * Links go in both directions: a booking that comes later is found by the rule of one stored before.
  */
-export function createByRules(db: Db, ids: readonly number[]): number {
-    if (!ids.length) return 0;
-    const rules = activeRules(db);
-    if (!rules.some((r) => r.rule.create)) return 0;
+export function counterByRules(db: Db, ids: readonly number[]): void {
+    if (!ids.length) return;
+    const topics = activeTopics(db);
+    const links = someRule(topics, (r) => r.link !== null);
+    if (!links && !someRule(topics, (r) => r.create !== null)) return;
     const book = ruleBookings(db);
-    const target = createTargets(db);
-    let made = 0;
-    for (const b of liveBookings(db, ids)) {
-        const result = evaluateRules(rules, book(b));
-        if (!result?.create || createSkip(b, target(result.create.accountId)) !== null) continue;
-        createCounterByRule(db, b.id, result.create.accountId, result.rule.id, result.categoryId);
-        made++;
-    }
-    return made;
-}
-
-/**
- * Links each of these bookings to its other side where a rule's link finds exactly that pair; returns
- * the number of pairs. In both directions: a booking that comes later is found by the rule of one
- * stored before. Call after the fixed links of a fetch, which go first.
- */
-export function linkByRules(db: Db, ids: readonly number[]): number {
-    if (!ids.length) return 0;
-    const rules = activeRules(db);
-    if (!rules.some((r) => r.link)) return 0;
-    const amounts = (db.prepare("SELECT DISTINCT abs(amount) AS a FROM transactions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify(ids)) as { a: number }[]).map((r) => r.a);
+    const asked = new Map(liveBookings(db, ids).map((b) => [b.id, b]));
     // All bookings of these amounts take part: what competes for a pair has the same amount
-    const pool = linkPool(db, ruleBookings(db), amounts);
-    const asked = new Set(ids);
-    const pairs = surePairs(ruleFinds(pool, rules)).filter((p) => asked.has(p.id) || asked.has(p.other));
-    for (const p of pairs) linkBookings(db, p.id, p.other, "rule", p.ruleId);
-    return pairs.length;
+    const pool = links ? linkPool(db, book, [...new Set([...asked.values()].map((b) => Math.abs(b.amount)))]) : poolOf<Booking>([], book);
+    const steps = counterSteps(pool, topics);
+    const outcomes = new Map([...asked].map(([id, b]) => [id, evaluateTopics(topics, book(b))]));
+    for (const [id, o] of outcomes) if (o?.counters.length) steps.set(id, o.counters);
+    const target = createTargets(db);
+    const plan = planCounters(pool, topics, steps, (id, step) => asked.has(id) && createSkip(asked.get(id)!, target(step.create.accountId)) === null);
+    for (const p of plan.pairs) if (asked.has(p.id) || asked.has(p.other)) linkBookings(db, p.id, p.other, "rule", p.ruleId);
+    for (const { id, step } of plan.creates) createCounterByRule(db, id, step.create.accountId, step.rule.id, categoryOf(outcomes.get(id)!));
 }
 
 // ---------- The payment a counter booking paid ----------

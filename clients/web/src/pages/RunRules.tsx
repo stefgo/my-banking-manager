@@ -2,11 +2,13 @@ import { Fragment, useDeferredValue, useLayoutEffect, useMemo, useRef, useState 
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Search, Wand2, X } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { routes, type Account, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode } from "@mbm/shared";
+import { routes, type Account, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode, type RuleTopic } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { dateText, fmtSigned, plural } from "../lib/format";
-import { useAction, useAccounts, useCategoryIndex, useRules } from "../lib/queries";
+import { useAction, useAccounts, useCategoryIndex, useRules, useRuleTopics } from "../lib/queries";
 import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
+import type { RunTarget } from "../lib/rules";
+import { actingRules, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 import { ui } from "../lib/ui";
 import { categoryPath, type CategoryIndex } from "../lib/tree";
 import { Button, Hint, ModalFooter } from "../components/common";
@@ -24,12 +26,12 @@ const STEPS = ["Auswahl", "Änderungen prüfen"] as const;
 const NO_CHOICE: RunChoice = new Map();
 const MODE_TEXT: Record<RuleRunMode, string> = { empty: "Nur leere Felder füllen", all: "Alles neu berechnen" };
 
-/** What the chosen scope reaches among the stored bookings. */
-function scopeText(rule: Rule | undefined, activeCount: number): string {
+/** What the chosen scope reaches among the stored bookings; `active`: the rules in it that act. */
+function scopeText(rule: Rule | undefined, topic: RuleTopic | undefined, active: number): string {
     if (!rule) {
-        if (activeCount === 0) return "Es ist keine Regel aktiv.";
-        if (activeCount === 1) return "Die einzige aktive Regel läuft über alle Umsätze.";
-        return `${activeCount.toLocaleString("de-DE")} aktive Regeln laufen in ihrer Reihenfolge. Je Umsatz wirkt die erste passende.`;
+        if (active === 0) return topic ? "In diesem Thema ist keine Regel aktiv." : "Es ist keine Regel aktiv.";
+        const rules = active === 1 ? "Die einzige aktive Regel läuft" : `${active.toLocaleString("de-DE")} aktive Regeln laufen in ihrer Reihenfolge`;
+        return topic ? `${rules}. ${TOPIC_MODE_TEXT[topic.mode]}. Es ändern sich nur Felder, die dieses Thema mitbestimmt; der Wert ist immer der nach allen Themen.` : `${rules} über alle Umsätze, Thema für Thema.`;
     }
     if (rule.hits === 0) return "Passt aktuell auf keinen Umsatz.";
     const taken = rule.hits - rule.wins;
@@ -171,16 +173,18 @@ const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accoun
 
 /** Checks what the rules would change and writes only what was chosen. */
 export function RunRulesPage() {
-    const { rule: ruleParam } = route.useSearch();
+    const fromAddress = route.useSearch();
     const navigate = useNavigate();
     const rules = useRules({ fresh: true }).data ?? [];
+    const topics = useRuleTopics().data ?? [];
     const accountList = useAccounts().data;
     const accounts = useMemo(() => accountList ?? [], [accountList]);
     const { index } = useCategoryIndex();
     const action = useAction();
-    // The rule from the address until another one is picked here
-    const [pickedRule, setPickedRule] = useState<{ id: number | undefined } | null>(null);
-    const ruleId = pickedRule ? pickedRule.id : ruleParam;
+    // The rule or topic from the address until another one is picked here
+    const [picked, setPicked] = useState<RunTarget | null>(null);
+    const { rule: ruleId, topic: topicId } = picked ?? fromAddress;
+    const everything = ruleId === undefined && topicId === undefined;
     const [mode, setMode] = useState<RuleRunMode>("empty");
     const [preview, setPreview] = useState<RulePreview | null>(null);
     const [choice, setChoice] = useState<RunChoice>(NO_CHOICE);
@@ -197,18 +201,16 @@ export function RunRulesPage() {
     const shown = useMemo(() => items.filter((i) => inRunFilter(i, filter) && matches(i, needle, index, accounts)), [items, filter, needle, index, accounts]);
     const outcome = useMemo(() => runOutcome(items, choice), [items, choice]);
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
-    const activeRules = rules.filter((r) => r.active);
+    const activeRules = actingRules(topics, rules);
     const chosenRule = ruleId === undefined ? undefined : rules.find((r) => r.id === ruleId);
-    const ruleName = (id: number) => {
-        const r = rules.find((x) => x.id === id);
-        return r ? r.name || r.query : "Regel";
-    };
+    const chosenTopic = topicId === undefined ? undefined : topics.find((t) => t.id === topicId);
+    const scopeName = everything ? "Alle aktiven Regeln" : chosenRule ? chosenRule.name || chosenRule.query : chosenTopic ? `Thema „${chosenTopic.name}“` : "Regel";
 
     const check = async (keep?: { items: RuleRunItem[]; choice: RunChoice }) => {
         setBusy(true);
         setError("");
         try {
-            const next = await call(routes.previewRules, { query: { ruleId, mode } });
+            const next = await call(routes.previewRules, { query: { ruleId, topicId, mode } });
             setChoice(keep ? carryChoice(keep.items, next.items, keep.choice) : NO_CHOICE);
             setPreview(next);
             setFilter("all");
@@ -224,7 +226,7 @@ export function RunRulesPage() {
         setError("");
         setNotice("");
         let stale = false;
-        const r = await action.run(() => call(routes.applyRules, { body: { ruleId, mode, planHash: preview.planHash, deviations: deviationsOf(items, choice) } }), {
+        const r = await action.run(() => call(routes.applyRules, { body: { ruleId, topicId, mode, planHash: preview.planHash, deviations: deviationsOf(items, choice) } }), {
             topics: ["transactions", "categories", "rules", "activity"],
             onError: (err: unknown) => {
                 if (err instanceof ApiFailure && err.is("rule_plan_stale")) {
@@ -279,8 +281,8 @@ export function RunRulesPage() {
         <>
             <PageHead
                 icon={Wand2}
-                title={ruleId === undefined ? "Alle aktiven Regeln ausführen" : "Regel ausführen"}
-                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${ruleId === undefined ? "alle aktiven Regeln" : "die Regel"} auf bereits vorhandene Umsätze an.`}
+                title={everything ? "Alle aktiven Regeln ausführen" : topicId !== undefined ? "Thema ausführen" : "Regel ausführen"}
+                sub={preview ? "Wähle, welche Änderungen übernommen werden." : `Wendet ${everything ? "alle aktiven Regeln" : topicId !== undefined ? "die Regeln des Themas" : "die Regel"} auf bereits vorhandene Umsätze an.`}
             />
             <div className={`imp-page ${preview ? "wide" : ""}`}>
                 <Steps steps={STEPS} at={step} onPick={() => restart()} />
@@ -288,17 +290,28 @@ export function RunRulesPage() {
                     <>
                         <section className="panel imp-file run-scope">
                             <label className="run-field">
-                                <span className="flabel">Regel</span>
+                                <span className="flabel">Regeln</span>
                                 <Select
-                                    value={ruleId === undefined ? "all" : String(ruleId)}
-                                    options={[{ value: "all", label: "Alle aktiven Regeln" }, ...activeRules.map((r) => ({ value: String(r.id), label: r.name || r.query }))]}
-                                    onChange={(v) => setPickedRule({ id: v === "all" ? undefined : Number(v) })}
+                                    value={ruleId !== undefined ? `rule:${ruleId}` : topicId !== undefined ? `topic:${topicId}` : "all"}
+                                    options={[
+                                        { value: "all", label: "Alle aktiven Regeln" },
+                                        ...topics
+                                            .filter((t) => activeRules.some((r) => r.topicId === t.id))
+                                            .map((t) => ({
+                                                group: t.name,
+                                                options: [{ value: `topic:${t.id}`, label: `Ganzes Thema „${t.name}“` }, ...activeRules.filter((r) => r.topicId === t.id).map((r) => ({ value: `rule:${r.id}`, label: r.name || r.query }))],
+                                            })),
+                                    ]}
+                                    onChange={(v) => {
+                                        const [kind, id] = v.split(":");
+                                        setPicked(kind === "rule" ? { rule: Number(id) } : kind === "topic" ? { topic: Number(id) } : {});
+                                    }}
                                 />
                             </label>
-                            {(ruleId === undefined || chosenRule) && (
+                            {(everything || chosenRule || chosenTopic) && (
                                 <div className="run-rule">
                                     {chosenRule && <RuleSummary rule={chosenRule} />}
-                                    <p className="muted small">{scopeText(chosenRule, activeRules.length)}</p>
+                                    <p className="muted small">{scopeText(chosenRule, chosenTopic, chosenTopic ? activeRules.filter((r) => r.topicId === chosenTopic.id).length : activeRules.length)}</p>
                                 </div>
                             )}
                             <fieldset className="run-modes">
@@ -323,7 +336,7 @@ export function RunRulesPage() {
                     <div className="rv">
                         <div className="rv-head">
                             <span>
-                                <span><b>{ruleId === undefined ? "Alle aktiven Regeln" : ruleName(ruleId)}</b> · {MODE_TEXT[mode]}</span>
+                                <span><b>{scopeName}</b> · {MODE_TEXT[mode]}</span>
                                 <small>{plural(items.length, "Umsatz ändert", "Umsätze ändern")} sich, {preview.unchanged.toLocaleString("de-DE")} {preview.unchanged === 1 ? "bleibt" : "bleiben"} gleich</small>
                             </span>
                         </div>

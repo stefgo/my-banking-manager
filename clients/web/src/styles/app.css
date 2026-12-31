@@ -284,6 +284,11 @@ body.resizing { cursor: col-resize; user-select: none; }
 .tr.inscope { background: color-mix(in srgb, var(--act) 5%, transparent); }
 .tr:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .tree:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: var(--r-sm); }
+/*
+ * Focus inside the edge in the whole sidebar: its columns clip at their edges, and the entries stand so
+ * close that a highlighted neighbour would cover an outline around them.
+ */
+:is(.sidebar, .rail, .sb-trees) :focus-visible { outline-offset: -2px; }
 .tr.edit { grid-template-columns: 14px minmax(0, 1fr) auto; }
 .tr:hover { background: var(--hover); }
 .tr.current { background: var(--iris-soft); }
@@ -943,7 +948,14 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .nomark { width: 92px; height: 92px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line); }
 
 /* ---------- Orders, categories, rules, connections ---------- */
-.rules-note { padding: 4px 12px 10px; }
+.rules-note { padding: 0 12px; }
+.topic.drop-into { box-shadow: inset 0 0 0 2px var(--iris); }
+.topic.off .rule { opacity: 0.5; }
+.topic-head { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.topic-name { background: none; border: 0; padding: 0; color: inherit; font: inherit; cursor: pointer; flex: 1; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; text-align: left; }
+.topic-name b { font-size: var(--fs-4); font-weight: 600; overflow-wrap: anywhere; }
+.topic-empty { padding: 2px 12px 12px; }
+.rf-topic { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
 .rule { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto auto auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); }
 .rule .grip { color: var(--faint); cursor: grab; display: grid; opacity: 0; transition: opacity 0.15s; }
 .rule:hover .grip { opacity: 1; }
@@ -988,6 +1000,13 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .rf-sample .rf-orig { color: var(--muted); }
 .rf-sample small { color: var(--faint); }
 .rf-sample .rf-new { display: inline-flex; align-items: center; gap: 5px; }
+.r-given { display: block; }
+.rf-path summary { width: fit-content; color: var(--muted); font-size: var(--fs-2); cursor: pointer; }
+.rf-path .rpath { margin-top: 6px; }
+.rpath { display: grid; gap: 6px; font-size: var(--fs-2); }
+.rpath h4 { margin: 4px 0 0; color: var(--faint); font-size: var(--fs-1); font-weight: 600; }
+.rpath-step { display: grid; gap: 1px; justify-items: start; padding-left: 10px; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.rpath-step .off { color: var(--muted); }
 .run-scope { display: grid; gap: 14px; width: min(640px, 100%); justify-self: center; }
 .run-field { display: grid; gap: 6px; }
 .run-rule { display: grid; gap: 8px; padding: 12px; border-radius: var(--r-sm); background: var(--surface-2); }

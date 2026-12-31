@@ -98,13 +98,13 @@ export function createCounter(db: Db, txId: number, targetId: number, userId: nu
 
 /**
  * The action "Gegenbuchung anlegen" of rule `ruleId`: books the counter booking of `txId` in
- * `targetId` with the rule's category, which the booking has from the same rule already. The caller
+ * `targetId` with the category the rules gave the booking. The caller
  * has checked that the booking and the account fit (`rulecreate.ts`).
  */
-export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, categoryId: number | null): number {
+export function createCounterByRule(db: Db, txId: number, targetId: number, ruleId: number, category: { id: number; ruleId: number } | null): number {
     const id = insertCounter(db, requireBooking(db, txId), targetId, null, "rule", ruleId);
-    if (categoryId !== null)
-        db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(categoryId, ruleId, id);
+    if (category)
+        db.prepare("INSERT INTO transaction_categories (transaction_id, category_id, amount, source, rule_id) SELECT id, ?, amount, 'rule', ? FROM transactions WHERE id = ?").run(category.id, category.ruleId, id);
     return id;
 }
 

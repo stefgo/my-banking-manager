@@ -46,6 +46,7 @@ export function RuleSummary({ rule }: { rule: Rule }) {
                     <Ic icon={Link2} size={12} />
                     <span>{rule.link.query}</span>
                     {meant(rule.link.query, "counter")}
+                    {rule.link.several === "nearest" && <span className="muted">· nächster Tag</span>}
                 </span>
             )}
             {rule.create && (

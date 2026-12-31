@@ -437,7 +437,7 @@
           "made": "other",
           "origin": "rule",
           "rule": {
-            "id": 2,
+            "id": 4,
             "name": "PayPal-Lastschriften"
           },
           "edited": false,
@@ -495,7 +495,7 @@
           "made": "self",
           "origin": "rule",
           "rule": {
-            "id": 2,
+            "id": 4,
             "name": "PayPal-Lastschriften"
           },
           "edited": false,
@@ -994,8 +994,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": null,
-        "categorySource": null,
+        "categoryId": 28,
+        "categorySource": "rule",
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1041,8 +1041,8 @@
         "returnReason": "",
         "returnOfId": null,
         "returnedById": null,
-        "categoryId": null,
-        "categorySource": null,
+        "categoryId": 28,
+        "categorySource": "rule",
         "firstSeenAt": "2026-11-20T11:00:00.000Z",
         "unread": false,
         "edits": {
@@ -1870,6 +1870,57 @@
   "rules": [
     {
       "id": 1,
+      "topicId": 2,
+      "name": "Umbuchung mit gleicher Referenz",
+      "query": "betrag<0",
+      "categoryId": null,
+      "accountIds": null,
+      "extracts": [],
+      "edits": [],
+      "link": {
+        "query": "konto:anders iban:gegen referenz:gegen abstand:10",
+        "several": "nearest"
+      },
+      "create": null,
+      "position": 0,
+      "active": true,
+      "supplied": "transfer-reference",
+      "hits": 21,
+      "wins": 21,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 0
+      }
+    },
+    {
+      "id": 2,
+      "topicId": 2,
+      "name": "Umbuchung mit IBAN",
+      "query": "betrag<0",
+      "categoryId": null,
+      "accountIds": null,
+      "extracts": [],
+      "edits": [],
+      "link": {
+        "query": "konto:anders iban:gegen abstand:5",
+        "several": "nearest"
+      },
+      "create": null,
+      "position": 1,
+      "active": true,
+      "supplied": "transfer-iban",
+      "hits": 21,
+      "wins": 21,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 0
+      }
+    },
+    {
+      "id": 3,
+      "topicId": 1,
       "name": "Lebensmittel",
       "query": "gegenseite:supermarkt",
       "categoryId": 13,
@@ -1880,11 +1931,18 @@
       "create": null,
       "position": 0,
       "active": true,
+      "supplied": null,
       "hits": 2,
-      "wins": 2
+      "wins": 2,
+      "given": {
+        "categories": 2,
+        "linked": 0,
+        "created": 0
+      }
     },
     {
-      "id": 2,
+      "id": 4,
+      "topicId": 1,
       "name": "PayPal-Lastschriften",
       "query": "gegenseite:paypal",
       "categoryId": null,
@@ -1909,11 +1967,18 @@
       },
       "position": 1,
       "active": true,
+      "supplied": null,
       "hits": 3,
-      "wins": 3
+      "wins": 3,
+      "given": {
+        "categories": 0,
+        "linked": 0,
+        "created": 1
+      }
     },
     {
-      "id": 3,
+      "id": 5,
+      "topicId": 1,
       "name": "Bargeld",
       "query": "betrag:<0",
       "categoryId": 28,
@@ -1926,8 +1991,14 @@
       "create": null,
       "position": 2,
       "active": true,
-      "hits": 0,
-      "wins": 0
+      "supplied": null,
+      "hits": 5,
+      "wins": 5,
+      "given": {
+        "categories": 2,
+        "linked": 0,
+        "created": 0
+      }
     }
   ],
   "categories": {
@@ -2346,7 +2417,7 @@
         "position": 6,
         "flow": "expense",
         "effectiveFlow": "expense",
-        "count": 0,
+        "count": 2,
         "info": {
           "attributes": [],
           "notes": ""
@@ -2368,7 +2439,7 @@
         }
       }
     ],
-    "uncategorized": 25,
+    "uncategorized": 23,
     "none": {
       "parentId": null,
       "position": null
@@ -2386,6 +2457,7 @@
   ],
   "counterLinks": {
     "auto": 0,
+    "rules": [],
     "created": 1,
     "settled": 3,
     "manual": 1
@@ -6739,14 +6811,15 @@
         ],
         "extracts": [],
         "link": {
-          "query": "konto:anders gegenseite:paypal abstand>=0 abstand<=8"
+          "query": "konto:anders gegenseite:paypal abstand>=0 abstand<=8",
+          "several": "none"
         },
         "create": null,
         "gap": null
       }
     ],
     "rules": [
-      2
+      4
     ]
   },
   "imports": [

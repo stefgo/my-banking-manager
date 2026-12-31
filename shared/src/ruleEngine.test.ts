@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileRules, evaluateRules, ruleIssues, type RuleBooking, type RuleDefinition } from "./ruleEngine.js";
+import { compileRules, compileTopics, evaluateRule, evaluateTopics, ruleIssues, type CompiledRule, type RuleBooking, type RuleDefinition, type RuleResult } from "./ruleEngine.js";
 import type { RuleEdit, RuleExtract } from "./schemas/banking.js";
 import { matchTxQuery, parseTxQuery, toTxQueryTarget } from "./txquery.js";
 
@@ -10,6 +10,14 @@ const booking = (over: Partial<Omit<RuleBooking, "target">> = {}): RuleBooking =
         target: toTxQueryTarget({ counterparty: b.counterpartyName, ultimateParty: b.ultimateParty, remittance: b.remittance, iban: null, amount: -999, category: "", categoryPath: [], uncategorized: true, accountPath: ["Giro"], accountNumber: null, bookingDate: "2026-11-01" }),
     };
 };
+/** One list of rules, of which the first that hits wins: what the rules did before there were topics. */
+function evaluateRules<R extends RuleDefinition>(rules: readonly CompiledRule<R>[], b: RuleBooking): RuleResult<R> | null {
+    for (const c of rules) {
+        const r = evaluateRule(c, b);
+        if (r) return r;
+    }
+    return null;
+}
 let nextId = 1;
 const rule = (query: string, over: Partial<RuleDefinition> = {}): RuleDefinition => ({ id: nextId++, query, categoryId: 7, accountIds: null, extracts: [], edits: [], ...over });
 const pattern = (p: string, id = "s1"): RuleExtract => ({ id, input: { field: "remittance" }, type: "pattern", pattern: p });
@@ -107,6 +115,8 @@ describe("the create action", () => {
         const create = { accountId: 7 };
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create })).toEqual([]);
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: null })).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        for (const matchQuery of ["iban:gegen", "betrag:gegen referenz:gegen"])
+            expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: { ...create, matchQuery } })).toEqual([expect.stringContaining("gehen nur beim Verknüpfen")]);
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create, link: { query: "betrag:gegen" } })).toEqual(["Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides."]);
         expect(first([rule("zweck:einkauf", { categoryId: 3, create })])).toMatchObject({ categoryId: 3, create, link: null });
         expect(first([rule("zweck:einkauf", { categoryId: 3 })])?.create).toBeNull();
@@ -133,5 +143,101 @@ describe("wildcards without regular expressions", () => {
         const start = performance.now();
         expect(matchTxQuery(parsed.query, target("a".repeat(20_000)))).toBe(false);
         expect(performance.now() - start).toBeLessThan(200);
+    });
+});
+
+describe("evaluateTopics", () => {
+    type Topic = [mode: "first" | "all", ...rules: RuleDefinition[]];
+    const run = (topics: Topic[], b = booking()) =>
+        evaluateTopics(
+            compileTopics(
+                topics.map(([mode], i) => ({ id: i + 1, mode, active: true })),
+                topics.flatMap(([, ...rules], i) => rules.map((r) => ({ ...r, topicId: i + 1, active: true }))),
+            ),
+            b,
+        );
+    const ids = (rules: readonly RuleDefinition[] | undefined) => rules?.map((r) => r.id);
+    const text = (value: string, field: RuleEdit["field"] = "remittance") => rule("gegenseite:paypal", { categoryId: null, edits: [{ op: "set", field, value }] });
+
+    it("runs every topic, and in one of mode first only the first rule that hits", () => {
+        const party = rule("gegenseite:paypal", { categoryId: null, edits: [setParty("PayPal")] });
+        const cat = rule("zweck:spotify", { categoryId: 9 });
+        const out = run([["first", party, text("nie")], ["first", rule("zweck:rewe"), cat]]);
+        expect(out).toMatchObject({ category: { id: 9, rule: { id: cat.id } }, counterparty: { value: "PayPal" }, remittance: null });
+        expect(ids(out?.acting)).toEqual([party.id, cat.id]);
+        expect(run([["first", rule("zweck:rewe")]])).toBeNull();
+    });
+
+    it("lets every rule of a topic of mode all act", () => {
+        const [a, b] = [text("Spotify", "counterparty"), text("Musik")];
+        expect(ids(run([["all", a, b]])?.acting)).toEqual([a.id, b.id]);
+        expect(ids(run([["first", a, b]])?.acting)).toEqual([a.id]);
+    });
+
+    it("takes the category of the uppermost rule, within a topic and between topics", () => {
+        const [a, b, c] = [rule("gegenseite:paypal"), rule("zweck:spotify", { categoryId: 9 }), rule("zweck:einkauf", { categoryId: 10 })];
+        const out = run([["all", a, b], ["first", c]]);
+        expect(out?.category).toMatchObject({ id: 7, rule: { id: a.id } });
+        // The others had nothing left to decide
+        expect(ids(out?.acting)).toEqual([a.id]);
+    });
+
+    it("builds text changes on each other, while conditions keep reading the bank's values", () => {
+        const drop = rule("gegenseite:paypal", { categoryId: null, edits: [{ op: "remove", field: "remittance", text: "Ihr " }] });
+        const swap = rule('zweck:"ihr einkauf"', { categoryId: null, edits: [{ op: "replace", field: "remittance", text: "Einkauf bei", with: "Kauf:" }] });
+        const out = run([["first", drop], ["first", swap]]);
+        expect(out?.remittance?.value).toBe("Kauf: SPOTIFY");
+        expect(ids(out?.remittance?.rules)).toEqual([drop.id, swap.id]);
+        // Back at the bank's text there is nothing to store
+        expect(run([["all", text("X"), text("{zweck}")]])?.remittance).toBeNull();
+    });
+
+    it("offers links in their order and nothing after a counter booking to make", () => {
+        const link = (q: string) => rule("gegenseite:paypal", { categoryId: null, link: { query: q } });
+        const create = rule("gegenseite:paypal", { categoryId: null, create: { accountId: 3 } });
+        const [a, b] = [link("abstand:3"), link("abstand:9")];
+        const out = run([["all", a, create], ["first", b]]);
+        expect(out?.counters.map((s) => [s.kind, s.rule.id])).toEqual([["link", a.id], ["create", create.id]]);
+        expect(ids(out?.acting)).toEqual([a.id, create.id]);
+    });
+
+    it("leaves out what is off and runs the topics as given", () => {
+        const r = { ...rule("gegenseite:paypal"), topicId: 1, active: true };
+        expect(evaluateTopics(compileTopics([{ id: 1, mode: "first", active: false }], [r]), booking())).toBeNull();
+        expect(evaluateTopics(compileTopics([{ id: 1, mode: "first", active: true }], [{ ...r, active: false }]), booking())).toBeNull();
+    });
+
+    it("gives with a single topic of mode first what one list of rules gave", () => {
+        // A fixed sequence, so that a failure can be repeated
+        let seed = 42;
+        const pick = <T>(list: readonly T[]): T => list[(seed = (seed * 48271) % 2147483647) % list.length]!;
+        const words = ["rewe", "spotify", "paypal", "einkauf", "miete"];
+        const edit = (): RuleEdit => {
+            const field = pick(["counterparty", "remittance"] as const);
+            return pick<RuleEdit>([{ op: "set", field, value: pick(["Neu", "{zweck}", "{h}", "{gegenseite:gross}"]) }, { op: "remove", field, text: pick(words) }, { op: "replace", field, text: pick(words), with: "{umsatzart}" }]);
+        };
+        const random = (): RuleDefinition =>
+            rule(`${pick(["gegenseite", "zweck"])}:${pick(words)}`, {
+                categoryId: pick([null, 1, 2, 3]),
+                accountIds: pick([null, null, [1], [2]]),
+                extracts: [pattern("bei {h}")],
+                edits: Array.from({ length: pick([0, 1, 2]) }, edit),
+                ...pick([{}, {}, { link: { query: "abstand:3" } }, { create: { accountId: 5 } }]),
+            });
+        let hits = 0;
+        for (let n = 0; n < 400; n++) {
+            const rules = Array.from({ length: 6 }, random);
+            for (let k = 0; k < 5; k++) {
+                const b = booking({ accountId: pick([1, 2]), counterpartyName: pick(words), remittance: `${pick(words)} bei ${pick(words)}`, bookingText: pick(["", "Lastschrift"]) });
+                const old = evaluateRules(compileRules(rules), b);
+                const out = run([["first", ...rules]], b);
+                if (old) hits++;
+                const [step] = out?.counters ?? [];
+                expect(out && { rule: ids(out.acting), cat: out.category?.id ?? null, party: out.counterparty?.value ?? null, text: out.remittance?.value ?? null, link: step?.kind === "link" ? step.link : null, create: step?.kind === "create" ? step.create : null }).toEqual(
+                    old && { rule: [old.rule.id], cat: old.categoryId, party: old.counterparty, text: old.remittance, link: old.link, create: old.create },
+                );
+            }
+        }
+        expect(hits).toBeGreaterThan(500);
     });
 });
