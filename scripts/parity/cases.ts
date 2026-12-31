@@ -322,7 +322,7 @@ const transfer = {
         const kind = previous.recurrence ? ("standing" as const) : ("scheduled" as const);
         const change = { kind, orderId: 1, previous, nextDate: null };
         const account = { id: 1, orderRules: changeRules } as unknown as Parameters<typeof changeableOf>[1];
-        const form = { ...formOf({ accountId: 1, change }, [account!]), ...over };
+        const form = { ...formOf({ accountId: 1, change }, [account!], "2026-12-22"), ...over };
         const problems = checkTransfer(form, false, changeRules, "2026-12-22", { change: true, firstDateFixed: !!previous.recurrence && form.firstDate === previous.recurrence.firstDate });
         return {
             kind, previous, form,
