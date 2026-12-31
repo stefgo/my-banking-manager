@@ -73,6 +73,7 @@ Nothing inside an HTML comment is published.
   gelöschten Buchungen sehen. Der Name spielt dafür keine Rolle mehr.
 - **Seitenleiste mit der Tab-Taste:** Der Rahmen um die gewählte Schaltfläche ist überall ganz zu sehen. Bisher war er etwa bei
   „Übersicht“, „Überweisen“ und „Konten und Gruppen bearbeiten“ teilweise abgeschnitten.
+- Bei eingeklappter Seitenleiste und niedrigem Fenster war die Zahl neuer Umsätze an „Umsätze“ rechts abgeschnitten, etwa „99+“.
 
 ### Nach dem Update
 
