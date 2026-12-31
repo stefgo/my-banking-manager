@@ -2865,6 +2865,13 @@ paths:
                     required:
                       - level
                       - min
+                  lockedAs:
+                    type: object
+                    properties:
+                      name:
+                        type: string
+                    required:
+                      - name
                 required:
                   - state
                   - passkeys

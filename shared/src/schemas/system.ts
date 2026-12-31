@@ -49,6 +49,11 @@ export const StatusResponse = z.object({
     webTheme: Theme,
     /** Level of the app API this server serves; optional for the apps, as servers before it lack it (level 0). */
     appApi: AppApiLevel.optional(),
+    /**
+     * Only while locked, and only for the browser whose session cookie came along: who is signed in, so
+     * a reloaded window asks just for the password. Missing after a restart of the server.
+     */
+    lockedAs: z.object({ name: z.string() }).optional(),
 });
 export type StatusResponse = z.infer<typeof StatusResponse>;
 

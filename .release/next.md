@@ -57,6 +57,8 @@ Nothing inside an HTML comment is published.
 - **Bleibt offen, welche Gegenbuchung passt, entscheidest du:** Keine Regel weiter unten verknüpft den Umsatz dann noch oder legt
   eine Gegenbuchung an.
 - **Regeln verknüpfen keine Rücklastschriften und keine Saldokorrekturen mehr.** Von Hand geht das weiter.
+- **Neu laden, während MBM gesperrt ist:** Der Dialog „MBM ist gesperrt“ kennt dich danach weiter und fragt nur nach Passwort oder
+  Passkey, nicht mehr nach dem Namen. Nur nach einem Neustart des Servers gibst du ihn wieder ein.
 
 ### Behoben
 

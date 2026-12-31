@@ -38,6 +38,7 @@ export class Vault {
     private readonly dataDir: string;
     private readonly listeners = new Set<() => void>();
     private readonly openListeners = new Set<(db: Db) => void>();
+    private readonly beforeLockListeners = new Set<(db: Db) => void>();
     /** Serializes everything that derives keys or writes the key store. */
     private busy: Promise<unknown> = Promise.resolve();
     /** Writes to the key store under way on the open server; a lock() meanwhile waits for them. */
@@ -87,6 +88,12 @@ export class Vault {
     onOpen(listener: (db: Db) => void): () => void {
         this.openListeners.add(listener);
         return () => this.openListeners.delete(listener);
+    }
+
+    /** Called by a lock with the database right before it closes; a failing listener does not stop the lock. */
+    onBeforeLock(listener: (db: Db) => void): () => void {
+        this.beforeLockListeners.add(listener);
+        return () => this.beforeLockListeners.delete(listener);
     }
 
     onLock(listener: () => void): () => void {
@@ -458,6 +465,13 @@ export class Vault {
         if (this.writes > 0) {
             this.lockPending = true;
             return;
+        }
+        for (const l of this.beforeLockListeners) {
+            try {
+                l(this.opened.db);
+            } catch (err) {
+                this.log.error({ err }, "step before the lock failed");
+            }
         }
         Vault.discard(this.opened);
         this.opened = null;

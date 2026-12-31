@@ -102,8 +102,9 @@ function Screen({ status, me }: { status: ReturnType<typeof useStatus>; me: Retu
     }
     const s = status.data;
     if (s.state === "setup") return <SetupScreen />;
-    // A window that was signed in before the server locked still knows its user (in memory only)
-    if (s.state === "locked") return <LoginScreen lockedAs={me.data ?? undefined} serverLocked />;
+    // A window that was signed in before the server locked still knows its user (in memory only); after a
+    // reload the server names them. null: signed out here ("Anderer Benutzer"), so the name is asked
+    if (s.state === "locked") return <LoginScreen lockedAs={me.data === null ? undefined : (me.data ?? s.lockedAs)} serverLocked />;
     if (me.isPending) return <StartScreen />;
     if (!me.data) return <LoginScreen />;
     if (me.data.sessionLocked) return <LoginScreen lockedAs={me.data} />;

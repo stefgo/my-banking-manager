@@ -184,10 +184,10 @@ const LOST_OPTIONS: { id: Lost; label: string; text: string }[] = [
 ];
 
 /**
- * `lockedAs`: the user of this window, known from before the lock. Then only the password is
- * asked. `serverLocked` changes the wording only; the request is the same in every case.
+ * `lockedAs`: the user of this window, known from before the lock or named by the
+ * server. Then only the password is asked. `serverLocked` changes the wording only; the request is the same in every case.
  */
-export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Me; serverLocked?: boolean }) {
+export function LoginScreen({ lockedAs, serverLocked = false }: { lockedAs?: Pick<Me, "name">; serverLocked?: boolean }) {
     const [typedName, setTypedName] = useState("");
     const [pw, setPw] = useState("");
     const [pw2, setPw2] = useState("");
