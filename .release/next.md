@@ -25,6 +25,11 @@ Nothing inside an HTML comment is published.
   nach, eine Kartenzahlung bekommt so den bereinigten Zweck aus einem Thema und die Kategorie aus einem anderen. Je Thema legst
   du fest, ob nur die erste passende Regel wirkt oder alle. Themen lassen sich einzeln ausführen und abschalten, Regeln
   ziehst du von einem ins andere.
+- **Umbuchungen verknüpfen ist jetzt eine sichtbare Regel:** Was MBM bisher nach festen Merkmalen verknüpfte, steht als zwei
+  Regeln im Thema „Umbuchungen“. Du kannst sie ändern, abschalten oder um eigene ergänzen. Die Umsatzdetails, „Umsätze verknüpfen“ und
+  Einstellungen → Verknüpfungen nennen die Regel, die ein Paar gefunden hat. Gelöschte stellst du unter Regeln wieder her.
+- **Neue Suchen für Gegenbuchungen:** `iban:gegen` findet Umsätze, bei denen einer die IBAN des anderen Kontos nennt,
+  `referenz:gegen` solche mit derselben Referenz. Bei mehreren Treffern kann eine Regel jetzt den mit dem nächsten Tag nehmen.
 
 ### Geändert
 
@@ -38,6 +43,12 @@ Nothing inside an HTML comment is published.
   schlägt das Konto vor und setzt den Ident ein, darunter steht, welches gemeint ist. Dasselbe gilt für „Nie auf Kredit“.
   Die Suche in den Umsätzen findet Namen, Gruppen und Nummern.
 
+- **Verknüpfen und „Gegenbuchung anlegen“ folgen der Reihenfolge der Regeln:** Passt auf einen Umsatz beides, gewinnt die Regel,
+  die weiter oben steht. „Umbuchungen“ steht ganz oben, die echte Gegenbuchung geht also vor einer angelegten.
+- **Bleibt offen, welche Gegenbuchung passt, entscheidest du:** Keine Regel weiter unten verknüpft den Umsatz dann noch oder legt
+  eine Gegenbuchung an.
+- **Regeln verknüpfen keine Rücklastschriften und keine Saldokorrekturen mehr.** Von Hand geht das weiter.
+
 ### Behoben
 
 - **Protokoll:** Wer ein Konto mit dem früheren Namen eines fremden Kontos anlegte, konnte im Protokoll Angaben zu dessen
@@ -45,7 +56,9 @@ Nothing inside an HTML comment is published.
 
 ### Nach dem Update
 
-- Alle bisherigen Regeln stehen im Thema „Allgemein“, in dem nur die erste passende wirkt. Sie verhalten sich genau wie vorher.
+- Alle bisherigen Regeln stehen im Thema „Allgemein“, in dem nur die erste passende wirkt. Darüber steht das neue Thema „Umbuchungen“.
+- Schon verknüpfte Paare bleiben verknüpft. Welches Merkmal sie gefunden hat, ist nicht gespeichert, sie stehen unter
+  „Ohne Regel“.
 - Im Protokoll sehen Mitglieder Angaben zu Buchungen und Importen nicht mehr, die schon vor dem Update endgültig gelöscht
   waren. Zu welchem Konto sie gehörten, lässt sich nicht sicher belegen. Verwalter sehen sie weiter.
 - Jeder sieht seine Konten zunächst so geordnet wie vorher. Der erste Verwalter behält die bisherigen Gruppen, alle anderen

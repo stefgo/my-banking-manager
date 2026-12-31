@@ -13,7 +13,7 @@ import { getSlot } from "./categories.js";
  * (they never read stored results); the list passes the whole booking.
  */
 export type QueryBooking = Pick<Booking, "accountId" | "bookingDate" | "amount" | "counterpartyName" | "ultimateParty" | "counterpartyIban" | "remittance" | "bookingText"> &
-    Partial<Pick<Booking, "recordDate" | "mandateId" | "counter" | "declined" | "status" | "paidId" | "paidById" | "paidByAmount">>;
+    Partial<Pick<Booking, "recordDate" | "reference" | "mandateId" | "counter" | "declined" | "status" | "paidId" | "paidById" | "paidByAmount">>;
 
 /** What the search reads besides the booking: its category, the texts shown instead of the bank's, and its state for the user. */
 export interface QueryState {
@@ -87,6 +87,8 @@ export function queryTargets(db: Db, viewer: Viewer): (b: QueryBooking, state?: 
             accountPath: accountPath(b.accountId),
             accountNumber: account ? numberOf(account) : null,
             accountIdent: account?.ident ?? null,
+            accountIban: account?.iban ?? null,
+            reference: b.reference ?? "",
             bookingDate: b.bookingDate,
             bankDate: b.recordDate ?? null,
             accountId: b.accountId,

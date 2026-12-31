@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { ArrowLeftRight, ArrowRight, FileText, Link2, Plus, Scissors, Tag, UserRound, Wallet, X } from "lucide-react";
 import {
+    defaultTopic,
     extractPieces,
     parseTemplate,
     parseTxQuery,
@@ -15,6 +16,7 @@ import {
     type RuleEdit,
     type RuleExtract,
     type RuleLink,
+    type RuleLinkSeveral,
     type RuleSourceField,
     type RuleTestResult,
     type TxEditField,
@@ -378,8 +380,8 @@ export function RuleForm({
     const rules = useRules().data ?? [];
     const topics = useRuleTopics().data ?? [];
     const [pickedTopic, setTopic] = useState(initial?.topicId);
-    // The first topic until another is chosen
-    const topicId = topics.find((t) => t.id === pickedTopic)?.id ?? topics[0]?.id;
+    // Where a new rule goes until another topic is chosen
+    const topicId = topics.find((t) => t.id === pickedTopic)?.id ?? defaultTopic(topics)?.id;
     const topic = topics.find((t) => t.id === topicId);
     const scopeItems = useScopeItems(true, true);
     const catItems = useCategoryItems();
@@ -394,6 +396,7 @@ export function RuleForm({
     const [edits, setEdits] = useState<RuleEdit[]>(initial?.edits ?? []);
     // The search for the other side; null: the rule links nothing
     const [link, setLink] = useState<string | null>(initial?.link?.query ?? null);
+    const [several, setSeveral] = useState<RuleLinkSeveral>(initial?.link?.several ?? "none");
     // "Gegenbuchung anlegen": added like the category, the account chosen afterwards
     const [hasCreate, setHasCreate] = useState(initial?.create != null);
     const [createIn, setCreateIn] = useState<number | null>(initial?.create?.accountId ?? null);
@@ -416,7 +419,7 @@ export function RuleForm({
         accountIds,
         extracts,
         edits,
-        link: link === null ? null : { query: link.trim() },
+        link: link === null ? null : { query: link.trim(), several },
         create: hasCreate && createIn !== null ? { accountId: createIn, matchQuery: createMatch.trim() || null } : null,
         ...(topicId === undefined ? {} : { topicId }),
     };
@@ -583,7 +586,30 @@ export function RuleForm({
                             <LinkFields query={link} parts={linkParts} onChange={setLink} />
                         </ActionRow>
                     )}
-                    {link !== null && <p className="muted small rf-link-note">Gegenbuchungen haben immer genau den entgegengesetzten Betrag. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen.</p>}
+                    {link !== null && (
+                        <div className="rf-act rf-sub">
+                            <span />
+                            <span className="rf-act-kind">Bei mehreren</span>
+                            <span className="rf-act-body">
+                                <Select<RuleLinkSeveral>
+                                    small
+                                    ariaLabel="Bei mehreren Treffern"
+                                    value={several}
+                                    options={[
+                                        { value: "none", label: "Nicht verknüpfen" },
+                                        { value: "nearest", label: "Nächster Tag" },
+                                    ]}
+                                    onChange={setSeveral}
+                                />
+                            </span>
+                            <span />
+                        </div>
+                    )}
+                    {link !== null && (
+                        <p className="muted small rf-link-note">
+                            Gegenbuchungen haben immer genau den entgegengesetzten Betrag. {several === "nearest" ? "Liegen mehrere Treffer gleich nah, verknüpft MBM keinen." : "Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen."}
+                        </p>
+                    )}
                     {hasCreate && (
                         <ActionRow n={extracts.length + edits.length + (hasCat ? 1 : 0) + 1} kind={CREATE_ROW} onRemove={() => setHasCreate(false)}>
                             <Picker

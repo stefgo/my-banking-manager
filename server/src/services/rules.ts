@@ -31,7 +31,7 @@ import { queryTargets } from "./querytarget.js";
 import { requireCounterTarget } from "./accounts.js";
 import { createSkip, createTargets } from "./rulecreate.js";
 import { SYSTEM } from "./access.js";
-import { laterCreates, linkPool, ruleFinds, surePairs } from "./rulelink.js";
+import { counterSteps, linkPool, planCounters, poolOf } from "./rulelink.js";
 import { paidFinds } from "./rulepaid.js";
 import { paidOf } from "./linkstore.js";
 import {
@@ -53,13 +53,13 @@ import {
 import { createCounterByRule, linkBookings, linkPaid } from "./counters.js";
 
 /** A rule as stored: its document, with its id, topic, place and state. */
-export type StoredRule = RuleDocument & { id: number; topicId: number; position: number; active: boolean };
+export type StoredRule = RuleDocument & Pick<Rule, "id" | "topicId" | "position" | "active" | "supplied">;
 
 export type StoredOutcome = RuleOutcome<StoredRule>;
 
 export function loadRules(db: Db, activeOnly = false): StoredRule[] {
     // Without accounts left a rule hits nothing; it never turns into "all accounts"
-    return readRules(db, activeOnly).map((r) => ({ id: r.id, topicId: r.topicId, ...r.doc, position: r.position, active: r.active }));
+    return readRules(db, activeOnly).map((r) => ({ id: r.id, topicId: r.topicId, ...r.doc, position: r.position, active: r.active, supplied: r.supplied }));
 }
 
 /** What runs: the topics that are on, each with its active rules. */
@@ -98,6 +98,7 @@ export function ruleBookings(db: Db): (b: RuleBookingInput) => RuleBooking {
             mandateId: b.mandateId,
             remittance: b.remittance,
             bookingText: b.bookingText,
+            reference: b.reference,
         }),
     });
 }
@@ -203,7 +204,7 @@ export function updateRule(db: Db, id: number, input: Partial<RuleInput> & { act
     const [issue] = ruleIssues(next);
     if (issue) throw badRequest(issue);
     // Switching a rule on or off leaves its document as it is
-    const { id: _, topicId: __, position: ___, active: ____, ...stored } = rule;
+    const { id: _, topicId: __, position: ___, active: ____, supplied: _____, ...stored } = rule;
     if (JSON.stringify(normalizeRuleDocument(next)) !== JSON.stringify(normalizeRuleDocument(stored))) saveRule(db, id, next);
     if (input.active !== undefined) setRuleActive(db, id, input.active);
     if (input.topicId !== undefined && input.topicId !== rule.topicId) {
@@ -217,7 +218,7 @@ export function deleteRule(db: Db, id: number): void {
     removeRule(db, id);
 }
 
-/** Orders the rules of a topic, by default the first one; a rule of another topic among them moves here. */
+/** Orders the rules of a topic, by default `firstTopic`; a rule of another topic among them moves here. */
 export function orderRules(db: Db, ids: number[], topicId: number = firstTopic(db)): void {
     inputTopic(db, topicId);
     const all = new Set(loadRules(db).map((r) => r.id));
@@ -315,52 +316,29 @@ export function writeRuleTexts(db: Db, results: ReadonlyMap<number, StoredOutcom
     }
 }
 
-/**
- * Books the counter booking of each of these bookings where the action "Gegenbuchung anlegen" comes
- * first, with the category of the rules on both sides; returns their number. Call before the links
- * of a fetch, so that a booking with a counter booking is no longer free for them.
- */
-export function createByRules(db: Db, ids: readonly number[]): number {
-    if (!ids.length) return 0;
-    const topics = activeTopics(db);
-    if (!someRule(topics, (r) => r.create !== null)) return 0;
-    const book = ruleBookings(db);
-    const target = createTargets(db);
-    let made = 0;
-    for (const b of liveBookings(db, ids)) {
-        const outcome = evaluateTopics(topics, book(b));
-        const step = outcome?.counters[0];
-        if (step?.kind !== "create" || createSkip(b, target(step.create.accountId)) !== null) continue;
-        createCounterByRule(db, b.id, step.create.accountId, step.rule.id, categoryOf(outcome!));
-        made++;
-    }
-    return made;
-}
-
 /** The category of an outcome and the rule it is from, as a counter booking takes it over. */
 export const categoryOf = (o: Pick<StoredOutcome, "category">): { id: number; ruleId: number } | null => o.category && { id: o.category.id, ruleId: o.category.rule.id };
 
 /**
- * Links each of these bookings to its other side where a rule's link finds exactly that pair; returns
- * the number of pairs. A booking whose searches find nothing gets the counter booking a rule further
- * down makes. In both directions: a booking that comes later is found by the rule of one
- * stored before. Call after the fixed links of a fetch, which go first.
+ * Gives each of these bookings the counter booking of the rules: linked to its other side, or made.
+ * Links go in both directions: a booking that comes later is found by the rule of one stored before.
  */
-export function linkByRules(db: Db, ids: readonly number[]): number {
-    if (!ids.length) return 0;
+export function counterByRules(db: Db, ids: readonly number[]): void {
+    if (!ids.length) return;
     const topics = activeTopics(db);
-    if (!someRule(topics, (r) => r.link !== null)) return 0;
-    const amounts = (db.prepare("SELECT DISTINCT abs(amount) AS a FROM transactions WHERE id IN (SELECT value FROM json_each(?))").all(JSON.stringify(ids)) as { a: number }[]).map((r) => r.a);
+    const links = someRule(topics, (r) => r.link !== null);
+    if (!links && !someRule(topics, (r) => r.create !== null)) return;
+    const book = ruleBookings(db);
+    const asked = new Map(liveBookings(db, ids).map((b) => [b.id, b]));
     // All bookings of these amounts take part: what competes for a pair has the same amount
-    const pool = linkPool(db, ruleBookings(db), amounts);
-    const asked = new Set(ids);
-    const finds = ruleFinds(pool, topics);
-    const pairs = surePairs(finds).filter((p) => asked.has(p.id) || asked.has(p.other));
-    for (const p of pairs) linkBookings(db, p.id, p.other, "rule", p.ruleId);
+    const pool = links ? linkPool(db, book, [...new Set([...asked.values()].map((b) => Math.abs(b.amount)))]) : poolOf<Booking>([], book);
+    const steps = counterSteps(pool, topics);
+    const outcomes = new Map([...asked].map(([id, b]) => [id, evaluateTopics(topics, book(b))]));
+    for (const [id, o] of outcomes) if (o?.counters.length) steps.set(id, o.counters);
     const target = createTargets(db);
-    for (const { id, step, outcome } of laterCreates(finds))
-        if (asked.has(id) && createSkip(pool.rows.get(id)!, target(step.create.accountId)) === null) createCounterByRule(db, id, step.create.accountId, step.rule.id, categoryOf(outcome));
-    return pairs.length;
+    const plan = planCounters(pool, topics, steps, (id, step) => asked.has(id) && createSkip(asked.get(id)!, target(step.create.accountId)) === null);
+    for (const p of plan.pairs) if (asked.has(p.id) || asked.has(p.other)) linkBookings(db, p.id, p.other, "rule", p.ruleId);
+    for (const { id, step } of plan.creates) createCounterByRule(db, id, step.create.accountId, step.rule.id, categoryOf(outcomes.get(id)!));
 }
 
 // ---------- The payment a counter booking paid ----------

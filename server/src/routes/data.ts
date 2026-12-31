@@ -224,6 +224,8 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
+    handle(app, ctx, routes.restoreRules, ({ change }) => change((c) => ruleCases.restoreRules(c)));
+
     handle(app, ctx, routes.orderRules, ({ change, body }) => {
         change((c) => ruleCases.orderRules(c, body));
         return OK;

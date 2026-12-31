@@ -495,18 +495,12 @@ export const LinkCounterRequest = z.object({
 
 export const CounterLinkSummary = z.object({
     auto: z.number().int().describe("Pairs MBM linked itself"),
+    rules: z.array(z.object({ id: Id, name: z.string(), pairs: z.number().int() })).describe("Of those, the pairs of each rule that is still there, most first; the others have none"),
     manual: z.number().int().describe("Pairs linked by hand"),
     created: z.number().int().describe("Pairs with a counter booking MBM made in another account"),
     settled: z.number().int().describe("Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (in older entries) by hand"),
 });
 export type CounterLinkSummary = z.infer<typeof CounterLinkSummary>;
-
-export const CounterLinkFeature = z
-    .enum(["reference", "iban", "amount"])
-    .describe(
-        "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; amount: only amount and days fit, as in counterCandidates (the extended search)",
-    );
-export type CounterLinkFeature = z.infer<typeof CounterLinkFeature>;
 
 export const CounterLinkSide = z.object({
     transactionId: Id,
@@ -527,10 +521,10 @@ export const CounterLinkPair = z.object({
     key: z.string(),
     out: CounterLinkSide,
     in: CounterLinkSide,
-    feature: CounterLinkFeature,
+    rule: z.object({ id: Id, name: z.string() }).nullable().describe("The rule that finds the pair; null: only amount and days fit, as in counterCandidates (the extended search)"),
     sure: z
         .boolean()
-        .describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"),
+        .describe("The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search"),
 });
 export type CounterLinkPair = z.infer<typeof CounterLinkPair>;
 
@@ -780,6 +774,17 @@ export const DeleteRuleTopicQuery = z.object({
     moveTo: z.coerce.number().int().positive().optional().describe("The topic its rules move to, after those there; needed while it has rules"),
 });
 
+/** The topic a rule goes to when none is named: the first where only the first rule acts, else the first. */
+export const defaultTopic = <T extends { mode: RuleTopicMode }>(topics: readonly T[]): T | undefined => topics.find((t) => t.mode === "first") ?? topics[0];
+
+export const SUPPLIED_RULES = ["transfer-reference", "transfer-iban"] as const;
+export const SuppliedRuleKey = z.enum(SUPPLIED_RULES);
+export type SuppliedRuleKey = z.infer<typeof SuppliedRuleKey>;
+export const RestoreRulesResponse = z.object({ restored: z.number().int().describe("Supplied rules made anew; those still there stay as they are") });
+
+export const RuleLinkSeveral = z.enum(["none", "nearest"]).describe("Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near");
+export type RuleLinkSeveral = z.infer<typeof RuleLinkSeveral>;
+
 export const RuleLink = z
     .strictObject({
         query: z
@@ -790,10 +795,11 @@ export const RuleLink = z
                 const r = parseTxQuery(v, { mode: "counter" });
                 if (!r.ok) ctx.addIssue({ code: "custom", message: r.error });
             })
-            .describe("Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders and {name} for extracted values"),
+            .describe("Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders, iban:gegen, referenz:gegen and {name} for extracted values"),
+        several: RuleLinkSeveral.default("none"),
     })
     .meta({ id: "RuleLink" })
-    .describe("The action \"Mit Gegenbuchung verknüpfen\": links the booking the rule wins to the only other booking its search finds");
+    .describe("The action \"Mit Gegenbuchung verknüpfen\": links the booking the rule wins to the other booking its search finds");
 export type RuleLink = z.infer<typeof RuleLink>;
 
 export const RuleCreate = z
@@ -847,7 +853,7 @@ const RuleDraftFields = {
 export const CreateRuleRequest = z
     .object({
         ...RuleDraftFields,
-        topicId: Id.optional().describe("Its topic; missing: that of `before`, else the first one"),
+        topicId: Id.optional().describe("Its topic; missing: that of `before`, else the first of mode first"),
         before: Id.nullable().default(null).describe("The rule of the same topic it goes in front of, moving that one and those after it down; null: after all others of the topic"),
     })
     .superRefine(checkRule);
@@ -871,7 +877,7 @@ export const UpdateRuleRequest = z
     )
     .superRefine(checkRuleScope);
 export const OrderRulesRequest = z.object({
-    topicId: Id.optional().describe("The topic to order; missing: the first one"),
+    topicId: Id.optional().describe("The topic to order; missing: the first of mode first"),
     ids: z.array(Id).describe("Every rule of the topic once, in the new order; rules of other topics among them move here"),
 });
 
@@ -888,7 +894,7 @@ export const PaypalTemplate = z
         query: z.string().describe("Search syntax; with gap mandate it ends in mandat: for the user to fill in"),
         accountIds: z.array(Id).nullable().describe("null: all accounts; empty with gap accounts"),
         extracts: z.array(RuleExtract).describe("Pieces the actions use, e.g. the shop for the payment search"),
-        link: RuleLink.nullable(),
+        link: z.object({ query: z.string(), several: RuleLinkSeveral }).nullable(),
         create: RuleCreate.nullable(),
         gap: PaypalTemplateGap.nullable().describe("What the user fills in before the rule can be saved; null: nothing"),
     })
@@ -905,7 +911,7 @@ export const TestRuleRequest = z
     .object({
         ...RuleDraftFields,
         ruleId: Id.optional().describe("The stored rule this draft replaces, for its place in the order"),
-        topicId: Id.optional().describe("The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first one"),
+        topicId: Id.optional().describe("The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first of mode first"),
     })
     // A draft may not have an action yet; what its condition hits still shows
     .superRefine((v, ctx) => checkRule({ ...v, categoryId: v.categoryId ?? 0 }, ctx));
@@ -922,7 +928,7 @@ export type RuleCounterSide = z.infer<typeof RuleCounterSide>;
 export const RuleCounterMatch = z
     .object({
         matches: z.number().int().describe("Bookings the search for the other side finds"),
-        other: RuleCounterSide.nullable().describe("The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise"),
+        other: RuleCounterSide.nullable().describe("The other side when the rule links one; null when none fits or it stays open which"),
     })
     .describe("What the action \"Mit Gegenbuchung verknüpfen\" finds");
 export type RuleCounterMatch = z.infer<typeof RuleCounterMatch>;

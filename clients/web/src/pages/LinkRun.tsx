@@ -2,10 +2,11 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Re
 import { useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Folder, Link2 } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { groupIban, matchTxQueryAny, routes, type AccountScope, type CounterLinkFeature, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide } from "@mbm/shared";
+import { groupIban, matchTxQueryAny, routes, type AccountScope, type CounterLinkPair, type CounterLinkPreview, type CounterLinkSide } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { fieldProps, focusFirstError } from "../lib/fields";
 import { dateText, fmtSigned, plural } from "../lib/format";
+import { openRuleForm } from "../lib/rules";
 import {
     alternativesOf,
     carryChoice,
@@ -57,11 +58,8 @@ const FILTERS: { filter: LinkFilter; label: string; tone: string }[] = [
     { filter: "extended", label: "Erweitert", tone: "" },
 ];
 
-const FEATURE: Record<CounterLinkFeature, string> = {
-    reference: "Referenz und IBAN",
-    iban: "IBAN",
-    amount: "Betrag",
-};
+/** What finds a pair: a rule by its name, or the extended search. */
+const foundBy = (p: CounterLinkPair): string => p.rule?.name ?? "Betrag";
 
 const nameOf = (s: CounterLinkSide): string => s.counterparty || s.remittance || "Umsatz";
 /** The purpose, unless it already stands in for the name. */
@@ -190,7 +188,7 @@ function Alternative({ rival: r, pair, choice, onToggle, ...props }: { rival: Li
                         {props.lookup.name(r.other.accountId)} · {dateText(r.other.bookingDate)}
                     </small>
                     <small>
-                        {gapToShared(r)} (dieses Paar: {thisPairGap(pair)}) · {FEATURE[r.pair.feature]}
+                        {gapToShared(r)} (dieses Paar: {thisPairGap(pair)}) · {foundBy(r.pair)}
                     </small>
                 </button>
                 {on ? <Status tone="info" className="rv-state">Gewählt</Status> : <span />}
@@ -241,7 +239,7 @@ function PairList({ pairs, choice, rivals, onToggle, ...props }: { pairs: Counte
                                 <Side side={p.out} account={name(p.out.accountId)} />
                                 <Ic icon={ArrowRight} size={15} />
                                 <Side side={p.in} account={name(p.in.accountId)} />
-                                <span className="rv-kind">{FEATURE[p.feature]}</span>
+                                <span className="rv-kind" title={foundBy(p)}>{foundBy(p)}</span>
                                 <span className="amt">{fmtSigned(p.in.amount)}</span>
                                 <Status tone={state.tone} className="rv-state" title={others.length ? `Passt auch zu ${plural(others.length, "anderem Paar", "anderen Paaren")}` : undefined}>
                                     {state.text}
@@ -253,6 +251,15 @@ function PairList({ pairs, choice, rivals, onToggle, ...props }: { pairs: Counte
                                 <Compare pair={p} alternatives={others.length ? alternativesOf(others) : undefined} choice={choice} onToggle={onToggle} {...props} />
                                 <p className="lr-reason">
                                     <b>Warum dieses Paar:</b> {reasonOf(p, props.lookup)}
+                                    {p.rule && (
+                                        <>
+                                            {" "}
+                                            Gefunden durch Regel{" "}
+                                            <button type="button" className="link" onClick={() => openRuleForm({ kind: "edit", ruleId: p.rule!.id })}>
+                                                „{p.rule.name}“
+                                            </button>
+                                        </>
+                                    )}
                                 </p>
                             </div>
                         )}

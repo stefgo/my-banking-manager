@@ -106,7 +106,7 @@ describe("the action", () => {
         const kat = await addRule({ name: "Kat", query: "x", categoryId: cat });
         expect((await api("DELETE", `/api/categories/${cat}`)).status).toBe(200);
         // The rule left without an action is switched off, not deleted
-        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.id, r.active])).toEqual([
+        expect((await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null).map((r) => [r.id, r.active])).toEqual([
             [rule.id, true],
             [kat.id, false],
         ]);

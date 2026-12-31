@@ -13,6 +13,7 @@ let cash: number;
 let food: number;
 let trips: number;
 let general: number;
+let supplied: number;
 
 const db = () => t.vault.database;
 const account = (name: string) =>
@@ -30,7 +31,8 @@ const rule = async (topicId: number, body: object) => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     return r.body;
 };
-const rules = async () => (await api<Rule[]>("GET", "/api/rules")).body;
+/** The user's own rules. */
+const rules = async () => (await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null);
 const preview = async (query = "") => (await api<RulePreview>("GET", `/api/rules/preview?${query}`)).body;
 const apply = (plan: RulePreview, scope: object = {}, mode = "empty") => api<{ changed: number }>("POST", "/api/rules/apply", { mode, planHash: plan.planHash, deviations: [], ...scope });
 const strip = (text: string) => ({ op: "remove", field: "remittance", text });
@@ -41,15 +43,19 @@ beforeEach(async () => {
     [giro, cash] = [account("Giro"), account("Bargeld")];
     const category = async (name: string) => (await api<{ id: number }>("POST", "/api/categories", { name, parentId: null, icon: "coffee", color: "orange" })).body.id;
     [food, trips] = [await category("Essen gehen"), await category("Ausflug")];
-    general = (await topics())[0]!.id;
+    [supplied, general] = (await topics()).map((x) => x.id) as [number, number];
 });
 afterEach(async () => {
     await t.close();
 });
 
 describe("topics", () => {
-    it("starts with one and keeps at least one", async () => {
-        expect(await topics()).toEqual([{ id: general, name: "Allgemein", mode: "first", active: true, position: 0 }]);
+    it("starts with the supplied one and the general one, and keeps at least one", async () => {
+        expect(await topics()).toEqual([
+            { id: supplied, name: "Umbuchungen", mode: "all", active: true, position: 0 },
+            { id: general, name: "Allgemein", mode: "first", active: true, position: 1 },
+        ]);
+        expect((await api("DELETE", `/api/rule-topics/${supplied}?moveTo=${general}`)).status).toBe(200);
         expect((await api("DELETE", `/api/rule-topics/${general}`)).status).toBe(400);
     });
 
@@ -60,8 +66,8 @@ describe("topics", () => {
         expect((await api("PATCH", `/api/rule-topics/${texts}`, { name: "allgemein" })).status).toBe(400);
         expect((await api("PATCH", `/api/rule-topics/${texts}`, { name: "texte", active: false })).body).toMatchObject({ name: "texte", mode: "all", active: false });
         expect((await api("PUT", "/api/rule-topics/order", { ids: [texts] })).status).toBe(400);
-        expect((await api("PUT", "/api/rule-topics/order", { ids: [texts, general] })).status).toBe(200);
-        expect((await topics()).map((x) => x.id)).toEqual([texts, general]);
+        expect((await api("PUT", "/api/rule-topics/order", { ids: [texts, general, supplied] })).status).toBe(200);
+        expect((await topics()).map((x) => x.id)).toEqual([texts, general, supplied]);
         expect((await api("PATCH", "/api/rule-topics/999", { name: "x" })).status).toBe(404);
     });
 
@@ -153,7 +159,7 @@ describe("what they do together", () => {
 describe("counter bookings", () => {
     const partner = { amount: 5000, counterpartyName: "Eingang", remittance: "Umbuchung" };
     const steps = async () => {
-        const moves = await topic("Umbuchungen", "all");
+        const moves = await topic("Bewegungen", "all");
         const near = await rule(moves, { query: "gegenseite:rewe", link: { query: "konto:anders abstand:1" } });
         const far = await rule(moves, { query: "gegenseite:rewe", link: { query: "konto:anders abstand:5" } });
         const make = await rule(moves, { query: "gegenseite:rewe", categoryId: trips, create: { accountId: cash } });
@@ -198,5 +204,77 @@ describe("counter bookings", () => {
         expect(kinds(await preview(`ruleId=${far.id}`))).toEqual([[-5000, "fill", far.id]]);
         expect((await apply(plan)).status).toBe(200);
         expect((await all()).filter((x) => x.counter !== null)).toHaveLength(4);
+    });
+});
+
+describe("the supplied rules", () => {
+    const list = async () => (await api<Rule[]>("GET", "/api/rules")).body;
+    const restore = async () => (await api<{ restored: number }>("POST", "/api/rules/restore")).body.restored;
+    const keys = async () => (await list()).map((r) => [r.topicId, r.supplied]);
+    const supplies = ["transfer-reference", "transfer-iban"];
+
+    it("come back when deleted, in their order, and only those", async () => {
+        const [reference, iban] = await list();
+        await api("PATCH", `/api/rules/${iban!.id}`, { name: "Meine" });
+        expect(await restore()).toBe(0);
+        await api("DELETE", `/api/rules/${reference!.id}`);
+        expect(await restore()).toBe(1);
+        expect((await list()).map((r) => [r.supplied, r.name])).toEqual([[supplies[0], "Umbuchung mit gleicher Referenz"], [supplies[1], "Meine"]]);
+        await api("DELETE", `/api/rules/${iban!.id}`);
+        expect(await restore()).toBe(1);
+        expect(await keys()).toEqual(supplies.map((k) => [supplied, k]));
+    });
+
+    it("get a topic of their own again above all others where none is left that runs them all", async () => {
+        for (const r of await list()) await api("DELETE", `/api/rules/${r.id}`);
+        await api("DELETE", `/api/rule-topics/${supplied}`);
+        await rule(general, { query: "gegenseite:rewe", categoryId: food });
+        expect(await restore()).toBe(2);
+        const [top] = await topics();
+        expect(top).toMatchObject({ name: "Umbuchungen", mode: "all", position: 0 });
+        expect(await keys()).toEqual([...supplies.map((k) => [top!.id, k]), [general, null]]);
+    });
+
+    it("leave a rule without a topic to the first topic where one rule acts", async () => {
+        const r = (await api<Rule>("POST", "/api/rules", { query: "x", categoryId: food })).body;
+        expect(r).toMatchObject({ topicId: general, supplied: null });
+    });
+
+    it("go before a counter booking a rule further down makes, from either side", async () => {
+        const IBAN = "DE89370400440532013000";
+        const savings = account("Tagesgeld");
+        db().prepare("UPDATE accounts SET iban = ? WHERE id = ?").run(IBAN, savings);
+        await rule(general, { query: "zweck:umbuchung", create: { accountId: cash } });
+        const debit = (day: string) => bank({ bookingDate: day, counterpartyIban: IBAN, remittance: "Umbuchung" });
+        const credit = (day: string) => bank({ bookingDate: day, amount: 5000, remittance: "Umbuchung" });
+        // Stored before the rules can act: the credit is what "Gegenbuchung anlegen" would take first
+        db().prepare("UPDATE rules SET active = 0").run();
+        fetched(giro, debit("2026-10-30"));
+        db().prepare("UPDATE rules SET active = 1").run();
+        fetched(savings, credit("2026-10-31"));
+        const [a, b] = await all();
+        expect(a).toMatchObject({ counter: { transactionId: b!.id, made: null, rule: { name: "Umbuchung mit IBAN" } } });
+        // Without another side the rule further down makes it
+        fetched(giro, debit("2026-10-30"), bank({ bookingDate: "2026-06-01", counterpartyIban: IBAN, remittance: "Umbuchung" }));
+        expect((await all()).filter((x) => x.accountId === cash)).toHaveLength(1);
+    });
+
+    it("link the nearest day only where the rule says so", async () => {
+        const visa = account("Visa");
+        const other = { amount: 5000, counterpartyName: "Eingang" };
+        const body = { query: "gegenseite:rewe", link: { query: "konto:anders abstand:5" } };
+        const r = await rule(general, body);
+        expect(r.link).toEqual({ query: body.link.query, several: "none" });
+        fetched(visa, bank({ ...other, bookingDate: "2026-10-28" }), bank({ ...other, bookingDate: "2026-10-31" }));
+        fetched(giro, bank());
+        expect((await all()).every((x) => x.counter === null)).toBe(true);
+        const near = { ...body.link, several: "nearest" };
+        const sample = (await api<RuleTestResult>("POST", "/api/rules/test", { ...body, link: near, ruleId: r.id })).body.samples[0]!;
+        expect(sample.counter).toMatchObject({ matches: 2, other: { bookingDate: "2026-10-31" } });
+        await api("PATCH", `/api/rules/${r.id}`, { extracts: [], edits: [], link: near });
+        const plan = await preview(`ruleId=${r.id}`);
+        expect(plan.items.map((i) => [i.changes[0]!.kind, i.counter?.matches])).toEqual([["fill", 2]]);
+        await apply(plan, { ruleId: r.id });
+        expect((await all()).filter((x) => x.counter !== null).map((x) => x.bookingDate).sort()).toEqual(["2026-10-30", "2026-10-31"]);
     });
 });

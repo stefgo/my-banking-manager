@@ -5,7 +5,7 @@
 // forgets it fails instead of leaving a rule that names something gone. A test looks for writes
 // elsewhere.
 
-import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleHasAction, ruleRefs, ruleScopeEmpty, upgradeRuleDocument, type RuleDocument, type RuleTopic } from "@mbm/shared";
+import { normalizeRuleDocument, RULE_DOCUMENT_VERSION, ruleHasAction, ruleRefs, ruleScopeEmpty, upgradeRuleDocument, defaultTopic, type RuleDocument, type RuleTopic, type SuppliedRuleKey } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import { nowIso } from "../db/database.js";
 
@@ -15,6 +15,8 @@ export interface RuleRecord {
     topicId: number;
     position: number;
     active: boolean;
+    /** Which of the rules MBM comes with; null: one of the user's own. */
+    supplied: SuppliedRuleKey | null;
     doc: RuleDocument;
 }
 
@@ -25,6 +27,7 @@ interface Row {
     active: number;
     definition: string;
     version: number;
+    supplied: SuppliedRuleKey | null;
 }
 
 /** SQL: the name of rule `alias` as a link shows it, or its query when it has none. */
@@ -41,12 +44,12 @@ export const searchesPayment = (alias: string): string => `json_extract(${alias}
 
 const toRecord = (r: Row): RuleRecord | null => {
     const doc = upgradeRuleDocument(r.version, JSON.parse(r.definition));
-    return doc && { id: r.id, topicId: r.topic_id, position: r.position, active: r.active === 1, doc };
+    return doc && { id: r.id, topicId: r.topic_id, position: r.position, active: r.active === 1, supplied: r.supplied, doc };
 };
 
 /** The rules in their order, topic by topic; a rule of a format newer than this server knows is left out. */
 export function readRules(db: Db, activeOnly = false): RuleRecord[] {
-    const rows = db.prepare(`SELECT r.id, r.topic_id, r.position, r.active, r.definition, r.version FROM rules r JOIN rule_topics t ON t.id = r.topic_id
+    const rows = db.prepare(`SELECT r.id, r.topic_id, r.position, r.active, r.definition, r.version, r.supplied FROM rules r JOIN rule_topics t ON t.id = r.topic_id
              ${activeOnly ? "WHERE r.active = 1" : ""} ORDER BY t.position, t.id, r.position, r.id`).all() as Row[];
     return rows.flatMap((r) => toRecord(r) ?? []);
 }
@@ -58,13 +61,13 @@ function writeRefs(db: Db, id: number, doc: RuleDocument): void {
     for (const r of ruleRefs(doc)) add.run(id, r.role, r.categoryId, r.accountId);
 }
 
-/** Stores a new rule, switched on, at `position` of a topic, by default the first one; returns its id. */
-export function insertRule(db: Db, document: Parameters<typeof normalizeRuleDocument>[0], position: number, topicId: number = firstTopic(db)): number {
+/** Stores a new rule, switched on, at `position` of a topic, by default `firstTopic`; returns its id. */
+export function insertRule(db: Db, document: Parameters<typeof normalizeRuleDocument>[0], position: number, topicId: number = firstTopic(db), supplied: SuppliedRuleKey | null = null): number {
     const doc = normalizeRuleDocument(document);
     return db.transaction(() => {
         const at = nowIso();
         const id = Number(
-            db.prepare("INSERT INTO rules (topic_id, position, active, definition, version, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?, ?)").run(topicId, position, JSON.stringify(doc), RULE_DOCUMENT_VERSION, at, at)
+            db.prepare("INSERT INTO rules (topic_id, position, active, definition, version, supplied, created_at, updated_at) VALUES (?, ?, 1, ?, ?, ?, ?, ?)").run(topicId, position, JSON.stringify(doc), RULE_DOCUMENT_VERSION, supplied, at, at)
                 .lastInsertRowid,
         );
         writeRefs(db, id, doc);
@@ -107,8 +110,8 @@ export function readTopics(db: Db): RuleTopic[] {
     return rows.map((t) => ({ ...t, active: t.active === 1 }));
 }
 
-/** There is always one: the last topic cannot be deleted. */
-export const firstTopic = (db: Db): number => (db.prepare("SELECT id FROM rule_topics ORDER BY position, id LIMIT 1").get() as { id: number }).id;
+/** Where a rule goes that names no topic. There is always one: the last topic cannot be deleted. */
+export const firstTopic = (db: Db): number => defaultTopic(readTopics(db))!.id;
 
 /** Stores a new topic, switched on, after all others; returns its id. */
 export function insertTopic(db: Db, t: Pick<RuleTopic, "name" | "mode">): number {
@@ -154,7 +157,7 @@ export function releaseRuleRefs(db: Db, what: { categories?: readonly number[]; 
             .all(json(categories), json(accounts)) as { id: number }[]
     ).map((r) => r.id);
     if (!ruleIds.length) return;
-    const read = db.prepare("SELECT id, topic_id, position, active, definition, version FROM rules WHERE id = ?");
+    const read = db.prepare("SELECT id, topic_id, position, active, definition, version, supplied FROM rules WHERE id = ?");
     for (const id of ruleIds) {
         const rule = toRecord(read.get(id) as Row);
         if (!rule) throw new Error(`Rule ${id} has a format this server does not know.`);

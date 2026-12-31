@@ -30,7 +30,7 @@ describe("ruleRefs", () => {
     it("knows every field of the document", () => {
         expect(Object.keys(RuleDocument.shape).sort()).toEqual(["accountIds", "categoryId", "create", "edits", "extracts", "link", "name", "query"]);
         expect(Object.keys(RuleDocument.shape.create.unwrap().shape).sort()).toEqual(["accountId", "matchQuery"]);
-        expect(Object.keys(RuleDocument.shape.link.unwrap().shape)).toEqual(["query"]);
+        expect(Object.keys(RuleDocument.shape.link.unwrap().shape)).toEqual(["query", "several"]);
     });
 });
 

@@ -77,14 +77,14 @@ const toRow = (b: Collected): Row => ({
     createdBy: b.createdBy,
 });
 
-/** The first rule that acts on each booking, as the rules themselves decide it; on the values the bank sent. */
+/** The first of the user's own rules that acts on each booking, as the rules themselves decide it; on the values the bank sent. */
 function ruleHits(db: Db, rows: Collected[]): Map<number, RuleHit> {
     const topics = activeTopics(db);
-    const rank = new Map(topics.flatMap((t) => t.rules).map((c, i) => [c.rule.id, i + 1]));
+    const rank = new Map(topics.flatMap((t) => t.rules).filter((c) => c.rule.supplied === null).map((c, i) => [c.rule.id, i + 1]));
     const book = ruleBookings(db);
     const hits = new Map<number, RuleHit>();
     for (const b of rows) {
-        const rule = evaluateTopics(topics, book({ ...b, bookingDate: b.recordDate, amount: b.recordAmount }))?.acting[0];
+        const rule = evaluateTopics(topics, book({ ...b, bookingDate: b.recordDate, amount: b.recordAmount }))?.acting.find((r) => r.supplied === null);
         if (!rule) continue;
         const actions = [rule.categoryId !== null && "Kategorie", rule.edits.length > 0 && "Texte", rule.link != null && "Verknüpfen", rule.create != null && "Anlegen"].filter((a): a is string => Boolean(a));
         hits.set(b.id, { ruleId: rule.id, rank: rank.get(rule.id) ?? 0, actions });

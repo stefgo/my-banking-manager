@@ -187,6 +187,7 @@ export const routes = {
     createRule: r({ method: "POST", path: "/api/rules", summary: "Add a rule", tag: "Categories", access: "user", right: "admin", body: B.CreateRuleRequest, response: Rule }),
     updateRule: r({ method: "PATCH", path: "/api/rules/:id", summary: "Change a rule", tag: "Categories", access: "user", right: "admin", params: IdParam, body: B.UpdateRuleRequest, response: Rule }),
     deleteRule: r({ method: "DELETE", path: "/api/rules/:id", summary: "Delete a rule", tag: "Categories", access: "user", right: "admin", params: IdParam, response: Ok }),
+    restoreRules: r({ method: "POST", path: "/api/rules/restore", summary: "Make deleted rules MBM comes with anew", tag: "Categories", access: "user", right: "admin", response: B.RestoreRulesResponse }),
     orderRules: r({ method: "PUT", path: "/api/rules/order", summary: "Reorder the rules of a topic, or move rules into it", tag: "Categories", access: "user", right: "admin", body: B.OrderRulesRequest, response: Ok }),
     listRuleTopics: r({ method: "GET", path: "/api/rule-topics", summary: "Topics of the rules in the order they run", tag: "Categories", access: "user", right: "admin", response: List(B.RuleTopic) }),
     createRuleTopic: r({ method: "POST", path: "/api/rule-topics", summary: "Add a topic after all others", tag: "Categories", access: "user", right: "admin", body: B.CreateRuleTopicRequest, response: B.RuleTopic }),

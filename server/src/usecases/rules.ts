@@ -3,6 +3,7 @@
 import type { Change } from "../services/change.js";
 import * as rulerun from "../services/rulerun.js";
 import * as rules from "../services/rules.js";
+import { restoreSupplied } from "../services/suppliedrules.js";
 
 export function createRule(c: Change, input: Parameters<typeof rules.createRule>[1]) {
     // Existing bookings change only once the user confirms the check of a run
@@ -24,6 +25,13 @@ export function deleteRule(c: Change, id: number): void {
     rules.deleteRule(c.db, id);
     c.log("rule_deleted", name || null);
     c.touch("rules", "transactions");
+}
+
+/** "Mitgelieferte Regeln wiederherstellen": those that were deleted; changed ones stay as they are. */
+export function restoreRules(c: Change): { restored: number } {
+    const restored = restoreSupplied(c.db);
+    if (restored) c.touch("rules");
+    return { restored };
 }
 
 export function orderRules(c: Change, input: { ids: number[]; topicId?: number | undefined }): void {

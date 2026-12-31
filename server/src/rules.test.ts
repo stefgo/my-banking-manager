@@ -182,7 +182,7 @@ describe("running rules", () => {
         fetched([bank(), bank({ bookingDate: "2026-10-29", remittance: "Ihr Einkauf bei REWE" })]);
         const top = await addRule({ query: "zweck:rewe", categoryId: other });
         const low = await addRule({ ...spotify, categoryId: cat });
-        expect((await api<Rule[]>("GET", "/api/rules")).body.map((r) => [r.hits, r.wins])).toEqual([[1, 1], [2, 1]]);
+        expect((await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null).map((r) => [r.hits, r.wins])).toEqual([[1, 1], [2, 1]]);
         const plan = await preview("empty", low.id);
         expect(plan.items.map((i) => i.remittance)).toEqual(["Ihr Einkauf bei SPOTIFY"]);
         expect(plan.items[0]!.changes[0]!.ruleId).toBe(low.id);
@@ -267,7 +267,7 @@ describe("own values", () => {
         const keeps = await addRule({ ...spotify, categoryId: cat });
         const off = await addRule({ query: "zweck:x", categoryId: cat });
         await api("DELETE", `/api/categories/${cat}`);
-        const rules = (await api<Rule[]>("GET", "/api/rules")).body;
+        const rules = (await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null);
         expect(rules.map((r) => [r.id, r.categoryId, r.active])).toEqual([
             [keeps.id, null, true],
             [off.id, null, false],

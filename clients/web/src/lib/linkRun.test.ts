@@ -23,6 +23,7 @@ import {
 import { parseQueryFor } from "./queryMode";
 import { indexCategories } from "./tree";
 
+const RULE = { id: 1, name: "Umbuchung mit IBAN" };
 const side = (transactionId: number, amount: number): CounterLinkSide => ({
     transactionId,
     accountId: 1,
@@ -36,7 +37,7 @@ const side = (transactionId: number, amount: number): CounterLinkSide => ({
     reference: "",
     categoryId: null,
 });
-const pair = (out: number, into: number, sure = false): CounterLinkPair => ({ key: `${out}-${into}`, out: side(out, -1), in: side(into, 1), feature: "iban", sure });
+const pair = (out: number, into: number, sure = false): CounterLinkPair => ({ key: `${out}-${into}`, out: side(out, -1), in: side(into, 1), rule: RULE, sure });
 const none = new Map<string, boolean>();
 
 describe("the choice of pairs to link", () => {
@@ -90,7 +91,7 @@ describe("the choice of pairs to link", () => {
     });
 
     it("counts and filters by kind", () => {
-        const wide: CounterLinkPair = { ...pair(7, 8), feature: "amount" };
+        const wide: CounterLinkPair = { ...pair(7, 8), rule: null };
         const kinds = [...all, wide];
         expect(linkCounts(kinds)).toEqual({ all: 5, sure: 1, open: 3, extended: 1 });
         expect(kinds.filter((p) => matchesFilter(p, "sure"))).toEqual([sure]);
@@ -170,7 +171,7 @@ describe("search among the pairs", () => {
     const groups: AccountGroup[] = [{ id: 10, parentId: null, name: "Bank", icon: "folder", color: "neutral", position: 0, info: NO_INFO }];
     const index = indexCategories([{ id: 5, parentId: null, name: "Umbuchung", icon: "tag", color: null, position: 0, flow: null, effectiveFlow: "sign", count: 0, info: NO_INFO } as Category]);
     const ctx = { index, accounts, groups };
-    const of = (key: string, out: Partial<CounterLinkSide>, into: Partial<CounterLinkSide>): CounterLinkPair => ({ key, out: { ...side(1, -2500), ...out }, in: { ...side(2, 2500), ...into }, feature: "iban", sure: true });
+    const of = (key: string, out: Partial<CounterLinkSide>, into: Partial<CounterLinkSide>): CounterLinkPair => ({ key, out: { ...side(1, -2500), ...out }, in: { ...side(2, 2500), ...into }, rule: RULE, sure: true });
     const pairs = [
         of("giro-paypal", { counterparty: "PayPal Europe", remittance: "PP.1234 Aufladung", bookingText: "Lastschrift", iban: "LU89751000135104200E" }, { accountId: 2, counterparty: "Bankkonto", bookingDate: "2026-11-03" }),
         of("giro-tagesgeld", { counterparty: "Tagesgeld", remittance: "Rücklage", categoryId: 5, amount: -10000 }, { accountId: 3, counterparty: "Girokonto", amount: 10000 }),
@@ -238,17 +239,17 @@ describe("the details of a pair", () => {
 
     it("says who names whose IBAN and when the credit comes", () => {
         const iban = "DE89370400440532013000";
-        expect(reasonOf(of({ feature: "iban" }, { iban }), lookup)).toBe("Die Abbuchung nennt die IBAN von Tagesgeld, die Gutschrift kommt 1 Tag später.");
-        expect(reasonOf(of({ feature: "iban" }, {}, { iban: "DE02120300000000202051", bankDate: "2026-11-01" }), lookup)).toBe(
+        expect(reasonOf(of({ rule: RULE }, { iban }), lookup)).toBe("Die Abbuchung nennt die IBAN von Tagesgeld, die Gutschrift kommt 1 Tag später.");
+        expect(reasonOf(of({ rule: RULE }, {}, { iban: "DE02120300000000202051", bankDate: "2026-11-01" }), lookup)).toBe(
             "Die Gutschrift nennt die IBAN von Girokonto und kommt am selben Tag.",
         );
-        expect(reasonOf(of({ feature: "reference" }, { iban, reference: "E2E" }, { reference: "E2E", bankDate: "2026-10-30" }), lookup)).toBe(
+        expect(reasonOf(of({ rule: RULE }, { iban, reference: "E2E" }, { reference: "E2E", bankDate: "2026-10-30" }), lookup)).toBe(
             "Beide tragen dieselbe Referenz, die Abbuchung nennt die IBAN von Tagesgeld. Die Gutschrift kommt 2 Tage früher.",
         );
     });
 
     it("explains the extended search", () => {
-        expect(reasonOf(of({ feature: "amount" }, {}, { bankDate: "2026-11-05" }), lookup)).toBe("Nur Betrag und Abstand passen (4 Tage auseinander). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.");
-        expect(reasonOf(of({ feature: "amount" }, {}, { bankDate: "2026-11-01" }), lookup)).toContain("(am selben Tag)");
+        expect(reasonOf(of({ rule: null }, {}, { bankDate: "2026-11-05" }), lookup)).toBe("Nur Betrag und Abstand passen (4 Tage auseinander). Kein weiteres Merkmal: Prüfe Gegenseite und Zweck selbst.");
+        expect(reasonOf(of({ rule: null }, {}, { bankDate: "2026-11-01" }), lookup)).toContain("(am selben Tag)");
     });
 });

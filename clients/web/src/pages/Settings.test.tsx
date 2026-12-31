@@ -31,7 +31,7 @@ describe("the settings page", () => {
     });
 
     it("groups the rules by topic and offers to run one", async () => {
-        const rule = (id: number, topicId: number, name: string) => ({ id, topicId, name, query: "rewe", categoryId: null, accountIds: null, extracts: [], edits: [{ op: "set" as const, field: "counterparty" as const, value: "X" }], link: null, create: null, position: 0, active: true, hits: 2, wins: 2 });
+        const rule = (id: number, topicId: number, name: string) => ({ id, topicId, name, query: "rewe", categoryId: null, accountIds: null, extracts: [], edits: [{ op: "set" as const, field: "counterparty" as const, value: "X" }], link: null, create: null, supplied: null, position: 0, active: true, hits: 2, wins: 2 });
         const topic = (id: number, name: string, mode: "first" | "all", active = true) => ({ id, name, mode, active, position: id });
         fakeApi({ listRules: [rule(1, 2, "Kürzen")], listRuleTopics: [topic(1, "Kategorien", "first"), topic(2, "Texte", "all")] });
         await renderApp("/settings?tab=rules");

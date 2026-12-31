@@ -954,8 +954,9 @@ export const rules: Rule[] = parsedRules.map((r, i) => ({
     accountIds: null,
     extracts: r.actions?.extracts ?? [],
     edits: r.actions?.edits ?? [],
-    link: r.actions?.link ? { query: r.actions.link } : null,
+    link: r.actions?.link ? { query: r.actions.link, several: "none" } : null,
     create: r.actions?.create ? { accountId: r.actions.create, matchQuery: null } : null,
+    supplied: null,
     topicId: 1,
     position: i,
     active: true,
@@ -1022,7 +1023,7 @@ function counterOf(t: Transaction, link: RuleResult["link"]): RuleCounterMatch |
 }
 
 /** The sample in the rule form, worked out as the server does. */
-export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
+export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied" | "hits" | "wins"> & { ruleId?: number }): RuleTestResult {
     const own = draft.ruleId === undefined ? -1 : rules.findIndex((r) => r.id === draft.ruleId);
     const upper = compileTopics(ruleTopics, own < 0 ? rules : rules.slice(0, own));
     const compiled = compileRule({ ...draft, id: draft.ruleId ?? 0, categoryId: draft.categoryId ?? (draft.edits.length || draft.link || draft.create ? null : 0) });
@@ -1463,7 +1464,7 @@ export function paypalTemplates(accountId: number): PaypalTemplates {
                 create: { accountId, matchQuery: PAID_SEARCH },
                 gap: "accounts",
             },
-            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" }, create: null, gap: null },
+            { key: "payouts", name: `${name}: Auszahlungen`, query: 'umsatzart:"Auszahlung auf Bankkonto"', accountIds: [accountId], extracts: [], link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8", several: "none" as const }, create: null, gap: null },
         ],
         rules: rules.filter((r) => r.create?.accountId === accountId).map((r) => r.id),
     };
@@ -1701,10 +1702,14 @@ export function searchBanks(q: string) {
 
 export const counterLinkSummary = {
     auto: transactions.filter((t) => isAutoLinked(t.counter)).length / 2,
+    rules: [],
     manual: 0,
     created: transactions.filter((t) => t.counter?.made === "self" && settlementOf(t) === null).length,
     settled: transactions.filter((t) => settlementOf(t) === "entry").length,
 };
+
+/** The supplied rule that finds the pairs of the preview. */
+const IBAN_RULE = { id: 9001, name: "Umbuchung mit IBAN" };
 
 export function counterLinks() {
     const side = (t: Transaction) => ({
@@ -1720,14 +1725,14 @@ export function counterLinks() {
         reference: "",
         categoryId: t.categoryId,
     });
-    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), feature: "iban" as const, sure: true }));
+    const sure = unlinked.map(([out, back]) => ({ key: `${out.id}-${back.id}`, out: side(out), in: side(back), rule: IBAN_RULE, sure: true }));
     // Two transfers of one amount around one credit
     const [a, b] = [unlinked[0]![0], unlinked[0]![1]];
     const open = [-1, -3].map((days, i) => ({
         key: `open-${i}`,
         out: { ...side(a), transactionId: 90000 + i, bookingDate: `2026-07-${20 + days}`, bankDate: `2026-07-${20 + days}`, amount: -15000, counterparty: "Tagesgeld", remittance: i ? "Rücklage Auto" : "Rücklage Urlaub" },
         in: { ...side(b), transactionId: 90010, bookingDate: "2026-07-20", bankDate: "2026-07-20", amount: 15000, remittance: "Rücklage" },
-        feature: "iban" as const,
+        rule: IBAN_RULE,
         sure: false,
     }));
     // The extended search: only amount and days fit. Two withdrawals around one deposit in cash, and the card's settlement
@@ -1742,7 +1747,7 @@ export function counterLinks() {
             out: at(90022, GIRO, "2026-07-10", -48735, "Kartenabrechnung", "Abrechnung Kreditkarte 4910 •••• 1234, Juni", "Lastschrift"),
             in: at(90032, CARD, "2026-07-12", 48735, "Ausgleich", "Zahlung erhalten, vielen Dank", "Gutschrift"),
         },
-    ].map((x) => ({ ...x, feature: "amount" as const, sure: false }));
+    ].map((x) => ({ ...x, rule: null, sure: false }));
     const pairs = [...sure, ...open, ...extended].sort((x, y) => (x.out.bookingDate < y.out.bookingDate ? 1 : -1));
     return { pairs, planHash: "fixture" };
 }

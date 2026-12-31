@@ -79,7 +79,7 @@ export function paypalTemplates(db: Db, accountId: number): PaypalTemplates {
             query: `umsatzart:"${PAYOUT_TEXT}"`,
             accountIds: [accountId],
             extracts: [],
-            link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}` },
+            link: { query: `konto:anders gegenseite:paypal abstand>=0 abstand<=${PAYOUT_DAYS}`, several: "none" },
             create: null,
             gap: null,
         },

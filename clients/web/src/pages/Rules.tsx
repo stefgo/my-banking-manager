@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, MoveRight, Pencil, Plus, Search, Trash2, Wand2 } from "lucide-react";
-import { routes, type Rule, type RuleTopic } from "@mbm/shared";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, MoveRight, Pencil, Plus, RotateCcw, Search, Trash2, Wand2 } from "lucide-react";
+import { routes, SUPPLIED_RULES, type Rule, type RuleTopic } from "@mbm/shared";
 import { call } from "../lib/api";
 import { useAction, useRules, useRuleTopics } from "../lib/queries";
 import { plural } from "../lib/format";
@@ -72,6 +72,8 @@ export function RulesTab() {
         if (next) order(topicId, next);
         endDrag();
     };
+    const missing = SUPPLIED_RULES.filter((k) => !rules.some((r) => r.supplied === k)).length;
+    const restore = () => void action.run(() => call(routes.restoreRules), { topics: ["rules"], ok: missing === 1 ? "Regel wiederhergestellt" : "Regeln wiederhergestellt" });
     const toggle = (id: number) => {
         const next = new Set(closed);
         if (!next.delete(id)) next.add(id);
@@ -187,6 +189,14 @@ export function RulesTab() {
                         </section>
                     );
                 })}
+            {rulesQuery.isSuccess && missing > 0 && (
+                <p className="muted small rules-note">
+                    {missing === 1 ? "Eine mitgelieferte Regel" : "Die mitgelieferten Regeln"} für Umbuchungen zwischen deinen Konten {missing === 1 ? "fehlt" : "fehlen"}.{" "}
+                    <button type="button" className="link" onClick={restore}>
+                        <Ic icon={RotateCcw} size={13} /> Wiederherstellen
+                    </button>
+                </p>
+            )}
         </>
     );
 }

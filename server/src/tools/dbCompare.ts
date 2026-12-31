@@ -33,7 +33,7 @@ interface Facts {
     title: string;
     before: Parts;
     after: Parts;
-    /** Keys only the state after has are no difference (new tables in sqlite_sequence, entries of the migrations in the log, copied groups). */
+    /** Keys only the state after has are no difference (new tables in sqlite_sequence, entries of the migrations in the log, copied groups, supplied rules). */
     ignoreNew?: boolean;
 }
 
@@ -109,7 +109,7 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
             const out: Parts = new Map();
             for (const r of t.rows) {
                 // The counter of a table that went (0044: balance_history) moved with its rows; copied trees took ids (0062)
-                if (name === "sqlite_sequence" && (r.name === "account_groups" || !(before.has(String(r.name)) && after.has(String(r.name))))) continue;
+                if (name === "sqlite_sequence" && (["account_groups", "rules"].includes(String(r.name)) || !(before.has(String(r.name)) && after.has(String(r.name))))) continue;
                 const p = name === "transactions" ? account(r.account_id) : "";
                 let rows = out.get(p);
                 if (!rows) out.set(p, (rows = new Map()));
@@ -117,7 +117,7 @@ function tableFacts(before: Map<string, Table>, after: Map<string, Table>): Fact
             }
             return out;
         };
-        facts.push({ title: `Tabelle ${name}`, before: parts(b), after: parts(a), ignoreNew: ["sqlite_sequence", "activity_log", "account_groups"].includes(name) });
+        facts.push({ title: `Tabelle ${name}`, before: parts(b), after: parts(a), ignoreNew: ["sqlite_sequence", "activity_log", "account_groups", "rules"].includes(name) });
     }
     return facts;
 }
@@ -411,7 +411,8 @@ const rulesAfter: Reader = (db) => {
     const known = (doc: RuleDocument) => JSON.parse(accounts.reduce((text, a) => text.replaceAll(`konto:${a.ident}`, `konto:${standIn(a.id)}`), JSON.stringify(doc))) as unknown;
     const refs = db.prepare("SELECT role, category_id AS categoryId, account_id AS accountId FROM rule_refs WHERE rule_id = ? ORDER BY rowid");
     const rows: Rows = new Map();
-    for (const r of readRules(db)) rows.set(json(r.id), json({ position: r.position, active: r.active, doc: known(r.doc), refs: refs.all(r.id) }));
+    // The supplied rules come with 0064
+    for (const r of readRules(db).filter((x) => x.supplied === null)) rows.set(json(r.id), json({ position: r.position, active: r.active, doc: known(r.doc), refs: refs.all(r.id) }));
     return new Map([["", rows]]);
 };
 

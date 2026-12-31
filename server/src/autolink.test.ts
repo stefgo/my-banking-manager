@@ -45,8 +45,8 @@ describe("linking at the fetch", () => {
         if (order !== "giro first") fetched(giro, [out()]);
         const [a] = await only(giro);
         const [b] = await only(savings);
-        expect(a).toMatchObject({ counter: { transactionId: b!.id, made: null, origin: "auto", accountId: savings }, categoryId: null, unread: true });
-        expect(b).toMatchObject({ counter: { transactionId: a!.id, made: null, origin: "auto" }, categoryId: null, unread: true });
+        expect(a).toMatchObject({ counter: { transactionId: b!.id, made: null, origin: "rule", accountId: savings }, categoryId: null, unread: true });
+        expect(b).toMatchObject({ counter: { transactionId: a!.id, made: null, origin: "rule" }, categoryId: null, unread: true });
         expect((await all("ist:autoverknüpft")).map((x) => x.id)).toEqual([a!.id, b!.id].sort((x, y) => x - y));
         expect(await all("ist:verknüpft -ist:autoverknüpft")).toEqual([]);
     });

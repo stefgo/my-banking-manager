@@ -1107,10 +1107,23 @@ components:
             $ref: "#/components/schemas/RuleExtract"
           description: Pieces the actions use, e.g. the shop for the payment search
         link:
-          anyOf:
-            - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
-              $ref: "#/components/schemas/RuleLink"
-            - type: "null"
+          type:
+            - object
+            - "null"
+          properties:
+            query:
+              type: string
+            several:
+              description: "Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near"
+              anyOf:
+                - type: string
+                  enum:
+                    - none
+                    - nearest
+                - type: string
+          required:
+            - query
+            - several
         create:
           anyOf:
             - description: 'The action "Gegenbuchung anlegen": books the opposite amount of the booking the rule wins in this account and links the two'
@@ -1495,9 +1508,17 @@ components:
         query:
           type: string
           maxLength: 200
-          description: "Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders and {name} for extracted values"
+          description: "Search for the other side: the syntax of rules, with betrag:gegen, abstand:…, konto:gleich, konto:anders, iban:gegen, referenz:gegen and {name} for extracted values"
+        several:
+          default: none
+          type: string
+          enum:
+            - none
+            - nearest
+          description: "Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near"
       required:
         - query
+      additionalProperties: false
     RuleTopic:
       type: object
       properties:
@@ -10060,6 +10081,26 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: Pairs MBM linked itself
+                  rules:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        name:
+                          type: string
+                        pairs:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                      required:
+                        - id
+                        - name
+                        - pairs
+                    description: Of those, the pairs of each rule that is still there, most first; the others have none
                   manual:
                     type: integer
                     minimum: -9007199254740991
@@ -10077,6 +10118,7 @@ paths:
                     description: "Bookings settled in the balance: a counter booking MBM made in the same account, by the matcher or (in older entries) by hand"
                 required:
                   - auto
+                  - rules
                   - manual
                   - created
                   - settled
@@ -10249,23 +10291,29 @@ paths:
                             - bookingText
                             - reference
                             - categoryId
-                        feature:
-                          description: "reference: same end-to-end reference, and one side names the other's IBAN; iban: one side names the other's IBAN; amount: only amount and days fit, as in counterCandidates (the extended search)"
-                          anyOf:
-                            - type: string
-                              enum:
-                                - reference
-                                - iban
-                                - amount
-                            - type: string
+                        rule:
+                          type:
+                            - object
+                            - "null"
+                          properties:
+                            id:
+                              type: integer
+                              exclusiveMinimum: 0
+                              maximum: 9007199254740991
+                            name:
+                              type: string
+                          required:
+                            - id
+                            - name
+                          description: "The rule that finds the pair; null: only amount and days fit, as in counterCandidates (the extended search)"
                         sure:
                           type: boolean
-                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search (feature amount)"
+                          description: "The only pair for both bookings: selected by default. Otherwise one of them fits other bookings as well, or the pair comes from the extended search"
                       required:
                         - key
                         - out
                         - in
-                        - feature
+                        - rule
                         - sure
                     description: Newest first
                   planHash:
@@ -11541,8 +11589,18 @@ paths:
                         query:
                           type: string
                           description: Search for the other side
+                        several:
+                          default: none
+                          description: "Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near"
+                          anyOf:
+                            - type: string
+                              enum:
+                                - none
+                                - nearest
+                            - type: string
                       required:
                         - query
+                        - several
                       description: "null: the rule links nothing"
                     create:
                       type:
@@ -11577,6 +11635,14 @@ paths:
                       minimum: -9007199254740991
                       maximum: 9007199254740991
                       description: Place among the rules of its topic
+                    supplied:
+                      description: "Which of the rules MBM comes with it is, also after changes; null: one of the user's own"
+                      anyOf:
+                        - type: string
+                          enum:
+                            - transfer-reference
+                            - transfer-iban
+                        - type: string
                     active:
                       type: boolean
                     hits:
@@ -11665,7 +11731,7 @@ paths:
                 link:
                   default: null
                   anyOf:
-                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
                 create:
@@ -11675,7 +11741,7 @@ paths:
                       $ref: "#/components/schemas/RuleCreate"
                     - type: "null"
                 topicId:
-                  description: "Its topic; missing: that of `before`, else the first one"
+                  description: "Its topic; missing: that of `before`, else the first of mode first"
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
@@ -11733,8 +11799,18 @@ paths:
                       query:
                         type: string
                         description: Search for the other side
+                      several:
+                        default: none
+                        description: "Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near"
+                        anyOf:
+                          - type: string
+                            enum:
+                              - none
+                              - nearest
+                          - type: string
                     required:
                       - query
+                      - several
                     description: "null: the rule links nothing"
                   create:
                     type:
@@ -11769,6 +11845,14 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: Place among the rules of its topic
+                  supplied:
+                    description: "Which of the rules MBM comes with it is, also after changes; null: one of the user's own"
+                    anyOf:
+                      - type: string
+                        enum:
+                          - transfer-reference
+                          - transfer-iban
+                      - type: string
                   active:
                     type: boolean
                   hits:
@@ -11860,7 +11944,7 @@ paths:
                     $ref: "#/components/schemas/RuleEdit"
                 link:
                   anyOf:
-                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
                 create:
@@ -11919,8 +12003,18 @@ paths:
                       query:
                         type: string
                         description: Search for the other side
+                      several:
+                        default: none
+                        description: "Where several bookings fit. none: links nothing. nearest: the one on the nearest day, as long as no other is as near"
+                        anyOf:
+                          - type: string
+                            enum:
+                              - none
+                              - nearest
+                          - type: string
                     required:
                       - query
+                      - several
                     description: "null: the rule links nothing"
                   create:
                     type:
@@ -11955,6 +12049,14 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: Place among the rules of its topic
+                  supplied:
+                    description: "Which of the rules MBM comes with it is, also after changes; null: one of the user's own"
+                    anyOf:
+                      - type: string
+                        enum:
+                          - transfer-reference
+                          - transfer-iban
+                      - type: string
                   active:
                     type: boolean
                   hits:
@@ -12023,6 +12125,36 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /api/rules/restore:
+    post:
+      operationId: restoreRules
+      summary: Make deleted rules MBM comes with anew
+      tags:
+        - Categories
+      security:
+        - session: []
+        - device: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  restored:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
+                    description: Supplied rules made anew; those still there stay as they are
+                required:
+                  - restored
+        default:
+          description: Error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /api/rules/order:
     put:
       operationId: orderRules
@@ -12040,7 +12172,7 @@ paths:
               type: object
               properties:
                 topicId:
-                  description: "The topic to order; missing: the first one"
+                  description: "The topic to order; missing: the first of mode first"
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
@@ -12332,7 +12464,7 @@ paths:
                 link:
                   default: null
                   anyOf:
-                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the only other booking its search finds'
+                    - description: 'The action "Mit Gegenbuchung verknüpfen": links the booking the rule wins to the other booking its search finds'
                       $ref: "#/components/schemas/RuleLink"
                     - type: "null"
                 create:
@@ -12347,7 +12479,7 @@ paths:
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
                 topicId:
-                  description: "The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first one"
+                  description: "The topic the draft goes to, at its end unless ruleId is there already; missing: that of ruleId, else the first of mode first"
                   type: integer
                   exclusiveMinimum: 0
                   maximum: 9007199254740991
@@ -12488,7 +12620,7 @@ paths:
                                 - amount
                                 - counterparty
                                 - remittance
-                              description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                              description: The other side when the rule links one; null when none fits or it stays open which
                           required:
                             - matches
                             - other
@@ -12557,7 +12689,7 @@ paths:
                                     - amount
                                     - counterparty
                                     - remittance
-                                  description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                                  description: The other side when the rule links one; null when none fits or it stays open which
                               required:
                                 - matches
                                 - other
@@ -12766,7 +12898,7 @@ paths:
                                 - amount
                                 - counterparty
                                 - remittance
-                              description: The other side when there is exactly one and no other booking finds it as well; nothing is linked otherwise
+                              description: The other side when the rule links one; null when none fits or it stays open which
                           required:
                             - matches
                             - other

@@ -95,7 +95,7 @@ describe("the rule drafts", () => {
                 query: 'umsatzart:"Auszahlung auf Bankkonto"',
                 accountIds: [paypal],
                 extracts: [],
-                link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8" },
+                link: { query: "konto:anders gegenseite:paypal abstand>=0 abstand<=8", several: "none" },
                 create: null,
                 gap: null,
             },
@@ -120,7 +120,7 @@ describe("the rule drafts", () => {
 });
 
 describe("a new rule in front of others", () => {
-    const order = async () => (await api<Rule[]>("GET", "/api/rules")).body.map((r) => r.name);
+    const order = async () => (await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null).map((r) => r.name);
 
     it("goes where it is told, or last", async () => {
         const cat = (await api<CategoryList>("GET", "/api/categories")).body.items[0]!.id;

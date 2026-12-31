@@ -17,6 +17,8 @@ const HELP: Block[] = [
             ["abstand:3", "höchstens 3 Tage davor oder danach", "counter"],
             ["abstand>=-2  ·  abstand<=8", "Tage zum Umsatz: negativ davor, positiv danach", "counter"],
             ["konto:gleich  ·  konto:anders", "dasselbe Konto wie der Umsatz / ein anderes", "counter"],
+            ["iban:gegen", "einer nennt die IBAN des anderen Kontos, der andere keine fremde", "counter"],
+            ["referenz:gegen", "beide tragen dieselbe Referenz", "counter"],
             ["zweck:{haendler}  ·  {gegenseite}", "Ausschnitt der Regel, so wie er ist", "counter"],
         ],
     },

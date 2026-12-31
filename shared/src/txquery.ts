@@ -8,7 +8,7 @@
 //
 // The search for the other side of a pair ("counter" mode, the action "Mit Gegenbuchung verknüpfen")
 // has terms relative to the booking a rule hits: betrag:gegen, abstand:5 (abstand>=-2 …),
-// konto:gleich and konto:anders, and {name} for a value the rule extracted.
+// konto:gleich and konto:anders, iban:gegen, referenz:gegen, and {name} for a value the rule extracted.
 
 import { addDaysIso, daysBetween, isValidIsoDate, todayIso } from "./dates.js";
 import type { FundingSource } from "./funding.js";
@@ -64,6 +64,10 @@ export type TxQueryNode =
     | { k: "distance"; op: Cmp | "~"; days: number }
     /** Counter mode: on the account of the booking the rule hit, or on another. */
     | { k: "sameAccount"; same: boolean }
+    /** Counter mode: one of the two names the IBAN of the other's account, and the other names no different one (iban:gegen). */
+    | { k: "ibanOpposite" }
+    /** Counter mode: both carry the same end-to-end reference (referenz:gegen). */
+    | { k: "sameReference" }
     /** Counter mode: a value the rule extracted, searched as it is. */
     | { k: "part"; field: TextField | null; name: string };
 
@@ -105,6 +109,10 @@ export interface TxQueryTarget {
     accountNumber: string;
     /** The ident of the account; only written out in full it is found. "" where it is not known. */
     accountIdent: string;
+    /** The IBAN of the account; only iban:gegen reads it. */
+    accountIban: string;
+    /** The end-to-end reference, "" without a real one; only referenz:gegen reads it. */
+    reference: string;
     bookingDate: string;
     /** The bank's day, before any change by hand; what the distance of a pair counts by. */
     bankDate: string;
@@ -135,6 +143,8 @@ export interface TxQueryRef {
     accountId: number;
     /** Values the rule extracted, by name. */
     values: Readonly<Record<string, string>>;
+    /** The booking itself, for iban:gegen and referenz:gegen; without it they find nothing. */
+    self?: TxQueryTarget;
 }
 
 export interface TxQueryInput {
@@ -163,6 +173,10 @@ export interface TxQueryInput {
     accountNumber: string | null;
     /** Ten digits MBM gave the account (`Account.ident`). */
     accountIdent?: string | null;
+    /** The IBAN of the account, for iban:gegen. */
+    accountIban?: string | null;
+    /** The end-to-end reference, for referenz:gegen. */
+    reference?: string;
     bookingDate: string;
     /** The bank's day where the booking date was changed; default: the booking date. */
     bankDate?: string | null;
@@ -191,6 +205,12 @@ export interface TxQueryInput {
     extra?: string[];
 }
 
+/** An end-to-end reference; "" where the bank says there is none. */
+export function knownReference(s: string): string {
+    const t = s.trim();
+    return t.toUpperCase() === "NOTPROVIDED" ? "" : t;
+}
+
 const compact = (s: string | null) => foldText(s ?? "").replace(/ /g, "");
 
 export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
@@ -210,6 +230,8 @@ export function toTxQueryTarget(t: TxQueryInput): TxQueryTarget {
         accountPath: t.accountPath.map(foldText),
         accountNumber: compact(t.accountNumber),
         accountIdent: t.accountIdent ?? "",
+        accountIban: compact(t.accountIban ?? null),
+        reference: knownReference(t.reference ?? ""),
         bookingDate: t.bookingDate,
         bankDate: t.bankDate || t.bookingDate,
         accountId: t.accountId ?? null,
@@ -251,6 +273,13 @@ export function matchTxQueryAny(node: TxQueryNode | null, targets: readonly TxQu
     }
 }
 
+/** One of the two names the IBAN of the other's account, and the other names no different one. */
+function ibanOpposite(a: TxQueryTarget, b: TxQueryTarget): boolean {
+    const names = (x: TxQueryTarget, y: TxQueryTarget) => x.iban !== "" && x.iban === y.accountIban;
+    const contradicts = (x: TxQueryTarget, y: TxQueryTarget) => x.iban !== "" && y.accountIban !== "" && x.iban !== y.accountIban;
+    return (names(a, b) && !contradicts(b, a)) || (names(b, a) && !contradicts(a, b));
+}
+
 function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: TxQueryTarget, ref?: TxQueryRef): boolean {
     switch (node.k) {
         case "opposite":
@@ -262,6 +291,10 @@ function matchTerm(node: Exclude<TxQueryNode, { k: "and" | "or" | "not" }>, t: T
         }
         case "sameAccount":
             return !!ref && t.accountId !== null && (t.accountId === ref.accountId) === node.same;
+        case "ibanOpposite":
+            return !!ref?.self && ibanOpposite(ref.self, t);
+        case "sameReference":
+            return !!ref?.self && t.reference !== "" && t.reference === ref.self.reference;
         case "part": {
             const value = ref && Object.hasOwn(ref.values, node.name) ? ref.values[node.name]! : "";
             const pattern = foldText(value).trim();
@@ -668,7 +701,8 @@ const CMP_PREFIX = /^(>=|<=|>|<|=)/;
 
 /** Field names only the search for the other side of a pair knows. */
 const DISTANCE_NAMES = new Set(["abstand", "distance"]);
-/** `betrag:gegen`: the opposite amount. */
+const REFERENCE_NAMES = new Set(["referenz", "reference"]);
+/** `betrag:gegen`: the opposite amount; also `iban:gegen` and `referenz:gegen`. */
 const OPPOSITE_VALUES = new Set(["gegen", "opposite"]);
 /** `konto:gleich` and `konto:anders`. */
 const ACCOUNT_VALUES = new Map<string, boolean>([
@@ -825,6 +859,12 @@ class Lexer {
             this.tokens.push({ t: "term", at, node: this.distanceNode(op, this.value(rest, `${name}${op}`, at), at) });
             return;
         }
+        // Any other value is a word as before: purposes do say "Referenz:4711"
+        if (f && !glued && f[2] === ":" && REFERENCE_NAMES.has(f[1]!.toLowerCase()) && OPPOSITE_VALUES.has(foldText(f[3]!))) {
+            if (!this.counter) throw new QueryError(`${w} ${COUNTER_ONLY}`, at);
+            this.tokens.push({ t: "term", at, node: { k: "sameReference" } });
+            return;
+        }
         const field = f ? txQueryField(f[1]!) : undefined;
         if (!f || !field) {
             this.tokens.push({ t: "term", at, node: this.textTerm(null, w, at, false) });
@@ -862,6 +902,11 @@ class Lexer {
         if (field === "amount" && op === ":" && OPPOSITE_VALUES.has(foldText(value).trim())) {
             if (!this.counter) throw new QueryError(`${name}:${value} ${COUNTER_ONLY}`, at);
             this.tokens.push({ t: "term", at, node: { k: "opposite" } });
+            return;
+        }
+        if (field === "iban" && !quoted && OPPOSITE_VALUES.has(foldText(value).trim())) {
+            if (!this.counter) throw new QueryError(`${name}:${value} ${COUNTER_ONLY}`, at);
+            this.tokens.push({ t: "term", at, node: { k: "ibanOpposite" } });
             return;
         }
         if ((field === "amount" || field === "date") && !quoted && /^\{.*\}$/.test(value.trim()) && this.counter) throw new QueryError("Ausschnitte gehen bei betrag, datum und abstand nicht", at);
@@ -1015,6 +1060,21 @@ export function txQueryTerms(input: string, options: TxQueryOptions = {}): TxQue
 export function txQueryHas(node: TxQueryNode | null, kinds: readonly TxQueryNode["k"][]): boolean {
     const walk = (n: TxQueryNode): boolean => kinds.includes(n.k) || (n.k === "and" || n.k === "or" ? n.items.some(walk) : n.k === "not" ? walk(n.item) : false);
     return node !== null && walk(node);
+}
+
+/**
+ * The days from the booking a rule hit within which a search for the other side can find anything,
+ * read from its distances: null where a side is open. Only narrows down what to look at.
+ */
+export function txQueryDays(node: TxQueryNode | null): { from: number | null; to: number | null } {
+    let from = -Infinity;
+    let to = Infinity;
+    for (const n of node?.k === "and" ? node.items : node ? [node] : []) {
+        if (n.k !== "distance") continue;
+        if (n.op === "~" || n.op === ">=" || n.op === ">" || n.op === "=") from = Math.max(from, n.op === "~" ? -n.days : n.days);
+        if (n.op === "~" || n.op === "<=" || n.op === "<" || n.op === "=") to = Math.min(to, n.days);
+    }
+    return { from: from === -Infinity ? null : from, to: to === Infinity ? null : to };
 }
 
 /** The names of the values a search for the other side reads ({name}), each once. */

@@ -7,9 +7,9 @@
 // the server and the web client.
 
 import { partKey, REST_PART, runKeywords, runSeparator } from "./importFormat.js";
-import type { RuleEdit, RuleExtract, RuleSourceField, RuleTopicMode } from "./schemas/banking.js";
+import type { RuleEdit, RuleExtract, RuleLinkSeveral, RuleSourceField, RuleTopicMode } from "./schemas/banking.js";
 import { cleanValue, parsePattern, parseTemplate, renderTemplate, runPattern, type PatternPart, type TemplatePart } from "./textExtract.js";
-import { matchTxQuery, parseTxQuery, txQueryParts, type TxQueryNode, type TxQueryTarget } from "./txquery.js";
+import { matchTxQuery, parseTxQuery, txQueryHas, txQueryParts, type TxQueryNode, type TxQueryTarget } from "./txquery.js";
 
 export const RULE_MAX_EXTRACTS = 5;
 export const RULE_MAX_EDITS = 10;
@@ -48,6 +48,8 @@ export interface RuleDefinition {
 
 export interface RuleLinkDefinition {
     query: string;
+    /** Where the search fits several bookings: "none" links nothing, "nearest" the one on the nearest day; missing: "none". */
+    several?: RuleLinkSeveral;
 }
 
 export interface RuleCreateDefinition {
@@ -89,7 +91,7 @@ export interface RuleResult<R extends RuleDefinition = RuleDefinition> {
     /** Every value the rule found, for the sample in the rule form. */
     values: Record<string, string>;
     /** The search for the other side, with the values it reads; null without the action. */
-    link: { node: TxQueryNode; values: Record<string, string> } | null;
+    link: { node: TxQueryNode; values: Record<string, string>; several: RuleLinkSeveral } | null;
     /** The account a counter booking goes to; null without the action. */
     create: RuleCreateDefinition | null;
     /**
@@ -169,6 +171,7 @@ export function ruleIssues(
         const where = `Aktion ${rule.extracts.length + rule.edits.length + (hasCategory ? 1 : 0) + 1}`;
         const parsed = parseTxQuery(search, { mode: "counter" });
         if (!parsed.ok) issues.push(`${where}: ${parsed.error}`);
+        else if (search !== rule.link?.query && txQueryHas(parsed.query, ["ibanOpposite", "sameReference"])) issues.push(`${where}: iban:gegen und referenz:gegen gehen nur beim Verknüpfen, nicht bei „Zahlung suchen“.`);
         else
             for (const name of txQueryParts(parsed.query)) {
                 if (names.has(name) || (RULE_BUILTIN_VALUES as readonly string[]).includes(name)) continue;
@@ -323,7 +326,7 @@ export function evaluateRule<R extends RuleDefinition>(c: CompiledRule<R>, b: Ru
         counterparty: result("counterparty"),
         remittance: result("remittance"),
         values: Object.fromEntries(named),
-        link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])) } : null,
+        link: c.link ? { node: c.link, values: Object.fromEntries(txQueryParts(c.link).map((n) => [n, value(n)!])), several: c.rule.link?.several ?? "none" } : null,
         create: c.rule.create ?? null,
         paid: paidSearch(c.paid, value),
     };

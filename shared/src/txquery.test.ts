@@ -14,6 +14,7 @@ import {
     txQueryField,
     txQueryParts,
     type TxQueryInput,
+    txQueryDays,
     type TxQueryRef,
     txQueryTerms,
 } from "./txquery.js";
@@ -669,6 +670,42 @@ describe("the search for the other side (counter mode)", () => {
         expect(counter("amount:opposite")).toBe(true);
         expect(counter("betrag:gegen", { ...purchase, amount: 1299 })).toBe(false);
         expect(counter("NICHT betrag:gegen", { ...purchase, amount: -1300 })).toBe(true);
+    });
+
+    it("tells by the IBANs that one names the account of the other", () => {
+        const [OWN, OTHER, FOREIGN] = ["DE02370502990001234567", "DE89370400440532013000", "DE75512108001245126199"];
+        const self = (iban: string | null, accountIban: string | null = OWN) => ({ ...ref, self: toTxQueryTarget({ ...purchase, iban, accountIban }) });
+        const other = (iban: string | null) => ({ ...purchase, accountId: 2, iban, accountIban: OTHER });
+        expect(counter("iban:gegen", other(null), self("DE89 3704 0044 0532 0130 00"))).toBe(true);
+        expect(counter("iban:opposite", other(OWN), self(null))).toBe(true);
+        expect(counter("iban:gegen", other(FOREIGN), self(OTHER))).toBe(false);
+        expect(counter("iban:gegen", other(FOREIGN), self(OTHER, null))).toBe(true);
+        expect(counter("iban:gegen", other(null), self(null))).toBe(false);
+        // Without the booking itself it finds nothing; quoted, it is text
+        expect(counter("iban:gegen", other(OWN))).toBe(false);
+        expect(counter('iban:"gegen"', other(OWN), self(OTHER))).toBe(false);
+    });
+
+    it("compares the end-to-end references", () => {
+        const self = (reference: string) => ({ ...ref, self: toTxQueryTarget({ ...purchase, reference }) });
+        expect(counter("referenz:gegen", { ...purchase, reference: " R1 " }, self("R1"))).toBe(true);
+        expect(counter("reference:opposite", { ...purchase, reference: "r1" }, self("R1"))).toBe(false);
+        for (const none of ["", "NOTPROVIDED", "notprovided "]) expect(counter("referenz:gegen", { ...purchase, reference: none }, self(none))).toBe(false);
+        // Any other value is a word, here and in a search
+        expect(counter("referenz:4711", { ...purchase, remittance: "Referenz:4711" })).toBe(true);
+        for (const q of ["iban:gegen", "referenz:gegen"]) expect(parseTxQuery(q)).toMatchObject({ ok: false, error: expect.stringContaining("nur in der Suche der Gegenseite") });
+    });
+
+    it("tells the days a search can reach", () => {
+        const days = (q: string) => {
+            const r = parseTxQuery(q, { mode: "counter" });
+            return r.ok ? txQueryDays(r.query) : null;
+        };
+        expect(days("abstand:5")).toEqual({ from: -5, to: 5 });
+        expect(days("konto:anders abstand>=-2 abstand<=8")).toEqual({ from: -2, to: 8 });
+        expect(days("abstand>1")).toEqual({ from: 1, to: null });
+        expect(days("abstand:5 ODER konto:anders")).toEqual({ from: null, to: null });
+        expect(days("-abstand:5 konto:anders")).toEqual({ from: null, to: null });
     });
 
     it("counts the distance in days from the booking, by the bank's day", () => {

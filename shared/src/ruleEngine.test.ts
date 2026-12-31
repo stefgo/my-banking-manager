@@ -115,6 +115,8 @@ describe("the create action", () => {
         const create = { accountId: 7 };
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create })).toEqual([]);
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: null })).toEqual(["Die Regel braucht mindestens eine Aktion."]);
+        for (const matchQuery of ["iban:gegen", "betrag:gegen referenz:gegen"])
+            expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create: { ...create, matchQuery } })).toEqual([expect.stringContaining("gehen nur beim Verknüpfen")]);
         expect(ruleIssues({ categoryId: null, extracts: [], edits: [], create, link: { query: "betrag:gegen" } })).toEqual(["Eine Regel legt die Gegenbuchung entweder an oder verknüpft sie, nicht beides."]);
         expect(first([rule("zweck:einkauf", { categoryId: 3, create })])).toMatchObject({ categoryId: 3, create, link: null });
         expect(first([rule("zweck:einkauf", { categoryId: 3 })])?.create).toBeNull();

@@ -9,6 +9,7 @@ import { runAccountFunding } from "./services/funding.js";
 
 const GIRO = "DE02370502990001234567";
 const SAVINGS = "DE89370400440532013000";
+const IBAN_RULE = "Umbuchung mit IBAN";
 
 let t: TestApp;
 let api: Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -48,7 +49,7 @@ describe("preview", () => {
         db().prepare("INSERT INTO transaction_edits (transaction_id, field, value, source) VALUES (?, 'counterparty', 'Mein Tagesgeld', 'manual')").run(c);
         const before = db().prepare("SELECT * FROM transactions_full ORDER BY id").all();
         const { pairs } = await preview();
-        expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([[`${c}-${d}`, "iban", true], [`${a}-${b}`, "iban", true]]);
+        expect(pairs.map((p) => [p.key, p.rule?.name ?? null, p.sure])).toEqual([[`${c}-${d}`, IBAN_RULE, true], [`${a}-${b}`, IBAN_RULE, true]]);
         expect(pairs[0]).toMatchObject({
             out: { transactionId: c, accountId: giro, bookingDate: "2026-11-01", amount: -700, counterparty: "Mein Tagesgeld", iban: SAVINGS, bookingText: "", categoryId: null },
             in: { transactionId: d, accountId: savings, amount: 700, counterparty: "Giro", iban: null },
@@ -112,9 +113,9 @@ describe("extended search", () => {
         const moved = book(savings, "2026-12-01", 2000, { record_amount: 2000, record_date: "2026-09-29" });
         expect(await keys()).toEqual([]);
         const { pairs } = await preview("?days=3");
-        expect(pairs.map((p) => [p.key, p.feature, p.sure])).toEqual([
-            [`${a}-${moved}`, "amount", false],
-            [`${a}-${b}`, "amount", false],
+        expect(pairs.map((p) => [p.key, p.rule?.name ?? null, p.sure])).toEqual([
+            [`${a}-${moved}`, null, false],
+            [`${a}-${b}`, null, false],
         ]);
         expect(await keys("?days=2")).toEqual([`${a}-${moved}`]);
     });
@@ -126,11 +127,11 @@ describe("extended search", () => {
         const [c1, c2, d] = [out("2026-11-01", -700), out("2026-11-03", -700), into("2026-11-02", 700)];
         book(cash, "2026-11-02", -700);
         book(cash, "2026-11-02", 700);
-        const pairs = (await preview("?days=7")).pairs.map((p) => [p.key, p.feature]);
+        const pairs = (await preview("?days=7")).pairs.map((p) => [p.key, p.rule?.name ?? null]);
         expect(pairs).toEqual([
-            [`${c2}-${d}`, "iban"],
-            [`${c1}-${d}`, "iban"],
-            [`${a}-${b}`, "iban"],
+            [`${c2}-${d}`, IBAN_RULE],
+            [`${c1}-${d}`, IBAN_RULE],
+            [`${a}-${b}`, IBAN_RULE],
         ]);
     });
 
@@ -206,7 +207,7 @@ describe("linking", () => {
 
 describe("summary", () => {
     it("counts the pairs of each kind once", async () => {
-        expect(await summary()).toEqual({ auto: 0, manual: 0, created: 0, settled: 0 });
+        expect(await summary()).toEqual({ auto: 0, rules: [], manual: 0, created: 0, settled: 0 });
         out("2026-10-01");
         into("2026-10-02");
         await apply({ planHash: (await preview()).planHash });
@@ -219,6 +220,6 @@ describe("summary", () => {
         setBankBalance(db(), giro, 0, "2026-11-20");
         book(giro, "2026-01-03", -30, { declined: "rejected" });
         runAccountFunding(db(), giro);
-        expect(await summary()).toEqual({ auto: 1, manual: 1, created: 1, settled: 1 });
+        expect(await summary()).toEqual({ auto: 1, rules: [{ id: expect.any(Number), name: IBAN_RULE, pairs: 1 }], manual: 1, created: 1, settled: 1 });
     });
 });

@@ -1,6 +1,6 @@
 // A booking as the rules see it, built in the client (same as the server's querytarget.ts).
 
-import { compileTopics, evaluateTopics, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleTopic, type Transaction } from "@mbm/shared";
+import { compileTopics, defaultTopic, evaluateTopics, toTxQueryTarget, type Account, type AccountGroup, type Rule, type RuleBooking, type RuleTopic, type Transaction } from "@mbm/shared";
 import { categoryAncestors, type CategoryIndex } from "./tree";
 
 /** The number `konto:` finds an account by besides its names: the IBAN, or what the bank has instead. */
@@ -56,10 +56,10 @@ export function ruleBooking(tx: Transaction, accounts: Account[]): RuleBooking {
     };
 }
 
-/** Where a remembered category goes: the first topic that is on and has a rule with a category, else the first that is on. */
+/** Where a remembered category goes: the first topic that is on and has a rule with a category, else where a new rule goes among those that are on. */
 export function categoryTopic(rules: readonly Rule[], topics: readonly RuleTopic[]): RuleTopic | undefined {
     const on = topics.filter((t) => t.active);
-    return on.find((t) => rules.some((r) => r.topicId === t.id && r.categoryId !== null)) ?? on[0] ?? topics[0];
+    return on.find((t) => rules.some((r) => r.topicId === t.id && r.categoryId !== null)) ?? defaultTopic(on) ?? topics[0];
 }
 
 /**

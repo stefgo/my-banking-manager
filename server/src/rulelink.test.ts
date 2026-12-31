@@ -136,7 +136,7 @@ describe("at the fetch", () => {
         expect((await on(visa)).find((x) => x.counter !== null)).toMatchObject({ amount: 81240 });
     });
 
-    it("lets a rule further up win and leaves the fixed features first", async () => {
+    it("lets a rule further up win, the supplied ones first", async () => {
         const other = (await api<{ id: number }>("POST", "/api/categories", { name: "Karte", parentId: null, icon: "coffee", color: "blue" })).body.id;
         const upper = await addRule({ query: "zweck:visa", categoryId: other });
         await addRule(card);
@@ -150,7 +150,7 @@ describe("at the fetch", () => {
         fetched(giro, [bank({ bookingDate: "2026-11-20", amount: -1000, counterpartyName: "Tagesgeld", counterpartyIban: SAVINGS })]);
         fetched(savings, [bank({ bookingDate: "2026-11-20", amount: 1000, counterpartyName: "Giro" })]);
         const moved = (await on(savings))[0]!;
-        expect(moved).toMatchObject({ counter: { origin: "auto", rule: null } });
+        expect(moved).toMatchObject({ counter: { origin: "rule", rule: { name: "Umbuchung mit IBAN" } } });
     });
 
     it("keeps a pair when its rule goes, and links no pair again that was taken apart", async () => {

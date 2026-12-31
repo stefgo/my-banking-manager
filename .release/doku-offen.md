@@ -11,3 +11,6 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 - Regeln: Themen mit Einstellung, Schalter, Ziehen, „Thema ausführen“, Zeile „Thema“ im Formular (guide/kategorien-regeln.md, guide/einstellungen.md; Bilder einstellungen-regeln, einstellungen-regel-gegenbuchung, einstellungen-regel-anlegen, einstellungen-regel-bearbeiten; fixtures.ts mit mehreren Themen)
 - development.md: Reihenfolge der Regeln je Thema (evaluateTopics), wo dort „erste passende Regel“ steht
+- Regeln: Thema „Umbuchungen“ mit mitgelieferten Regeln, „Bei mehreren Treffern“, `iban:gegen`, `referenz:gegen`, Wiederherstellen (guide/kategorien-regeln.md, Suchsyntax, guide/umsaetze.md; Bilder einstellungen-regeln, einstellungen-regel-gegenbuchung; fixtures.ts mit dem Thema)
+- Umsätze verknüpfen und Einstellungen → Verknüpfungen: Regel je Paar, Zahl je Regel, „Ohne Regel“ (guide/einstellungen.md, Bilder der beiden Seiten, fixtures.ts counterLinkSummary)
+- development.md: Ablauf beim Abruf (counterByRules, planCounters in rulelink.ts statt fester Merkmale)
