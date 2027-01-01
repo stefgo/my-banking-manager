@@ -109,7 +109,8 @@ Auflösung endet.
 
 Was ein Abruf von der Bank bringt, ist für alle Benutzer mit Zugriff auf das Konto **neu**; was jemand
 importiert, für alle anderen davon. Neue Umsätze haben einen Punkt, und ihre Anzahl steht an „Umsätze“ in der Seitenleiste
-und an jedem Konto.
+an jedem Konto und an jeder Kontogruppe. Eine Gruppe zählt die Umsätze aller Konten darin zusammen, auch in ihren
+Untergruppen.
 
 Ein Umsatz gilt als gelesen, sobald du seine Details öffnest. Von Hand geht das mit
 **Als neu markieren** unter **Weitere** in den Details, mit „Gelesen“ / „Als neu“ für mehrere ausgewählte Umsätze

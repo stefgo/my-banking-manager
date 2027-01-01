@@ -36,7 +36,11 @@ unterstützt“.
 **Nur Euro:** MBM führt bei jedem Bankzugang nur Konten in Euro. Einzelne Umsätze in einer anderen Währung auf
 einem Euro-Konto lässt der Abruf aus und nennt ihre Anzahl.
 
-Unter **Einstellungen → Konten** steht jeder Bankzugang als Karte: deine Anmeldung mit Status und
+Unter **Einstellungen → Konten** steht jeder Bankzugang als Karte, anfangs eingeklappt. Der Kopf zeigt dann, ob
+der Abruf bereit ist, wann du zuletzt abgerufen hast und wie viele Konten dazugehören. Die Offline-Konten stehen
+ebenso in einer Karte darunter, ganz unten das BLZ-Verzeichnis der Bundesbank.
+
+Ein Klick auf den Kopf klappt die Karte auf: deine Anmeldung mit Status und
 wann du zuletzt abgerufen hast, für Verwalter die Anmeldungen der anderen Benutzer, und die Konten. Alles, was abruft,
 ist ein Symbol in einer Spalte: im Kopf der Karte für den ganzen Bankzugang, in der Zeile eines Kontos
 für dieses Konto und bei „Weitere Konten bei der Bank“ für die **Kontenliste** der Bank
@@ -56,12 +60,12 @@ dem Knopf **Alle abrufen** unten links heraus, etwa einen, der bei jedem Abruf e
 verlangt. Deine Anmeldung zeigt dann „nicht bei ‚Alle abrufen‘“. Über das Abruf-Symbol des
 Bankzugangs, eine Kontogruppe oder ein einzelnes Konto rufst du ihn weiter ab. Nach einer
 ausgeführten [Überweisung](ueberweisen.md) ruft MBM das Konto eines solchen Zugangs nicht von selbst ab. Ist keiner deiner
-Bankzugänge mehr dabei, verschwindet der Knopf. Ein Knopf erscheint nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
+Bankzugänge mehr dabei, verschwindet der Knopf. In der aufgeklappten Karte erscheint ein Knopf nur, wenn etwas zu tun ist, etwa „Anmeldung hinzufügen“ oder „Freigabe
 erneuern“.
 
-![Einstellungen, Konten: Status, Bankzugang mit Anmeldungen und Konten, Offline-Konten](../assets/screenshots/einstellungen-konten-dark.png)
+![Einstellungen, Konten: ein aufgeklappter Bankzugang mit Anmeldungen und Konten, die übrigen eingeklappt mit Status im Kopf](../assets/screenshots/einstellungen-konten-dark.png)
 
-*Einstellungen → Konten: Status der Kontoabfrage, der Bankzugang mit den Anmeldungen der Benutzer und seinen Konten, darunter die Offline-Konten.*
+*Einstellungen → Konten: ein aufgeklappter Bankzugang mit den Anmeldungen der Benutzer und seinen Konten, darunter eingeklappt die übrigen und die Offline-Konten.*
 
 ### Mehrere Zugänge bei derselben Bank
 
@@ -172,11 +176,11 @@ dieses Konto, sagt es dir und holt die übrigen trotzdem.
 ### Freigabe erneuern
 
 Eine Freigabe gilt höchstens so lange, wie die Bank erlaubt, bei PayPal **180 Tage**. Unter
-Einstellungen → Konten steht beim Bankzugang „Freigabe bis …“, bei mehreren Freigaben stattdessen nur bei jedem Konto
+Einstellungen → Konten steht beim aufgeklappten Bankzugang „Freigabe bis …“, bei mehreren Freigaben stattdessen nur bei jedem Konto
 seine eigene. Zwei Wochen vor dem Ende weist MBM
 darauf hin. Ist die Freigabe abgelaufen oder hast du sie bei der Bank widerrufen, steht dort
 „Freigabe bei der Bank nötig“. **Freigabe erneuern** wiederholt nur Schritt 4; Konten und Umsätze
-bleiben. Als Knopf steht es beim Bankzugang, sobald die Freigabe bald endet, sonst im Menü „…“ des
+bleiben. Als Knopf steht es beim aufgeklappten Bankzugang, sobald die Freigabe bald endet, sonst im Menü „…“ des
 Bankzugangs und im Abruf.
 
 Hast du mehrere Konten bei der Bank freigegeben, meldest du dich beim Erneuern mit dem Konto an,

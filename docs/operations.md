@@ -505,7 +505,7 @@ Vor dem Veröffentlichen prüft der Build jedes Image auf bekannte Schwachstelle
   Link steht (etwa alle drei Monate), prüft sie und legt sie als `/data/blz.json` ab, lesbar
   formatiert und unverschlüsselt (öffentliche Daten). Die Bundesbank sieht dabei nur die Adresse
   des Servers. Schlägt etwas fehl, bleibt der bisherige Stand. Stand und letzte Prüfung zeigt
-  *Einstellungen → Status der Kontoabfrage*, dort auch „Jetzt prüfen“.
+  *Einstellungen → Konten* ganz unten, dort auch „Jetzt prüfen“.
   - Abschalten: `bankDirectoryUpdate: false` bzw. `MBM_BANK_DIRECTORY_UPDATE=false`. Dann gilt die
     mitgelieferte Kopie `server/data-static/blz.json`; erneuern mit
     `npm run blz -- <blz-aktuell-txt-data.txt>`.

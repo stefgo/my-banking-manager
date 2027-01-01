@@ -270,7 +270,7 @@ const SHOTS: Shot[] = [
             await page.locator("#tr-exec").waitFor();
         },
     },
-    { name: "einstellungen-konten", route: "/settings?tab=accounts", themes: ["dark"] },
+    { name: "einstellungen-konten", route: "/settings?tab=accounts", themes: ["dark"], prepare: (page) => openAccess(page, "Sparkasse") },
     {
         name: "konto-hinzufuegen",
         route: "/settings?tab=accounts",
@@ -363,6 +363,7 @@ const SHOTS: Shot[] = [
         viewport: { width: 1200, height: 820 },
         prepare: async (page) => {
             // "Regeln für PayPal …" sits in the "…" menu of the account (the access of the same name has one before it)
+            await openAccess(page, "PayPal");
             await page.getByRole("region", { name: "PayPal" }).getByRole("button", { name: "Aktionen für „PayPal“" }).last().click();
             await page.getByRole("menuitem", { name: "Regeln für PayPal …" }).click();
             await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).waitFor();
@@ -376,6 +377,7 @@ const SHOTS: Shot[] = [
         prepare: async (page) => {
             // The draft for the direct debits: the caret after mandat:, the mandates suggested
             // "Regeln für PayPal …" sits in the "…" menu of the account (the access of the same name has one before it)
+            await openAccess(page, "PayPal");
             await page.getByRole("region", { name: "PayPal" }).getByRole("button", { name: "Aktionen für „PayPal“" }).last().click();
             await page.getByRole("menuitem", { name: "Regeln für PayPal …" }).click();
             await page.getByRole("button", { name: /Lastschriften vom Girokonto/ }).click();
@@ -462,6 +464,11 @@ async function openTopics(page: Page): Promise<void> {
     const closed = page.locator(".topic-name[aria-expanded=false]");
     await closed.first().waitFor();
     while (await closed.count()) await closed.first().click();
+}
+
+/** Unfolds the card of a bank access in the settings; they start folded. */
+async function openAccess(page: Page, name: string): Promise<void> {
+    await page.getByRole("region", { name }).getByRole("button", { name, exact: true }).click();
 }
 
 /** The "…" of the rule with this query. */
