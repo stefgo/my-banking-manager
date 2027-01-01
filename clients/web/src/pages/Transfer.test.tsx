@@ -255,3 +255,53 @@ describe("a rebooking", () => {
         expect(within(form).queryByRole("radiogroup", { name: "An Konto" })).toBeNull();
     });
 });
+
+describe("the search of the history", () => {
+    const field = () => screen.findByRole("searchbox", { name: "Überweisungen durchsuchen" });
+    const history = () => screen.getByRole("region", { name: "Verlauf" });
+
+    function historyServer() {
+        const all = Array.from({ length: 30 }, (_, i) => transfer({ id: 30 - i, accountId: 1, payeeName: i === 29 ? "Alte Miete" : `Person ${i}`, amount: 1000 + i, status: i === 3 ? "rejected" : "executed" }));
+        return fakeApi({
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 })],
+            transferAccounts: [GIRO],
+            listTransfers: (req) => {
+                const offset = Number(req.query.get("offset") ?? 0);
+                return all.slice(offset, offset + Number(req.query.get("limit")));
+            },
+        });
+    }
+
+    it("finds a transfer that was not loaded yet, and shows all again once cleared", async () => {
+        historyServer();
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        const input = await field();
+        expect(within(history()).queryByText("Alte Miete")).toBeNull();
+        await user.type(input, "miete");
+        expect(await within(history()).findByText("Alte Miete")).toBeTruthy();
+        expect(within(history()).queryByText("Person 0")).toBeNull();
+        await user.keyboard("{Escape}");
+        expect(await within(history()).findByText("Person 0")).toBeTruthy();
+    });
+
+    it("finds by state and amount and says when nothing fits", async () => {
+        historyServer();
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        const input = await field();
+        await user.type(input, "abgelehnt =10,03");
+        await waitFor(() => expect(within(history()).queryByText("Person 0")).toBeNull());
+        expect(within(history()).getByText("Person 3")).toBeTruthy();
+        await user.clear(input);
+        await user.type(input, "gibtesnicht");
+        expect(await within(history()).findByText("Keine Treffer")).toBeTruthy();
+    });
+
+    it("refuses what only bookings have", async () => {
+        historyServer();
+        await renderApp("/transfer");
+        await userEvent.setup().type(await field(), "kat:Haushalt");
+        expect(await screen.findByText(/kategorie: geht bei Überweisungen nicht/)).toBeTruthy();
+    });
+});
