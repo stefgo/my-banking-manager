@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useMemo } from "react";
-import { Folder } from "lucide-react";
+import { CircleCheck, Folder } from "lucide-react";
 import { dateBounds, DEFAULT_SETTINGS, matchTxQuery, rangeBounds, todayIso, txQueryHas, type Transfer, type TransferFilter } from "@mbm/shared";
 import { dateText, dayLabel, marginDay, monthYearLong } from "../../lib/format";
 import { saveSetting, useAccounts, useGroups, useSettings } from "../../lib/queries";
 import { cleanFilter } from "../../lib/search";
-import { kindLabel, STATUS_LABEL } from "../../lib/transfer";
+import { inStates, kindLabel, STATE_OPTIONS, STATUS_LABEL } from "../../lib/transfer";
 import { localDate, statusToneOf, transferTarget } from "../../lib/transferForm";
 import { accountsInScope } from "../../lib/tree";
 import { ui, useUi } from "../../lib/ui";
@@ -12,6 +12,7 @@ import { useQueryField } from "../../lib/useQueryField";
 import { Amt, Button, Empty, Parts } from "../../components/common";
 import { Ic } from "../../components/icons";
 import { RangeFilter, Removable } from "../../components/ListFilters";
+import { MultiChoice } from "../../components/pickers";
 import { QueryField } from "../../components/QueryField";
 import { ScopePicker } from "../../components/ScopePicker";
 import { Status } from "../../components/Status";
@@ -42,18 +43,18 @@ export function History({ transfers, hasMore, loadingMore, failed, loadMore }: {
     const { query } = search;
     // The filters belong to the user and are kept in the profile; the search text is not
     const saved = useSettings()?.transferFilter ?? DEFAULT_SETTINGS.transferFilter;
-    const { range } = saved;
+    const { range, states } = saved;
     // A saved account or group that is gone filters nothing
     const scope = useMemo(() => {
         if (!accountData || !groups) return saved.scope;
         const known = { accounts: new Set(accountData.map((a) => a.id)), groups: new Set(groups.map((g) => g.id)), categories: new Set<number>() };
         return cleanFilter({ scope: saved.scope }, known).scope ?? "all";
     }, [saved.scope, accountData, groups]);
-    const setFilter = (patch: Partial<TransferFilter>) => void saveSetting("transferFilter", { scope, range, ...patch });
+    const setFilter = (patch: Partial<TransferFilter>) => void saveSetting("transferFilter", { scope, states, range, ...patch });
     // A date condition in the search replaces the range filter, as with the transactions
     const dateInSearch = txQueryHas(query, ["date"]);
     const span = useMemo(() => (dateInSearch ? dateBounds(query) : undefined), [dateInSearch, query]);
-    const filtersSet = scope !== "all" || range !== "all";
+    const filtersSet = scope !== "all" || states.length > 0 || range !== "all";
     const searching = search.text.trim() !== "";
     const active = search.active || filtersSet;
     const today = todayIso();
@@ -64,9 +65,9 @@ export function History({ transfers, hasMore, loadingMore, failed, loadMore }: {
         return transfers.filter((t) => {
             const target = targets.get(t.id)!;
             const day = target.bookingDate;
-            return (!picked || picked.has(t.accountId)) && (!from || day >= from) && (!to || day <= to) && matchTxQuery(query, target);
+            return (!picked || picked.has(t.accountId)) && inStates(t.status, states) && (!from || day >= from) && (!to || day <= to) && matchTxQuery(query, target);
         });
-    }, [transfers, query, targets, scope, groups, accountData, dateInSearch, range, today]);
+    }, [transfers, query, targets, scope, groups, accountData, dateInSearch, range, states, today]);
     const resetAll = () => {
         search.setText("");
         if (filtersSet) setFilter(DEFAULT_SETTINGS.transferFilter);
@@ -85,6 +86,9 @@ export function History({ transfers, hasMore, loadingMore, failed, loadMore }: {
                 <div className="filters" role="group" aria-label="Filter">
                     <Removable label="Kontofilter" onClear={scope !== "all" ? () => setFilter({ scope: "all" }) : undefined}>
                         <ScopePicker value={scope} onChange={(v) => setFilter({ scope: v })} icon={<Ic icon={Folder} size={15} />} />
+                    </Removable>
+                    <Removable label="Statusfilter" onClear={states.length > 0 ? () => setFilter({ states: [] }) : undefined}>
+                        <MultiChoice icon={CircleCheck} label="Status" plural="Status" options={STATE_OPTIONS} values={states} onChange={(v) => setFilter({ states: v })} />
                     </Removable>
                     <RangeFilter q={search.text} onSearch={search.setText} range={range} rangeSet={range !== "all"} onRange={(v) => setFilter({ range: v ?? "all" })} dateInSearch={dateInSearch} span={span} />
                 </div>

@@ -687,7 +687,7 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; font-size: var(--fs-5); color: var(--fg); }
 .search input::placeholder { color: var(--faint); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.fchip { display: inline-flex; align-items: stretch; }
+.fchip, .fchip-off { display: inline-flex; align-items: stretch; }
 .fchip > .picker-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 8px; }
 .fchip-x { display: grid; place-items: center; padding: 0 9px 0 6px; border: 0; border-left: 1px solid var(--bg); border-radius: 0 var(--r-full) var(--r-full) 0; background: var(--iris-soft); color: var(--iris); }
 .fchip-x:hover { background: var(--act); color: var(--on-act); }
@@ -857,7 +857,7 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .split-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 /* As wide as the accounts below: a long choice is cut off instead of widening the column */
 .split-start-filter { display: flex; width: 0; min-width: 100%; }
-.split-start-filter :is(.fchip, .picker-btn) { min-width: 0; }
+.split-start-filter :is(.fchip, .fchip-off, .picker-btn) { min-width: 0; }
 .split-start-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .split-start .from-opt { width: 100%; gap: 12px; padding: 11px 12px; background: var(--surface); border-color: var(--line-soft); box-shadow: var(--card-shadow); cursor: pointer; }
 /* What a click does: the main action of the page, once per account */
@@ -2083,16 +2083,16 @@ body { margin: 0; }
 .chart-tip-rows dd { margin: 0; text-align: right; }
 .chart-tip-rows dd b { display: inline; }
 .menu-content { min-width: 220px; padding: 6px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); z-index: 90; animation: pop 0.14s ease; }
-.menu-content [role="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-4); color: var(--fg); outline: none; cursor: pointer; user-select: none; }
-.menu-content [role="menuitem"][data-highlighted], .menu-content [role="menuitem"][data-state="open"] { background: var(--surface-2); }
-.menu-content [role="menuitem"] .menu-sub { display: inline-flex; margin-left: auto; padding-left: 16px; }
-.menu-content [role="menuitem"] .ic { color: var(--muted); }
-.menu-content [role="menuitem"] .menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
-.menu-content [role="menuitem"] .menu-check .ic { color: var(--iris); }
-.menu-content [role="menuitem"].danger, .menu-content [role="menuitem"].danger .ic { color: var(--neg); }
-.menu-content [role="menuitem"][data-disabled] { opacity: 0.45; cursor: default; }
+.menu-content [role^="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-4); color: var(--fg); outline: none; cursor: pointer; user-select: none; }
+.menu-content [role^="menuitem"][data-highlighted], .menu-content [role^="menuitem"][data-state="open"] { background: var(--surface-2); }
+.menu-content [role^="menuitem"] .menu-sub { display: inline-flex; margin-left: auto; padding-left: 16px; }
+.menu-content [role^="menuitem"] .ic { color: var(--muted); }
+.menu-content [role^="menuitem"] .menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
+.menu-content [role^="menuitem"] .menu-check .ic { color: var(--iris); }
+.menu-content [role^="menuitem"].danger, .menu-content [role^="menuitem"].danger .ic { color: var(--neg); }
+.menu-content [role^="menuitem"][data-disabled] { opacity: 0.45; cursor: default; }
 .menu-content [role="separator"] { height: 1px; background: var(--line-soft); margin: 4px 6px; }
-.menu-content [role="menuitem"] .menu-kbd { margin-left: auto; padding-left: 16px; font-size: var(--fs-1); color: var(--faint); }
+.menu-content [role^="menuitem"] .menu-kbd { margin-left: auto; padding-left: 16px; font-size: var(--fs-1); color: var(--faint); }
 .menu-content .menu-label { padding: 8px 10px 4px; font-size: var(--fs-2); color: var(--muted); font-weight: 600; }
 .pop-content { z-index: 90; }
 .pop-content .pop { position: static; animation: pop 0.14s ease; }
@@ -2132,7 +2132,7 @@ body { margin: 0; }
     .fchip-x { min-width: 40px; }
     .tw { width: 32px; height: 40px; }
     .tr { min-height: 44px; --step: 18px; }
-    .menu-content [role="menuitem"], .pop-item, .select-item { min-height: 44px; }
+    .menu-content [role^="menuitem"], .pop-item, .select-item { min-height: 44px; }
     .toast-x { width: 40px; height: 40px; }
     .search-help, .pin-btn { width: 40px; height: 40px; }
     /* A long press picks a booking; the system's text selection and callout would get in the way */

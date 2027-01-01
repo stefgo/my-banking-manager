@@ -6356,6 +6356,21 @@ paths:
                             type: string
                             maxLength: 1000
                             pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
+                          states:
+                            default: []
+                            maxItems: 6
+                            type: array
+                            items:
+                              anyOf:
+                                - type: string
+                                  enum:
+                                    - running
+                                    - executed
+                                    - rejected
+                                    - failed
+                                    - cancelled
+                                    - unknown
+                                - type: string
                           range:
                             anyOf:
                               - type: string
@@ -6371,6 +6386,7 @@ paths:
                               - type: string
                         required:
                           - scope
+                          - states
                           - range
                       transferFrom:
                         type: string
@@ -6504,6 +6520,21 @@ paths:
                         type: string
                         maxLength: 1000
                         pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
+                      states:
+                        default: []
+                        maxItems: 6
+                        type: array
+                        items:
+                          anyOf:
+                            - type: string
+                              enum:
+                                - running
+                                - executed
+                                - rejected
+                                - failed
+                                - cancelled
+                                - unknown
+                            - type: string
                       range:
                         anyOf:
                           - type: string
@@ -6519,6 +6550,7 @@ paths:
                           - type: string
                     required:
                       - scope
+                      - states
                       - range
                   transferFrom:
                     type: string

@@ -18,17 +18,21 @@ const RANGE_CHOICES: { value: TxRange | "custom"; label: string }[] = [
     { value: "custom", label: "Benutzerdefiniert …" },
 ];
 
-/** A set filter with × to remove it; unset filters show the picker alone. */
+/**
+ * A set filter with × to remove it; unset filters show the picker alone. The picker keeps its place
+ * in the tree either way, so an open menu stays open when the first value sets the filter.
+ */
 export function Removable({ label, onClear, children }: { label: string; onClear?: () => void; children: React.ReactNode }) {
-    if (!onClear) return <>{children}</>;
     return (
-        <span className="fchip">
+        <span className={onClear ? "fchip" : "fchip-off"}>
             {children}
-            <Tip label={`${label} entfernen`}>
-                <button type="button" className="fchip-x" aria-label={`${label} entfernen`} onClick={onClear}>
-                    <Ic icon={X} size={13} strokeWidth={2.2} />
-                </button>
-            </Tip>
+            {onClear && (
+                <Tip label={`${label} entfernen`}>
+                    <button type="button" className="fchip-x" aria-label={`${label} entfernen`} onClick={onClear}>
+                        <Ic icon={X} size={13} strokeWidth={2.2} />
+                    </button>
+                </Tip>
+            )}
         </span>
     );
 }

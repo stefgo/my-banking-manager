@@ -24,8 +24,12 @@ export const AccountScope = z
     .regex(new RegExp(`^(all|(group|account):\\d+(,(group|account):\\d+){0,${SCOPE_MAX_PARTS - 1}})$`), "Konto, Gruppe, Auswahl oder alle");
 export type AccountScope = z.infer<typeof AccountScope>;
 
-/** Filters of the history of transfers; no search text. */
-export const TransferFilter = z.object({ scope: AccountScope, range: TxRange });
+/** States of a transfer as its filter offers them; "running" stands for all that are not over yet. */
+export const TransferState = z.enum(["running", "executed", "rejected", "failed", "cancelled", "unknown"]);
+export type TransferState = z.infer<typeof TransferState>;
+
+/** Filters of the history of transfers; no search text. No `states` means all; they came later: a value kept without them still counts. */
+export const TransferFilter = z.object({ scope: AccountScope, states: z.array(TransferState).max(TransferState.options.length).default([]), range: TxRange });
 export type TransferFilter = z.infer<typeof TransferFilter>;
 
 /** Widths the page may grow to on a wide screen, in CSS pixels; `null` uses the full width. */
@@ -48,7 +52,7 @@ const USER_SETTINGS = defineSettings({
     /** Closed accounts and groups with nothing but closed accounts are listed; only the iOS app hides them. */
     showClosedAccounts: { perClient: true, schema: z.boolean(), default: false },
     /** The web client's filters above the history of transfers; the same in every browser of the user. */
-    transferFilter: { perClient: false, schema: TransferFilter, default: { scope: "all", range: "all" } as TransferFilter },
+    transferFilter: { perClient: false, schema: TransferFilter, default: { scope: "all", states: [], range: "all" } as TransferFilter },
     /** Accounts and groups the web client offers to start a transfer from. */
     transferFrom: { perClient: false, schema: AccountScope, default: "all" as AccountScope },
 });
