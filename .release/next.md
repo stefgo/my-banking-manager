@@ -40,6 +40,8 @@ Nothing inside an HTML comment is published.
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.
+- **Neue Umsätze an Kontogruppen:** In der Seitenleiste zeigt jetzt auch jede Kontogruppe, wie viele neue Umsätze ihre Konten
+  zusammen haben, Untergruppen eingeschlossen.
 - **Überweisungen durchsuchen:** Über dem Verlauf unter „Überweisen“ steht jetzt eine Suchleiste. Sie versteht dieselbe Suche wie die
   Umsätze, etwa `>50` oder `datum:vormonat`, und findet auch ältere Überweisungen und den Stand, etwa „abgelehnt“.
   Darunter filterst du nach Konto oder Kontogruppe, Status (auch mehreren) und Zeitraum.
@@ -47,6 +49,9 @@ Nothing inside an HTML comment is published.
 
 ### Geändert
 
+- **Einstellungen → Konten übersichtlicher:** Der „Status der Kontoabfrage“ steht jetzt direkt im Kopf des jeweiligen Bankzugangs. Die
+  Bankzugänge und die Offline-Konten sind anfangs eingeklappt, ein Klick auf den Kopf zeigt Anmeldungen und Konten.
+  Das BLZ-Verzeichnis steht darunter.
 - **Treffer beim Anlegen und Bearbeiten einer Regel:** Jeder angezeigte Umsatz nennt jetzt auch Konto, Buchungsdatum und Betrag.
 - **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
   Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch

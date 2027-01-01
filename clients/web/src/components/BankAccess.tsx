@@ -13,9 +13,10 @@ import { ui } from "../lib/ui";
 import { dateText, dateTime as formatDateTime, plural } from "../lib/format";
 import { Button, Hint, Switch } from "./common";
 import { AccountRow } from "./AccountRow";
+import { ConnCard } from "./ConnCard";
 import { MenuButton } from "./menu";
 import { Approval } from "./Approval";
-import { Ic, Sym, Tile } from "./icons";
+import { Ic, Tile } from "./icons";
 import { Loaded } from "./Loaded";
 import { Tip } from "./Tip";
 import { Status } from "./Status";
@@ -56,45 +57,16 @@ function allClosed(connectionId: number, accounts: Account[]): boolean {
     return own.length > 0 && !hasBalance(own);
 }
 
-/** One row per bank access in „Status der Kontoabfrage“. */
-export function BankStatusRows() {
-    const query = useConnections();
-    const connections = query.data ?? [];
-    const runs = useSyncRuns().data ?? [];
-    const accounts = useAccounts().data ?? [];
-    if (!query.data) return <Loaded of={[query]} what="Bankzugänge" rows={3} plain compact />;
-    if (connections.length === 0) {
-        return (
-            <div className="fs-row">
-                <span className="dot off" />
-                <span className="fs-main">
-                    <b>Bankzugänge</b>
-                    <small>Noch keiner eingerichtet. „Konto hinzufügen → Bank (FinTS)“, „Bank über PSD2“ oder „VW Bank“ richtet einen ein.</small>
-                </span>
-                <span className="fs-state">–</span>
-                <span />
-            </div>
-        );
-    }
-    return (
-        <>
-            {connections.map((c) => (
-                <div className="fs-row" key={c.id}>
-                    <span className={dotClass(c.myLogin?.status ?? null)} />
-                    <span className="fs-main">
-                        <b>{c.name}</b>
-                        <small>{c.myLogin ? [statusText(c.myLogin.status, c.kind), accessConsent(c, accounts)?.attn ? accessConsent(c, accounts)!.text : null, c.myLogin.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(c.myLogin.lastSyncAt)}` : null].filter(Boolean).join(" · ") : "Keine eigene Anmeldung"}</small>
-                    </span>
-                    <span className="fs-state">{plural(c.accountCount, "Konto", "Konten")}</span>
-                    <ConnectionSyncButton c={c} syncing={runs.some((r) => r.connectionId === c.id && isActive(r))} />
-                </div>
-            ))}
-        </>
-    );
+/** The state of fetching for the folded card: own login, approval to renew, last fetch, number of accounts. */
+function accessState(c: BankConnection, accounts: Account[]): string {
+    const login = c.myLogin;
+    const consent = accessConsent(c, accounts);
+    const own = login ? [statusText(login.status, c.kind), consent?.attn ? consent.text : null, login.lastSyncAt ? `zuletzt abgerufen ${formatDateTime(login.lastSyncAt)}` : null] : ["Keine eigene Anmeldung"];
+    return [...own, plural(c.accountCount, "Konto", "Konten")].filter(Boolean).join(" · ");
 }
 
-/** The bank directory of the Bundesbank in „Status der Kontoabfrage“: state, last check, check now. */
-export function BankDirectoryRow() {
+/** The bank directory of the Bundesbank: state, last check, check now. */
+export function BankDirectoryPanel() {
     const dir = useBankDirectory().data;
     const action = useAction();
     if (!dir) return null;
@@ -111,37 +83,51 @@ export function BankDirectoryRow() {
         dir.lastError,
     ];
     return (
-        <div className="fs-row">
-            <span className={!dir.autoUpdate ? "dot off" : dir.lastError ? "dot attn" : "dot"} />
-            <span className="fs-main">
-                <b>BLZ-Verzeichnis der Bundesbank</b>
-                <small>{details.filter(Boolean).join(" · ")}</small>
-            </span>
-            <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "Ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "Täglich geprüft"}</span>
-            {dir.autoUpdate ? (
-                <Tip label="Jetzt prüfen">
-                    <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
-                        <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
-                    </button>
-                </Tip>
-            ) : (
-                <span />
-            )}
-        </div>
+        <section className="panel" aria-label="BLZ-Verzeichnis">
+            <div className="fs-list fs-status">
+                <div className="fs-row">
+                    <span className={!dir.autoUpdate ? "dot off" : dir.lastError ? "dot attn" : "dot"} />
+                    <span className="fs-main">
+                        <b>BLZ-Verzeichnis der Bundesbank</b>
+                        <small>{details.filter(Boolean).join(" · ")}</small>
+                    </span>
+                    <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "Ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "Täglich geprüft"}</span>
+                    {dir.autoUpdate ? (
+                        <Tip label="Jetzt prüfen">
+                            <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
+                                <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
+                            </button>
+                        </Tip>
+                    ) : (
+                        <span />
+                    )}
+                </div>
+            </div>
+        </section>
     );
 }
 
 /**
- * The bank access cards of the settings: own login, other users' logins, accounts. „Bankzugänge“
- * with heading; hidden without a bank access. The state of the connectors is under „Versionen“.
+ * The bank access cards of the settings, folded at first: state of fetching in the head, below it own
+ * login, other users' logins and accounts. The state of the connectors is under „Versionen“.
  */
 export function BankAccessCards() {
-    const connections = useConnections().data ?? [];
-    if (connections.length === 0) return null;
+    const query = useConnections();
+    const connections = query.data;
     return (
         <>
             <h2 className="set-h">Bankzugänge</h2>
-            {connections.map((c) => <BankCard key={c.id} c={c} />)}
+            {connections?.length ? (
+                connections.map((c) => <BankCard key={c.id} c={c} />)
+            ) : (
+                <section className="panel" aria-label="Bankzugänge">
+                    {connections ? (
+                        <p className="muted small">Noch keiner eingerichtet. „Konto hinzufügen → Bank (FinTS)“, „Bank über PSD2“ oder „VW Bank“ richtet einen ein.</p>
+                    ) : (
+                        <Loaded of={[query]} what="Bankzugänge" rows={3} plain compact />
+                    )}
+                </section>
+            )}
         </>
     );
 }
@@ -153,7 +139,13 @@ function BankCard({ c }: { c: BankConnection }) {
     const active = runs.filter((r) => r.connectionId === c.id && isActive(r));
     const action = useAction();
     const admin = useIsAdmin();
+    const [open, setOpen] = useState(false);
     const [pinOpen, setPinOpen] = useState(false);
+    // From the menu of a folded card the form has to come into view
+    const togglePin = () => {
+        setPinOpen(!open || !pinOpen);
+        setOpen(true);
+    };
     const login = c.myLogin;
     const psd2 = isPsd2(c);
     const paypal = isPaypalAccess(c);
@@ -198,7 +190,7 @@ function BankCard({ c }: { c: BankConnection }) {
     // Every kind of fetching is a visible icon next to what it fetches (the access in the head, each account, the
     // account list), in one column; the rarer actions sit in the "…" menu of the head (own login and the access)
     // and of each account, in the column after it. A button shows only where something is to do.
-    const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : c.kind === "web" ? webLoginActions(c) : fintsLoginActions(c, () => setPinOpen(!pinOpen));
+    const own = psd2 ? psd2LoginActions(c, !!consent?.attn) : c.kind === "web" ? webLoginActions(c) : fintsLoginActions(c, togglePin);
     // "Alle abrufen" in the sidebar can leave the own login out, e.g. one that wants an approval in the app every time
     const toggleFetchAll = (inFetchAll: boolean) =>
         void action.succeeds(() => call(routes.setLoginFetchAll, { params: { id: c.id }, body: { inFetchAll } }), {
@@ -218,19 +210,21 @@ function BankCard({ c }: { c: BankConnection }) {
     );
 
     return (
-        <section className="panel conn-card" aria-label={c.name}>
-            <div className="cc-head">
-                <span className="acc-ic"><Sym name={c.icon} size={20} /></span>
-                <div className="min-w-0">
-                    <h3>{c.name}</h3>
-                    <p className="muted small">{c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : c.kind === "web" ? `${c.bankName} · Online-Banking, nur Umsätze` : `${c.bankName} · BLZ ${c.fints.blz}`}</p>
-                </div>
-                <span className="cc-tools">
+        <ConnCard
+            name={c.name}
+            icon={c.icon}
+            dot={dotClass(login?.status ?? null)}
+            state={accessState(c, allAccounts)}
+            about={c.kind === "psd2" ? `${c.bankName} · PSD2 über Enable Banking` : c.kind === "web" ? `${c.bankName} · Online-Banking, nur Umsätze` : `${c.bankName} · BLZ ${c.fints.blz}`}
+            open={open}
+            onToggle={() => setOpen(!open)}
+            tools={
+                <>
                     <ConnectionSyncButton c={c} syncing={active.length > 0} />
                     <MenuButton label={`Aktionen für „${c.name}“`} items={tidyMenu(own.menu)} />
-                </span>
-            </div>
-
+                </>
+            }
+        >
             <div className="fs-list">
                 <div className="fs-row">
                     <span className={dotClass(login?.status ?? null)} />
@@ -291,8 +285,7 @@ function BankCard({ c }: { c: BankConnection }) {
             )}
 
             {canSync && <AccountsAtBank connectionId={c.id} atBank={atBank} />}
-
-        </section>
+        </ConnCard>
     );
 }
 

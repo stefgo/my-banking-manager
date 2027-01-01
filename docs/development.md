@@ -655,7 +655,7 @@ Alle Tabellen, Spalten und Beziehungen mit Diagrammen stehen unter
   - Markieren meldet das Thema `unread` nur an die anderen Geräte desselben Benutzers
     (`events.changedForUser`); der Web-Client ändert seinen Cache sofort (`lib/unread.ts`).
   - Der Web-Client markiert einen Umsatz beim Öffnen der Details als gelesen. Badges stehen an
-    „Umsätze“ und an Konten, nie an Kontogruppen.
+    „Umsätze“, an Konten und an Kontogruppen (Summe samt Untergruppen, `shell/Trees.tsx`).
 
 ## Suche in den Umsätzen und Regeln
 
@@ -911,7 +911,8 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
   (`components/BankAccess.tsx`) alles, was abruft, als Symbol in einer Spalte (`.cc-tools` im Kopf,
   dasselbe in jeder Kontozeile und bei „Weitere Konten bei der Bank“), dahinter die Spalte der
   „…“-Menüs. Eine Zeile ohne Abruf hält mit `.mini-gap` die Beträge in der Flucht. Sichtbare Knöpfe nur,
-  wo etwas zu tun ist (`cta`, etwa „Freigabe erneuern“).
+  wo etwas zu tun ist (`cta`, etwa „Freigabe erneuern“). Die Karten (`components/ConnCard.tsx`, auch für
+  Offline-Konten) sind anfangs eingeklappt und zeigen dann den Status des Abrufs im Kopf.
 - **Touch:** Klickflächen mindestens 24 px, bei `pointer: coarse` mindestens 40 px.
 
 ## Tests

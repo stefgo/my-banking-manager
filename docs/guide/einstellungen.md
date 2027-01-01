@@ -17,7 +17,7 @@ Wiederherstellungsschlüssel, Aufbewahrung des Protokolls, Offline-Konto lösche
 
 | Bereich | Inhalt |
 |---|---|
-| **Konten** | Status der Kontoabfrage, Bankzugänge mit den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
+| **Konten** | Bankzugänge mit dem Status des Abrufs und den Anmeldungen, bei PayPal-Konten die [Regeln für PayPal](konten.md#abbuchungen-von-girokonto-und-karte), Offline-Konten, BLZ-Verzeichnis. Siehe [Konten](konten.md). |
 | **Regeln** | Nur für Verwalter: die Regeln für Kategorien, Texte und Gegenbuchungen, gegliedert in Themen. Siehe [Kategorien und Regeln](kategorien-regeln.md#regeln). |
 | **Importe** | Importformate anlegen und bearbeiten (nur Verwalter), alle CSV-Importe mit Rückgängig und **CSV importieren** für einen neuen Import. Siehe [CSV-Import](import.md). |
 | **Verknüpfungen** | Nur für Verwalter: wie viele Umsätze verknüpft sind, und **Umsätze verknüpfen** für vorhandene. Siehe [Verknüpfungen](#verknüpfungen). |

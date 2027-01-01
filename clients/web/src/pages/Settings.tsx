@@ -15,9 +15,10 @@ import { accountsInTreeOrder } from "../lib/tree";
 import { ui } from "../lib/ui";
 import { Amt, Empty } from "../components/common";
 import { AccountRow } from "../components/AccountRow";
-import { BankAccessCards, BankDirectoryRow, BankStatusRows } from "../components/BankAccess";
+import { BankAccessCards, BankDirectoryPanel } from "../components/BankAccess";
+import { ConnCard } from "../components/ConnCard";
 import { Loaded } from "../components/Loaded";
-import { Ic, Sym } from "../components/icons";
+import { Ic } from "../components/icons";
 import { RulesTab } from "./Rules";
 import { ActivityTab } from "./settings/ActivityTab";
 import { DeletedTab } from "./settings/DeletedTab";
@@ -152,41 +153,22 @@ function CopyVersionsButton() {
 function AccountsTab() {
     const accounts = accountsInTreeOrder(useGroups().data ?? [], useAccounts().data ?? []);
     const offline = accounts.filter((a) => isOffline(a));
+    const [offlineOpen, setOfflineOpen] = useState(false);
     return (
         <>
-            <section className="panel" aria-label="Status der Kontoabfrage">
-                <div className="panel-head">
-                    <h3>Status der Kontoabfrage</h3>
-                </div>
-                <div className="fs-list fs-status">
-                    <BankStatusRows />
-                    {offline.length > 0 && (
-                        <div className="fs-row">
-                            <span className="dot off" />
-                            <span className="fs-main">
-                                <b>Offline-Konten</b>
-                                <small>{offline.map((a) => a.name).join(", ")}</small>
-                            </span>
-                            <span className="fs-state">Ohne Abruf</span>
-                            <span />
-                        </div>
-                    )}
-                    <BankDirectoryRow />
-                </div>
-            </section>
             <BankAccessCards />
             {offline.length > 0 && (
                 <>
                     <h2 className="set-h">Offline-Konten</h2>
-                    <section className="panel conn-card">
-                        <div className="cc-head">
-                            <span className="acc-ic"><Sym name="banknote" size={20} /></span>
-                            <div className="min-w-0">
-                                <h3>Offline-Konten</h3>
-                                <p className="muted small">Ohne Bankzugang · Buchungen erfasst du selbst oder importierst sie</p>
-                            </div>
-                            <span />
-                        </div>
+                    <ConnCard
+                        name="Offline-Konten"
+                        icon="banknote"
+                        dot="dot off"
+                        state={`Ohne Abruf · ${offline.map((a) => a.name).join(", ")}`}
+                        about="Ohne Bankzugang · Buchungen erfasst du selbst oder importierst sie"
+                        open={offlineOpen}
+                        onToggle={() => setOfflineOpen(!offlineOpen)}
+                    >
                         <div className="cc-accs">
                             {offline.map((a) => (
                                 <AccountRow
@@ -201,9 +183,10 @@ function AccountsTab() {
                                 />
                             ))}
                         </div>
-                    </section>
+                    </ConnCard>
                 </>
             )}
+            <BankDirectoryPanel />
         </>
     );
 }

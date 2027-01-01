@@ -222,7 +222,10 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
     const order = useTreeOrder("group", g.id, parentId, index, count, () => setMoveOpen(true));
     const inGroup = accountsInScope(key, groups, accounts);
     const inGroupIds = inGroup.map((x) => x.id);
-    const items = groupMenu(g, action, () => setStyleOpen(true), inGroupIds, useUnreadByAccount(), order);
+    const unreadOf = useUnreadByAccount();
+    // New bookings of all accounts below, subgroups included, like the balance
+    const unread = inGroupIds.reduce((n, id) => n + (unreadOf.get(id) ?? 0), 0);
+    const items = groupMenu(g, action, () => setStyleOpen(true), inGroupIds, unreadOf, order);
     const picked = sidebarScope(search);
     const current = isChosen(key, picked);
     // A closed group stands in for the accounts it hides
@@ -264,6 +267,7 @@ function GroupRow({ node, depth, index, count, parentId, groups, accounts, searc
                     </span>
                     <span className="tr-end">
                         {syncing && <SyncingMark label="Konten werden aktualisiert" />}
+                        {!editing && <NewBadge count={unread} />}
                         <BalanceAmt accounts={inGroup} className="tr-sum" />
                         {moveOpen && <MoveTreePicker kind="group" id={g.id} name={g.name} parentId={parentId} groups={groups} onClose={() => setMoveOpen(false)} />}
                         {editing && <MenuButton items={items} tabIndex={-1} />}
@@ -299,7 +303,6 @@ function AccountRow({ account: a, depth, index, count, parentId, groups, account
     });
     const [moveOpen, setMoveOpen] = useState(false);
     const order = useTreeOrder("account", a.id, parentId, index, count, () => setMoveOpen(true));
-    // New bookings: on accounts only, never on groups
     const unread = useUnreadByAccount().get(a.id) ?? 0;
     const syncing = useIsSyncing([a.id]);
     const items = accountMenu(a, action, () => setStyleOpen(true), order, unread);

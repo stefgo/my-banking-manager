@@ -4,6 +4,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { fakeApi } from "../testing/fakeApi";
+import { account } from "../testing/fixtures";
 import { renderApp } from "../testing/renderApp";
 
 /** The head of the tab shown, found by its heading. */
@@ -49,5 +50,27 @@ describe("the settings page", () => {
         expect(within(empty).getByText("Noch keine Regeln in diesem Thema.")).toBeTruthy();
         fireEvent.click(head);
         expect(within(texts).queryByText("Kürzen")).toBeNull();
+    });
+
+    it("shows the state of fetching in the head of a folded bank access", async () => {
+        fakeApi({
+            listConnections: [{ id: 3, name: "Testbank", bankName: "Beispielbank", icon: "landmark", color: "blue", otherLogins: [], accountCount: 2, kind: "fints", fints: { blz: "99999999", fintsUrl: "https://bank.example.invalid/", bic: null }, myLogin: null }],
+            listAccounts: [account({ id: 1, name: "Bargeld" })],
+            bankDirectory: { banks: 1, generated: "2026-12-01", origin: "image", autoUpdate: false, checkedAt: null, lastError: null },
+        });
+        await renderApp("/settings?tab=accounts");
+        const bank = await screen.findByRole("region", { name: "Testbank" });
+        const toggle = within(bank).getByRole("button", { name: "Testbank" });
+        expect(toggle.getAttribute("aria-expanded")).toBe("false");
+        expect(within(bank).getByText("Keine eigene Anmeldung · 2 Konten")).toBeTruthy();
+        expect(within(bank).queryByText(/Deine Anmeldung/)).toBeNull();
+        fireEvent.click(toggle);
+        expect(toggle.getAttribute("aria-expanded")).toBe("true");
+        expect(within(bank).getByText(/Deine Anmeldung/)).toBeTruthy();
+        expect(within(bank).getByText("Beispielbank · BLZ 99999999")).toBeTruthy();
+        const offline = screen.getByRole("region", { name: "Offline-Konten" });
+        expect(within(offline).getByText("Ohne Abruf · Bargeld")).toBeTruthy();
+        expect(await screen.findByRole("region", { name: "BLZ-Verzeichnis" })).toBeTruthy();
+        expect(screen.queryByText("Status der Kontoabfrage")).toBeNull();
     });
 });
