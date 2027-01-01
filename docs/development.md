@@ -859,7 +859,7 @@ Neue Oberflächen folgen diesen Bausteinen, damit sich alles gleich bedient:
 - **Zweigeteilte Seiten** (Überweisen, Aufträge; Klassen `split-*` in `app.css`): ab 680 px Breite
   des Inhalts links der Titel mit den Konten, nur so breit wie nötig (höchstens 360 px) und beim
   Scrollen stehend, rechts die Liste mit eigenem Kopf (`.split-head`); schmaler untereinander.
-  Überweisen zeigt links Kontoknöpfe (`StartAccounts` in `pages/transfer/fields.tsx`), Aufträge den
+  Überweisen zeigt links Kontoknöpfe mit einem Filter darüber (`StartAccounts` in `pages/transfer/fields.tsx`), Aufträge den
   Kontenbaum ohne Bearbeiten und ohne Salden als Filter (`pages/orders/OrderTree.tsx`, gekürzt mit
   `prunedTree`); schmal steht statt des Baums eine Auswahl (`.split-pick`).
 - **Knöpfe in Fenstern** (`ModalFooter` in `components/common.tsx`): links eine Nebenaktion wie

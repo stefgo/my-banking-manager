@@ -100,7 +100,7 @@ Ansichtswerte speichert jeder Browser selbst in seinem `localStorage`: Breite un
 Seitenleiste, „Verlauf“, „Infos“ und die Filter der Umsatzliste je Konto, Gruppe, Auswahl und Kategorie und die zuletzt
 gezeigte Ansicht der Umsätze (nur als ID). Gespeichert werden nur IDs und
 feste Auswahlwerte, keine Namen, Beträge oder Suchtexte. Wer die Website-Daten des Browsers löscht,
-setzt diese Werte zurück.
+setzt diese Werte zurück. Die Filter der Seite „Überweisen“ liegen dagegen verschlüsselt im Profil des Benutzers auf dem Server.
 
 ## Anmeldung
 

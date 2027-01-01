@@ -9,6 +9,3 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
-
-- Überweisen: Suchleiste und Filter für Konto, Status und Zeitraum über dem Verlauf, Filter im Profil gespeichert; links Kontofilter statt der Überschrift „Neue Überweisung von“ (guide/ueberweisen.md, Bild ueberweisen)
-- Meldungen: farbiger Rand und Hintergrund, Fehler rot (keine Seite beschreibt das Aussehen; nur Bilder mit eingeblendeter Meldung prüfen)
