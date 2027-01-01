@@ -164,7 +164,7 @@ function AccountsTab() {
                         name="Offline-Konten"
                         icon="banknote"
                         dot="dot off"
-                        state={`Ohne Abruf · ${offline.map((a) => a.name).join(", ")}`}
+                        state={`Ohne Abruf · ${plural(offline.length, "Konto", "Konten")}`}
                         about="Ohne Bankzugang · Buchungen erfasst du selbst oder importierst sie"
                         open={offlineOpen}
                         onToggle={() => setOfflineOpen(!offlineOpen)}

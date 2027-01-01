@@ -69,7 +69,8 @@ describe("the settings page", () => {
         expect(within(bank).getByText(/Deine Anmeldung/)).toBeTruthy();
         expect(within(bank).getByText("Beispielbank · BLZ 99999999")).toBeTruthy();
         const offline = screen.getByRole("region", { name: "Offline-Konten" });
-        expect(within(offline).getByText("Ohne Abruf · Bargeld")).toBeTruthy();
+        expect(within(offline).getByText("Ohne Abruf · 1 Konto")).toBeTruthy();
+        expect(within(offline).queryByText(/Bargeld/)).toBeNull();
         expect(await screen.findByRole("region", { name: "BLZ-Verzeichnis" })).toBeTruthy();
         expect(screen.queryByText("Status der Kontoabfrage")).toBeNull();
     });
