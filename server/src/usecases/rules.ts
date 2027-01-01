@@ -9,14 +9,14 @@ export function createRule(c: Change, input: Parameters<typeof rules.createRule>
     // Existing bookings change only once the user confirms the check of a run
     const id = rules.createRule(c.db, input);
     c.touch("rules");
-    return rules.getRule(c.db, id);
+    return rules.requireRule(c.db, id);
 }
 
 export function updateRule(c: Change, id: number, input: Parameters<typeof rules.updateRule>[2]) {
     rules.updateRule(c.db, id, input);
     // Linked bookings show the rule's name
     c.touch("rules", "transactions");
-    return rules.getRule(c.db, id);
+    return rules.requireRule(c.db, id);
 }
 
 export function deleteRule(c: Change, id: number): void {

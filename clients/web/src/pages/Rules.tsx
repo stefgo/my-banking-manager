@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, GripVertical, MoveRight, Pencil, Plus, RotateCcw, Search, Trash2, Wand2 } from "lucide-react";
-import { routes, SUPPLIED_RULES, type Rule, type RuleTopic } from "@mbm/shared";
+import { routes, SUPPLIED_RULES, type Rule, type RuleCounts, type RuleTopic } from "@mbm/shared";
 import { call } from "../lib/api";
-import { useAction, useRules, useRuleTopics } from "../lib/queries";
+import { useAction, useRuleCounts, useRules, useRuleTopics } from "../lib/queries";
 import { plural } from "../lib/format";
 import { openRunRules, takeRuleIntent, type RuleIntent } from "../lib/rules";
 import { givenText, movedTo, orderWith, rulesByTopic, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
@@ -20,7 +20,7 @@ import { RuleForm, type RuleValues } from "./RuleForm";
 const route = getRouteApi("/settings");
 
 export function RulesTab() {
-    const rulesQuery = useRules({ fresh: true });
+    const rulesQuery = useRules();
     const rules = rulesQuery.data ?? [];
     const topicsQuery = useRuleTopics();
     const topics = topicsQuery.data ?? [];
@@ -47,6 +47,8 @@ export function RulesTab() {
     const [dropAt, setDropAt] = useState<{ topicId: number; rule: { id: number; pos: "before" | "after" } | null } | null>(null);
     // Topics start closed; one whose rule was just added or edited opens, so the rule stays in sight
     const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
+    // Counting takes the server a while: the rules show at once, the numbers follow where rules are in sight
+    const counts = useRuleCounts(rules.some((r) => opened.has(r.topicId) || r.id === editing)).data;
     const openTopic = (id: number) => setOpened((prev) => new Set(prev).add(id));
 
     const create = async (values: RuleValues, run: boolean) => {
@@ -164,6 +166,7 @@ export function RulesTab() {
                                         <RuleRow
                                             key={r.id}
                                             r={r}
+                                            counts={counts?.get(r.id)}
                                             topic={topic}
                                             others={topics.filter((t) => t.id !== topic.id)}
                                             index={i}
@@ -239,16 +242,16 @@ function TopicHead({ topic, count, index, topics, open, onToggle, onMove, onAdd 
 type DragHandlers = Pick<React.HTMLAttributes<HTMLDivElement>, "onDragStart" | "onDragOver" | "onDragLeave" | "onDragEnd">;
 
 /**
- * One rule: its switch and all actions in "…", including moving; the grip drags it.
+ * One rule: its switch and all actions in "…", including moving; the grip drags it. `counts` come later than the rule.
  */
-function RuleRow({ r, topic, others, index, count, onEdit, onMove, drop, drag }: { r: Rule; topic: RuleTopic; others: RuleTopic[]; index: number; count: number; onEdit: () => void; onMove: (to: number) => void; drop: "before" | "after" | null; drag: DragHandlers }) {
+function RuleRow({ r, counts, topic, others, index, count, onEdit, onMove, drop, drag }: { r: Rule; counts: RuleCounts | undefined; topic: RuleTopic; others: RuleTopic[]; index: number; count: number; onEdit: () => void; onMove: (to: number) => void; drop: "before" | "after" | null; drag: DragHandlers }) {
     const action = useAction();
     const open = useOpenTransactions();
     const show = () => void open({ kind: "query", q: r.query });
     const apply = () => openRunRules({ rule: r.id });
     const title = r.name || r.query;
-    const given = givenText(r.given);
-    const taken = r.active && topic.active ? r.hits - r.wins : 0;
+    const given = counts && givenText(counts.given);
+    const taken = counts && r.active && topic.active ? counts.hits - counts.wins : 0;
     const remove = () =>
         ui.confirm({
             title: `Regel „${title}“ löschen?`,
@@ -283,7 +286,7 @@ function RuleRow({ r, topic, others, index, count, onEdit, onMove, drop, drag }:
             </span>
             <RuleSummary rule={r} />
             <span className="muted small r-hits" title={taken > 0 ? `${taken} davon erfasst eine Regel weiter oben` : undefined}>
-                {plural(r.hits, "Umsatz", "Umsätze")}
+                {counts && plural(counts.hits, "Umsatz", "Umsätze")}
                 {taken > 0 && ` · ${taken} oben erfasst`}
                 {given && <small className="r-given" title="Steht heute so in den Umsätzen. Welche Regel einen Text geändert hat, speichert MBM nicht.">{given}</small>}
             </span>

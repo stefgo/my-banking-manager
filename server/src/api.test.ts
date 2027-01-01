@@ -7,6 +7,7 @@ import { addDaysIso, ROTATING_COLORS, todayIso } from "@mbm/shared";
 import { loadConfig } from "./config.js";
 import { loadWebClient } from "./http/webclient.js";
 import { requireUser } from "./services/users.js";
+import { countedRules } from "./testing/rules.js";
 import { confirmCode, createTestApp, nextCode, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { RECORD_OF } from "./testing/bookings.js";
 import { insertReturnLink } from "./services/linkstore.js";
@@ -626,7 +627,7 @@ describe("categories and rules", () => {
         const before = await api<Transaction>("POST", `/api/accounts/${cash.id}/transactions`, { bookingDate: "2026-02-01", amount: -1000, counterpartyName: "REWE Markt" });
         expect(before.body.categoryId).toBeNull();
         const rule = await api<Rule>("POST", "/api/rules", { query: "gegenseite:rewe", categoryId: market.id });
-        expect(rule.body.hits).toBe(1);
+        expect((await countedRules(api)).find((r) => r.id === rule.body.id)!.hits).toBe(1);
         // A new rule changes no existing booking until the preview is confirmed
         expect((await api<TransactionList>("GET", `/api/transactions?category=${market.id}&range=all`)).body.count).toBe(0);
         const preview = (await api<RulePreview>("GET", `/api/rules/preview?ruleId=${rule.body.id}`)).body;
@@ -862,7 +863,8 @@ describe("rules with the search syntax", () => {
             (await api<Transaction>("POST", `/api/accounts/${accountId}/transactions`, { bookingDate: "2026-03-01", amount, counterpartyName, remittance })).body;
 
         const rent = (await api<Rule>("POST", "/api/rules", { query: `zweck:miete >800 konto:${giro.ident}`, categoryId: home.id })).body;
-        expect(rent).toMatchObject({ query: `zweck:miete >800 konto:${giro.ident}`, hits: 0, active: true });
+        expect(rent).toMatchObject({ query: `zweck:miete >800 konto:${giro.ident}`, active: true });
+        expect((await countedRules(api)).find((r) => r.id === rent.id)!.hits).toBe(0);
         // Bookings by hand never run through the rules by themselves
         expect((await book(giro.id, -95000, "Hausverwaltung", "Miete März")).categoryId).toBeNull();
         expect((await book(giro.id, -5000, "Garage", "Miete Stellplatz")).categoryId).toBeNull();
@@ -870,12 +872,11 @@ describe("rules with the search syntax", () => {
 
         const shop = (await api<Rule>("POST", "/api/rules", { query: '"bäckerei" ODER (gegenseite:rewe NICHT zweck:pfand)', categoryId: market.id })).body;
         expect((await book(cash.id, -300, "Bäckerei Huber")).categoryId).toBeNull();
-        expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === shop.id)).toMatchObject({ hits: 1, wins: 1 });
+        expect((await countedRules(api)).find((r) => r.id === shop.id)).toMatchObject({ hits: 1, wins: 1 });
 
         const changed = await api<Rule>("PATCH", `/api/rules/${rent.id}`, { query: "zweck:miete" });
-        expect(changed.body).toMatchObject({ query: "zweck:miete", hits: 3 });
-        // One rule alone counts the same hits as the whole list
-        expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === rent.id)!.hits).toBe(3);
+        expect(changed.body).toMatchObject({ query: "zweck:miete" });
+        expect((await countedRules(api)).find((r) => r.id === rent.id)!.hits).toBe(3);
         const preview = (await api<RulePreview>("GET", `/api/rules/preview?ruleId=${rent.id}`)).body;
         expect(preview.items).toHaveLength(3);
 

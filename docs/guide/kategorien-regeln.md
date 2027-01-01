@@ -100,6 +100,7 @@ Buchungen von Hand durchlaufen sie nie von selbst.
 - **Zahlen in der Liste:** „12 Umsätze · 3 oben erfasst“ heißt: Die Regel passt auf 12 Umsätze, bei 3 davon hat eine
   Regel weiter oben schon alles entschieden. Klein darunter steht, was heute von der Regel stammt, etwa „4 verknüpft“
   oder „9 Kategorien“. Geänderte Texte zählt MBM dort nicht, denn es speichert nicht, welche Regel sie geändert hat.
+  MBM zählt erst, wenn du ein Thema aufklappst; bei vielen Umsätzen erscheinen die Zahlen deshalb kurz nach den Regeln.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit
   „Speichern & ausführen“ wendest du sie direkt danach auf vorhandene Umsätze an.
 - **Aus- und einschalten** mit dem Schalter, ohne die Regel zu löschen.

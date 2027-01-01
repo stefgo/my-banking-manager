@@ -4,6 +4,7 @@
 import { ConnectorTransaction, type Rule, type RulePath, type RulePreview, type RuleTestResult, type RuleTopic, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { countedRules } from "./testing/rules.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 let t: TestApp;
@@ -32,7 +33,7 @@ const rule = async (topicId: number, body: object) => {
     return r.body;
 };
 /** The user's own rules. */
-const rules = async () => (await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null);
+const rules = async () => (await countedRules(api)).filter((r) => r.supplied === null);
 const preview = async (query = "") => (await api<RulePreview>("GET", `/api/rules/preview?${query}`)).body;
 const apply = (plan: RulePreview, scope: object = {}, mode = "empty") => api<{ changed: number }>("POST", "/api/rules/apply", { mode, planHash: plan.planHash, deviations: [], ...scope });
 const strip = (text: string) => ({ op: "remove", field: "remittance", text });

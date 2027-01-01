@@ -502,6 +502,7 @@ const ANSWERS: Partial<Record<keyof typeof routes, Answer>> = {
     listAccounts: () => fx.accounts,
     listCategories: () => fx.categoryList,
     listRules: () => fx.rules,
+    ruleCounts: () => fx.ruleCounts,
     listRuleTopics: () => fx.ruleTopics,
     getTransaction: (r) => fx.transaction(Number(r.params.id)),
     rulePath: (r) => fx.rulePath(Number(r.params.id)),

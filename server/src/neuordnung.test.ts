@@ -16,6 +16,7 @@ import { applyFetch } from "./services/fetchimport.js";
 import { setFundingSource } from "./services/funding.js";
 import { linkCounter } from "./services/counters.js";
 import { assignCategory, createManual, deleteTransaction, reconcile, setCountingValues, setTransactionEdit } from "./services/transactions.js";
+import { countedRules } from "./testing/rules.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const NOW = new Date("2026-11-20T11:00:00Z");
@@ -219,7 +220,7 @@ async function answers(): Promise<Record<string, unknown>> {
         deletedTransactions: await get("/api/transactions?scope=all&range=all&deleted=true"),
         unread: await get("/api/transactions/unread"),
         connections: await get("/api/bank-connections"),
-        rules: await get("/api/rules"),
+        rules: await countedRules(api),
         categories: await get("/api/categories"),
         fundingSummary: await get("/api/funding"),
         counterLinks: await get("/api/counter-links/summary"),

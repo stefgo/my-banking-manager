@@ -2,10 +2,11 @@
 // in MBM through one access only.
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { Account, ActivityEntry, BankConnection, OfferedAccount, Rule, SyncRun } from "@mbm/shared";
+import type { Account, ActivityEntry, BankConnection, OfferedAccount, SyncRun } from "@mbm/shared";
 import { createPsd2Connection, heldBy } from "./services/bankaccess.js";
 import { insertTestBooking } from "./testing/bookings.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
+import { countedRules } from "./testing/rules.js";
 import { confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
 type Api = Awaited<ReturnType<typeof setUpSignedIn>>["api"];
@@ -169,7 +170,7 @@ describe("one source per account", () => {
         insertTestBooking(t.vault.database, { account_id: card.id, booking_date: "2026-11-02", amount: -1000, source: "bank" });
         const categoryId = (await api<{ id: number }>("POST", "/api/categories", { name: "Test" })).body.id;
         await api("POST", "/api/rules", { query: `konto:${CARD.externalId}`, categoryId });
-        const hits = async () => (await api<Rule[]>("GET", "/api/rules")).body[0]!.hits;
+        const hits = async () => (await countedRules(api))[0]!.hits;
         expect(await hits()).toBe(1);
 
         expect((await api("POST", `/api/accounts/${card.id}/detach`, { mode: "keep" })).status).toBe(200);
