@@ -51,6 +51,7 @@ import {
     ruleHasAction,
     type CompiledTopic,
     type RuleBooking,
+    type RuleCounts,
     type RuleCounterSide,
     type RulePath,
     type RulePathCounter,
@@ -1000,9 +1001,6 @@ const ruleRows: Rule[] = parsedRules.map((r, i) => ({
     topicId: topicId(r.actions?.topic ?? "Allgemein"),
     position: i,
     active: true,
-    hits: 0,
-    wins: 0,
-    given: { categories: 0, linked: 0, created: 0 },
 }));
 const compiledTopics = compileTopics(ruleTopics, ruleRows);
 const IBAN_RULE = ruleRows.find((r) => r.supplied === "transfer-iban")!;
@@ -1024,11 +1022,13 @@ for (const t of transactions) {
     if (outcome?.remittance && outcome.remittance.rules.some((r) => r.topicId === topicId("Texte"))) t.edits = { ...t.edits, remittance: { value: outcome.remittance.value, source: "rule" } };
 }
 
-export const rules: Rule[] = ruleRows.map((r, i) => {
+export const rules = ruleRows;
+
+export const ruleCounts: RuleCounts[] = ruleRows.map((r, i) => {
     const compiled = compileRule(r)!;
     const outcomes = transactions.map((t) => ({ t, outcome: evaluateTopics(compiledTopics, ruleBooking(t)) }));
     return {
-        ...r,
+        ruleId: r.id,
         hits: outcomes.filter(({ t }) => ruleConditionHits(compiled, ruleBooking(t))).length,
         wins: outcomes.filter(({ outcome }) => outcome?.acting.includes(ruleRows[i]!)).length,
         given: {
@@ -1135,7 +1135,7 @@ export const transaction = (id: number): Transaction | undefined => transactions
 export const rulePath = (id: number): RulePath => pathOf(transactions.find((t) => t.id === id)!, compileTopics(ruleTopics, rules));
 
 /** The sample in the rule form, worked out as the server does. */
-export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied" | "hits" | "wins" | "given"> & { ruleId?: number; topicId?: number }): RuleTestResult {
+export function testRule(draft: Omit<Rule, "id" | "topicId" | "position" | "active" | "supplied"> & { ruleId?: number; topicId?: number }): RuleTestResult {
     const stored = rules.find((r) => r.id === draft.ruleId);
     const topic = ruleTopics.find((t) => t.id === (draft.topicId ?? stored?.topicId ?? topicId("Allgemein")))!;
     const siblings = rules.filter((r) => r.topicId === topic.id && r !== stored);
@@ -1830,7 +1830,7 @@ export function searchBanks(q: string) {
 
 export const counterLinkSummary = {
     auto: transactions.filter((t) => isAutoLinked(t.counter)).length / 2,
-    rules: rules.filter((r) => r.given.linked > 0).map((r) => ({ id: r.id, name: r.name || r.query, pairs: r.given.linked })),
+    rules: rules.map((r, i) => ({ id: r.id, name: r.name || r.query, pairs: ruleCounts[i]!.given.linked })).filter((r) => r.pairs > 0),
     manual: 0,
     created: transactions.filter((t) => t.counter?.made === "self" && settlementOf(t) === null).length,
     settled: transactions.filter((t) => settlementOf(t) === "entry").length,

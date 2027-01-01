@@ -40,13 +40,19 @@ export type RuleDocument = z.infer<typeof RuleDocument>;
 export const RuleDocumentV1 = RuleDocument.extend({ groupIds: z.array(Id) });
 export type RuleDocumentV1 = z.infer<typeof RuleDocumentV1>;
 
-/** A rule as the API gives it: its document, its place and state, and what it hits today. */
+/** A rule as the API gives it: its document, its place and state. What it hits today is in RuleCounts. */
 export const Rule = RuleDocument.extend({
     id: Id,
     topicId: Id.describe("The topic it belongs to"),
     position: z.number().int().describe("Place among the rules of its topic"),
     supplied: SuppliedRuleKey.nullable().describe("Which of the rules MBM comes with it is, also after changes; null: one of the user's own"),
     active: z.boolean(),
+});
+export type Rule = z.infer<typeof Rule>;
+
+/** What a rule hits today; working it out goes through every booking. */
+export const RuleCounts = z.object({
+    ruleId: Id,
     hits: z.number().int().describe("Bookings the rule hits"),
     wins: z.number().int().describe("Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"),
     given: z
@@ -57,7 +63,7 @@ export const Rule = RuleDocument.extend({
         })
         .describe("What stands in the bookings from it today; which rule changed a text is not stored"),
 });
-export type Rule = z.infer<typeof Rule>;
+export type RuleCounts = z.infer<typeof RuleCounts>;
 
 const sortedIds = (ids: readonly number[]): number[] => [...new Set(ids)].sort((a, b) => a - b);
 

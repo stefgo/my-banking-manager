@@ -87,6 +87,9 @@ Nothing inside an HTML comment is published.
 - Bei eingeklappter Seitenleiste und niedrigem Fenster war die Zahl neuer Umsätze an „Umsätze“ rechts abgeschnitten, etwa „99+“.
 - **Fehlermeldungen:** Lange technische Angaben in einer eingeblendeten Meldung, etwa Adressen oder Kennungen, ragen nicht mehr
   über deren Rand hinaus, sondern werden umbrochen.
+- **Einstellungen → Regeln öffnet schneller:** Die Regeln erscheinen sofort. Wie viele Umsätze eine Regel trifft, zählt MBM erst,
+  wenn du ein Thema aufklappst, und trägt die Zahlen kurz danach ein. Auch das Speichern und Umschalten einer Regel wartet
+  nicht mehr darauf.
 - **Meldungen:** Eingeblendete Meldungen heben sich mit farbigem Rand und Hintergrund deutlicher von der Seite ab, Fehler in Rot.
 
 ### Nach dem Update

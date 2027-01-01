@@ -13,6 +13,7 @@ import {
     type RuleDocument,
     type Rule,
     type RuleBooking,
+    type RuleCounts,
     type RuleCreateDefinition,
     type RuleEdit,
     type RuleExtract,
@@ -114,7 +115,7 @@ function liveBookings(db: Db, ids: readonly number[]): Booking[] {
 }
 
 /** What stands in the live bookings from each rule. */
-function givenByRules(db: Db): Map<number, Rule["given"]> {
+function givenByRules(db: Db): Map<number, RuleCounts["given"]> {
     const rows = db
         .prepare(
             `SELECT rule_id AS id, SUM(what = 'category') AS categories, SUM(what = 'linked') AS linked, SUM(what = 'created') AS created FROM (
@@ -125,11 +126,12 @@ function givenByRules(db: Db): Map<number, Rule["given"]> {
                 WHERE l.kind = 'counter' AND l.rule_id IS NOT NULL AND ${live("t")}
              ) GROUP BY rule_id`,
         )
-        .all() as (Rule["given"] & { id: number })[];
+        .all() as (RuleCounts["given"] & { id: number })[];
     return new Map(rows.map(({ id, ...given }) => [id, given]));
 }
 
-export function listRules(db: Db): Rule[] {
+/** What each rule hits today. Tries every rule on every booking and holds up the server meanwhile: only where the numbers show. */
+export function ruleCounts(db: Db): RuleCounts[] {
     const rules = loadRules(db);
     const compiled = rules.map((r) => compileRule(r));
     const hits = rules.map(() => 0);
@@ -145,13 +147,7 @@ export function listRules(db: Db): Rule[] {
         for (const r of evaluateTopics(topics, booking)?.acting ?? []) wins[at.get(r.id)!]!++;
     }
     const given = givenByRules(db);
-    return rules.map((r, i) => ({ ...r, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { categories: 0, linked: 0, created: 0 } }));
-}
-
-export function getRule(db: Db, id: number): Rule {
-    const rule = listRules(db).find((r) => r.id === id);
-    if (!rule) throw notFound("Regel");
-    return rule;
+    return rules.map((r, i) => ({ ruleId: r.id, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { categories: 0, linked: 0, created: 0 } }));
 }
 
 export function requireRule(db: Db, id: number): StoredRule {

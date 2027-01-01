@@ -12,7 +12,7 @@ import * as K from "./schemas/bankaccess.js";
 import * as O from "./schemas/orders.js";
 import * as T from "./schemas/transfers.js";
 import * as F from "./schemas/funding.js";
-import { Rule } from "./ruleDocument.js";
+import { Rule, RuleCounts } from "./ruleDocument.js";
 
 export type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -185,6 +185,7 @@ export const routes = {
     moveCategory: r({ method: "POST", path: "/api/categories/move", summary: "Move a category in the tree", tag: "Categories", access: "user", right: "admin", body: B.MoveCategoryRequest, response: Ok }),
     moveUncategorized: r({ method: "POST", path: "/api/categories/uncategorized/move", summary: "Move \"Ohne Kategorie\" in the tree", tag: "Categories", access: "user", right: "admin", body: B.MoveUncategorizedRequest, response: Ok }),
     listRules: r({ method: "GET", path: "/api/rules", summary: "Rules in the order they are tried, topic by topic", tag: "Categories", access: "user", right: "admin", response: List(Rule) }),
+    ruleCounts: r({ method: "GET", path: "/api/rules/counts", summary: "What each rule hits today; reads every booking, so ask only where it shows", tag: "Categories", access: "user", right: "admin", response: List(RuleCounts) }),
     createRule: r({ method: "POST", path: "/api/rules", summary: "Add a rule", tag: "Categories", access: "user", right: "admin", body: B.CreateRuleRequest, response: Rule }),
     updateRule: r({ method: "PATCH", path: "/api/rules/:id", summary: "Change a rule", tag: "Categories", access: "user", right: "admin", params: IdParam, body: B.UpdateRuleRequest, response: Rule }),
     deleteRule: r({ method: "DELETE", path: "/api/rules/:id", summary: "Delete a rule", tag: "Categories", access: "user", right: "admin", params: IdParam, response: Ok }),

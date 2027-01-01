@@ -1,5 +1,6 @@
 import { ConnectorTransaction, type CategoryList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { countedRules } from "./testing/rules.js";
 import { confirmCode, createTestApp, lockAndUnlock, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 import { systemClock } from "./clock.js";
 import { startFakeConnector, type FakeConnector } from "./testing/fakeConnector.js";
@@ -610,7 +611,8 @@ describe("fetching", () => {
         expect((await list()).find((x) => x.counterpartyName === "Stadtwerke")).toMatchObject({ ultimateParty: "", bookingText: "" });
         for (const q of ["gegenseite:shop", "gegenseite:landesbank", "umsatzart:kartenzahlung", "art:karten*"]) expect((await list(q)).map((x) => x.id), q).toEqual([card!.id]);
         expect(await list("kartenzahlung")).toEqual([]);
-        expect((await api<{ hits: number }>("POST", "/api/rules", { query: "umsatzart:kartenzahlung", categoryId: rule })).body.hits).toBe(1);
+        const { id } = (await api<{ id: number }>("POST", "/api/rules", { query: "umsatzart:kartenzahlung", categoryId: rule })).body;
+        expect((await countedRules(api)).find((r) => r.id === id)!.hits).toBe(1);
     });
 
     it("marks fetched bookings as new for every user; a booked one stays read where its pending one was read", async () => {

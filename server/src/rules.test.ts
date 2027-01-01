@@ -1,6 +1,7 @@
 import { ConnectorTransaction, type Account, type Rule, type RulePreview, type RuleTestResult, type Transaction, type TransactionList } from "@mbm/shared";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { applyFetch } from "./services/fetchimport.js";
+import { countedRules } from "./testing/rules.js";
 import { createTestApp, setUpSignedIn, type TestApp } from "./testing/testApp.js";
 
 const OWN = "DE02370502990001234567";
@@ -49,7 +50,8 @@ describe("rules on new bookings", () => {
         await addRule({ ...spotify, categoryId: cat });
         fetched([bank()]);
         for (const q of ["gegenseite:spotify", "gegenseite:paypal", "spotify"]) expect((await api<TransactionList>("GET", `/api/transactions?range=all&q=${encodeURIComponent(q)}`)).body.count, q).toBe(1);
-        expect((await addRule({ query: "gegenseite:spotify", categoryId: other })).hits).toBe(0);
+        const { id } = await addRule({ query: "gegenseite:spotify", categoryId: other });
+        expect((await countedRules(api)).find((r) => r.id === id)!.hits).toBe(0);
     });
 
     it("lets a pending booking that comes back keep its values without running new rules", async () => {
@@ -98,14 +100,14 @@ describe("rules on new bookings", () => {
         fetched([bank()]);
         expect((await one()).categoryId).toBeNull();
         await api("DELETE", `/api/accounts/${second}`, { password: "sehr-geheimes-passwort" });
-        expect((await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === rule.id)).toMatchObject({ accountIds: [], hits: 0 });
+        expect((await countedRules(api)).find((r) => r.id === rule.id)).toMatchObject({ accountIds: [], hits: 0 });
     });
 });
 
 describe("rules and account groups", () => {
     const addGroup = async (name: string, parentId: number | null = null) => (await api<{ id: number }>("POST", "/api/account-groups", { parentId, name, icon: "wallet", color: "blue" })).body.id;
     const move = (kind: "group" | "account", id: number, parentId: number | null) => api("POST", "/api/account-tree/move", { kind, id, parentId, index: 0 });
-    const stored = async (id: number) => (await api<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === id)!;
+    const stored = async (id: number) => (await countedRules(api)).find((r) => r.id === id)!;
 
     it("give the same result wherever an account lies", async () => {
         const group = await addGroup("Alltag");
@@ -182,7 +184,7 @@ describe("running rules", () => {
         fetched([bank(), bank({ bookingDate: "2026-10-29", remittance: "Ihr Einkauf bei REWE" })]);
         const top = await addRule({ query: "zweck:rewe", categoryId: other });
         const low = await addRule({ ...spotify, categoryId: cat });
-        expect((await api<Rule[]>("GET", "/api/rules")).body.filter((r) => r.supplied === null).map((r) => [r.hits, r.wins])).toEqual([[1, 1], [2, 1]]);
+        expect((await countedRules(api)).filter((r) => r.supplied === null).map((r) => [r.hits, r.wins])).toEqual([[1, 1], [2, 1]]);
         const plan = await preview("empty", low.id);
         expect(plan.items.map((i) => i.remittance)).toEqual(["Ihr Einkauf bei SPOTIFY"]);
         expect(plan.items[0]!.changes[0]!.ruleId).toBe(low.id);

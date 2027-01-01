@@ -6,6 +6,7 @@ import {
     type Card,
     type ClientKind,
     type Profile,
+    type RuleCounts,
     type SettingKey,
     type Settings,
     type Topic,
@@ -34,8 +35,8 @@ export const queryClient = new QueryClient({
 const TOPIC_KEYS: Record<Topic, string[][]> = {
     accounts: [["accounts"], ["stats"], ["transfers", "accounts"]],
     groups: [["groups"]],
-    // Not the rules: counting their hits goes through every booking. The rules page fetches
-    // them again when opened (`useRules({ fresh: true })`).
+    // Not the counts of the rules: working them out goes through every booking. They are fetched
+    // again whenever they come into view (`useRuleCounts`).
     // Deleting bookings also changes what is new
     // A fetch also lets the matcher decide anew
     transactions: [["transactions"], ["stats"], ["payees"], ["mandates"], ["transfer-payees"], ["transfers"], ["unread"], ["funding"]],
@@ -66,6 +67,8 @@ export function invalidate(...topics: Topic[]): void {
 
 // ---------- Reads ----------
 
+const countsById = (counts: readonly RuleCounts[]): ReadonlyMap<number, RuleCounts> => new Map(counts.map((c) => [c.ruleId, c]));
+
 /**
  * Asked again on every return to the window: a new web client may wait on the server (see Gate). Failed while the
  * last answer is known, it asks on until the server answers.
@@ -89,13 +92,14 @@ export const useProfile = (enabled = true) =>
 export const useAccounts = () => useQuery({ queryKey: ["accounts"], queryFn: () => call(routes.listAccounts) });
 export const useGroups = () => useQuery({ queryKey: ["groups"], queryFn: () => call(routes.listGroups) });
 export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn: () => call(routes.listCategories) });
-/** `fresh`: fetch again on mount, for current hit counts (bookings do not refetch the rules). */
 /** The way of a booking through the rules of today; asked for once shown, and again with every change of rules or bookings. */
 export const useRulePath = (id: number, enabled: boolean) => useQuery({ queryKey: ["transactions", "rule-path", id], queryFn: () => call(routes.rulePath, { params: { id } }), enabled });
 
-export const useRules = (opts: { fresh?: boolean } = {}) =>
-    // The rules are the administrators'; a member works without them
-    useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), refetchOnMount: opts.fresh ? "always" : true, enabled: useMe(true).data?.role === "admin" });
+/** The rules are the administrators'; a member works without them. */
+export const useRules = () => useQuery({ queryKey: ["rules"], queryFn: () => call(routes.listRules), enabled: useMe(true).data?.role === "admin" });
+/** What each rule hits, by its id. The server reads every booking for it: `enabled` only while the numbers show; always asked anew then, as bookings do not refetch it. */
+export const useRuleCounts = (enabled: boolean) =>
+    useQuery({ queryKey: ["rules", "counts"], queryFn: () => call(routes.ruleCounts), select: countsById, staleTime: 0, enabled: useMe(true).data?.role === "admin" && enabled });
 /** The topics of the rules in their order; administrators only. */
 export const useRuleTopics = () => useQuery({ queryKey: ["rules", "topics"], queryFn: () => call(routes.listRuleTopics), enabled: useMe(true).data?.role === "admin" });
 export const useUsers = () => useQuery({ queryKey: ["users"], queryFn: () => call(routes.listUsers) });

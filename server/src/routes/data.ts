@@ -216,7 +216,9 @@ export function registerDataRoutes(app: FastifyInstance, ctx: AppContext): void 
         return OK;
     });
 
-    handle(app, ctx, routes.listRules, ({ db }) => rules.listRules(db));
+    handle(app, ctx, routes.listRules, ({ db }) => rules.loadRules(db));
+
+    handle(app, ctx, routes.ruleCounts, ({ db }) => rules.ruleCounts(db));
 
     handle(app, ctx, routes.createRule, ({ change, body }) => change((c) => ruleCases.createRule(c, body)));
 

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { parseTxQuery, type Account, type Rule, type TransactionList, type User } from "@mbm/shared";
 import { matchingIds } from "./services/transactions.js";
 import { insertTestBooking } from "./testing/bookings.js";
+import { countedRules } from "./testing/rules.js";
 import { apiFor, confirmCode, createTestApp, setUpSignedIn, signInCreatedUser, type TestApp } from "./testing/testApp.js";
 
 // The two names of an account: the one it started with, which nobody changes, and the one each user
@@ -77,7 +78,7 @@ describe("the own view of an account", () => {
         const rule = async (query: string) => (await anna<Rule>("POST", "/api/rules", { name: query, query, categoryId: category })).body.id;
         const ids = [await rule("konto:haushalt"), await rule("konto:girokonto"), await rule(`konto:${ident.slice(0, 9)}`), await rule(`konto:${ident}`)];
         const hits = async () => {
-            const byId = new Map((await anna<Rule[]>("GET", "/api/rules")).body.map((r) => [r.id, r.hits]));
+            const byId = new Map((await countedRules(anna)).map((r) => [r.id, r.hits]));
             return ids.map((id) => byId.get(id));
         };
         expect(await hits()).toEqual([0, 0, 0, 1]);
@@ -122,7 +123,7 @@ describe("the name an account started with", () => {
         expect(await found(ben, "konto:qx7r2m4k")).toEqual([giro]);
         const category = (await anna<{ id: number }>("POST", "/api/categories", { name: "Test" })).body.id;
         const { id } = (await anna<Rule>("POST", "/api/rules", { query: "konto:QX7R2M4K", categoryId: category })).body;
-        expect((await anna<Rule[]>("GET", "/api/rules")).body.find((r) => r.id === id)!.hits).toBe(1);
+        expect((await countedRules(anna)).find((r) => r.id === id)!.hits).toBe(1);
     });
 
     it("is not what a stored search finds an account by, and the preview of one says so", async () => {

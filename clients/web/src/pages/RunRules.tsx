@@ -2,10 +2,10 @@ import { Fragment, useDeferredValue, useLayoutEffect, useMemo, useRef, useState 
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Search, Wand2, X } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { routes, type Account, type Rule, type RuleChangeField, type RuleChangeKind, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode, type RuleTopic } from "@mbm/shared";
+import { routes, type Account, type RuleChangeField, type RuleChangeKind, type RuleCounts, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode, type RuleTopic } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { dateText, fmtSigned, plural } from "../lib/format";
-import { useAction, useAccounts, useCategoryIndex, useRules, useRuleTopics } from "../lib/queries";
+import { useAction, useAccounts, useCategoryIndex, useRuleCounts, useRules, useRuleTopics } from "../lib/queries";
 import { canChoose, carryChoice, deviationsOf, inRunFilter, isChosen, itemKind, rowCheck, runCounts, runOutcome, setChosen, shownState, toggleRow, toggleShown, type RunChoice, type RunFilter } from "../lib/ruleRun";
 import { actingRules, TOPIC_MODE_TEXT } from "../lib/ruleTopics";
 import { ui } from "../lib/ui";
@@ -32,10 +32,10 @@ function topicText(topic: RuleTopic, active: number): string {
 }
 
 /** What a rule reaches among the stored bookings. */
-function ruleText(rule: Rule): string {
-    if (rule.hits === 0) return "Passt aktuell auf keinen Umsatz.";
-    const taken = rule.hits - rule.wins;
-    const hits = `Passt auf ${plural(rule.hits, "Umsatz", "Umsätze")}.`;
+function ruleText({ hits: all, wins }: RuleCounts): string {
+    if (all === 0) return "Passt aktuell auf keinen Umsatz.";
+    const taken = all - wins;
+    const hits = `Passt auf ${plural(all, "Umsatz", "Umsätze")}.`;
     if (taken === 0) return hits;
     return `${hits} ${taken.toLocaleString("de-DE")} davon erfasst eine Regel weiter oben. ${taken === 1 ? "Er bleibt" : "Diese bleiben"} hier unverändert.`;
 }
@@ -175,7 +175,7 @@ const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accoun
 export function RunRulesPage() {
     const { rule: ruleId, topic: topicId } = route.useSearch();
     const navigate = useNavigate();
-    const ruleList = useRules({ fresh: true }).data;
+    const ruleList = useRules().data;
     const topicList = useRuleTopics().data;
     const rules = ruleList ?? [];
     const topics = topicList ?? [];
@@ -186,6 +186,7 @@ export function RunRulesPage() {
     const [mode, setMode] = useState<RuleRunMode>("empty");
     const [preview, setPreview] = useState<RulePreview | null>(null);
     const [choice, setChoice] = useState<RunChoice>(NO_CHOICE);
+    const ruleCounts = useRuleCounts(ruleId !== undefined && !preview).data;
     const [filter, setFilter] = useState<RunFilter>("all");
     const [search, setSearch] = useState("");
     const needle = useDeferredValue(search);
@@ -201,6 +202,7 @@ export function RunRulesPage() {
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
     const chosenRule = ruleId === undefined ? undefined : rules.find((r) => r.id === ruleId);
     const chosenTopic = topicId === undefined ? undefined : topics.find((t) => t.id === topicId);
+    const chosenCounts = chosenRule && ruleCounts?.get(chosenRule.id);
     const isTopic = topicId !== undefined;
     const scopeName = isTopic ? (chosenTopic?.name ?? "") : chosenRule ? chosenRule.name || chosenRule.query : "";
     const missing = isTopic ? topicList !== undefined && !chosenTopic : ruleList !== undefined && !chosenRule;
@@ -295,7 +297,7 @@ export function RunRulesPage() {
                                     <div className="run-rule">
                                         {chosenTopic && <b>{scopeName}</b>}
                                         {chosenRule && <RuleSummary rule={chosenRule} />}
-                                        <p className="muted small">{chosenRule ? ruleText(chosenRule) : chosenTopic && topicText(chosenTopic, actingRules(topics, rules).filter((r) => r.topicId === chosenTopic.id).length)}</p>
+                                        <p className="muted small">{/* Keeps its line until the numbers are there */ chosenRule ? (chosenCounts ? ruleText(chosenCounts) : "\u00a0") : chosenTopic && topicText(chosenTopic, actingRules(topics, rules).filter((r) => r.topicId === chosenTopic.id).length)}</p>
                                     </div>
                                 </div>
                             )}
