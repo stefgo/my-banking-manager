@@ -12237,11 +12237,6 @@ paths:
                     given:
                       type: object
                       properties:
-                        categories:
-                          type: integer
-                          minimum: -9007199254740991
-                          maximum: 9007199254740991
-                          description: Bookings that carry its category
                         linked:
                           type: integer
                           minimum: -9007199254740991
@@ -12253,10 +12248,9 @@ paths:
                           maximum: 9007199254740991
                           description: Counter bookings it made
                       required:
-                        - categories
                         - linked
                         - created
-                      description: What stands in the bookings from it today; which rule changed a text is not stored
+                      description: Counter bookings that are from it today
                   required:
                     - ruleId
                     - hits

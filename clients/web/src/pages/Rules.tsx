@@ -288,7 +288,7 @@ function RuleRow({ r, counts, topic, others, index, count, onEdit, onMove, drop,
             <span className="muted small r-hits" title={taken > 0 ? `${taken} davon erfasst eine Regel weiter oben` : undefined}>
                 {counts && plural(counts.hits, "Umsatz", "Umsätze")}
                 {taken > 0 && ` · ${taken} oben erfasst`}
-                {given && <small className="r-given" title="Steht heute so in den Umsätzen. Welche Regel einen Text geändert hat, speichert MBM nicht.">{given}</small>}
+                {given && <small className="r-given" title="Gegenbuchungen, die heute von dieser Regel stammen">{given}</small>}
             </span>
             <span className="card-tools">
                 <Switch checked={r.active} label="Regel aktiv" onChange={(active) => void action.run(() => call(routes.updateRule, { params: { id: r.id }, body: { active } }), { topics: ["rules"] })} />

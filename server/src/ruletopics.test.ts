@@ -275,13 +275,7 @@ describe("the way of a booking through the rules", () => {
         expect(states(await path(at(-700)))).toEqual([[search.id, "has_counter", null], [make.id, "stands", null]]);
         const made = (await all()).find((x) => x.accountId === cash)!;
         expect((await path(made.id)).foundBy).toMatchObject({ ruleId: make.id, other: { transactionId: at(-700) } });
-        expect((await rules()).map((r) => r.given)).toEqual([{ categories: 0, linked: 0, created: 0 }, { categories: 0, linked: 0, created: 1 }]);
-    });
-
-    it("counts the categories a rule gave", async () => {
-        await rule(general, { query: "gegenseite:rewe", categoryId: food });
-        fetched(giro, bank(), bank({ bookingDate: "2026-10-29" }));
-        expect((await rules())[0]!.given).toEqual({ categories: 2, linked: 0, created: 0 });
+        expect((await rules()).map((r) => r.given)).toEqual([{ linked: 0, created: 0 }, { linked: 0, created: 1 }]);
     });
 
     it("puts a draft in its place, also where it is new, off or replaces a stored rule", async () => {

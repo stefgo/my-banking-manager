@@ -36,7 +36,7 @@ Nothing inside an HTML comment is published.
   hat, `regel=` nur die mit genau diesem Namen. Das können Verwalter. Einstellungen → Verknüpfungen öffnet damit je Regel ihre Umsätze.
 - **Nachvollziehen, welche Regeln wirken:** „Welche Regeln wirken?“ in den Umsatzdetails zeigt Verwaltern den Weg durch alle
   Themen: welche Regel passt, was sie liefert und was eine Regel weiter oben schon entschieden hat, auch bei Gegenbuchungen.
-  Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele Kategorien,
+  Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.

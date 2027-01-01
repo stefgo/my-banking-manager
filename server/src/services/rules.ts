@@ -114,17 +114,12 @@ function liveBookings(db: Db, ids: readonly number[]): Booking[] {
     return [...new Set(ids)].flatMap((id) => byId.get(id) ?? []);
 }
 
-/** What stands in the live bookings from each rule. */
+/** The counter bookings of live bookings each rule linked or made. */
 function givenByRules(db: Db): Map<number, RuleCounts["given"]> {
     const rows = db
         .prepare(
-            `SELECT rule_id AS id, SUM(what = 'category') AS categories, SUM(what = 'linked') AS linked, SUM(what = 'created') AS created FROM (
-                SELECT DISTINCT c.rule_id, 'category' AS what, c.transaction_id FROM transaction_categories c JOIN transactions t ON t.id = c.transaction_id
-                WHERE c.source = 'rule' AND c.rule_id IS NOT NULL AND ${live("t")}
-                UNION ALL
-                SELECT l.rule_id, CASE WHEN l.created THEN 'created' ELSE 'linked' END, l.from_id FROM transaction_links l JOIN transactions t ON t.id = l.from_id
-                WHERE l.kind = 'counter' AND l.rule_id IS NOT NULL AND ${live("t")}
-             ) GROUP BY rule_id`,
+            `SELECT l.rule_id AS id, SUM(l.created = 0) AS linked, SUM(l.created = 1) AS created FROM transaction_links l JOIN transactions t ON t.id = l.from_id
+             WHERE l.kind = 'counter' AND l.rule_id IS NOT NULL AND ${live("t")} GROUP BY l.rule_id`,
         )
         .all() as (RuleCounts["given"] & { id: number })[];
     return new Map(rows.map(({ id, ...given }) => [id, given]));
@@ -147,7 +142,7 @@ export function ruleCounts(db: Db): RuleCounts[] {
         for (const r of evaluateTopics(topics, booking)?.acting ?? []) wins[at.get(r.id)!]!++;
     }
     const given = givenByRules(db);
-    return rules.map((r, i) => ({ ruleId: r.id, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { categories: 0, linked: 0, created: 0 } }));
+    return rules.map((r, i) => ({ ruleId: r.id, hits: hits[i]!, wins: wins[i]!, given: given.get(r.id) ?? { linked: 0, created: 0 } }));
 }
 
 export function requireRule(db: Db, id: number): StoredRule {

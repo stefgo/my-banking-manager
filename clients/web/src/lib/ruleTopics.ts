@@ -1,7 +1,6 @@
 // The topics of the rules as the pages show them, and moving rules within and between them.
 
 import type { Rule, RuleCounts, RuleCreateMatch, RuleTopic, RuleTopicMode } from "@mbm/shared";
-import { plural } from "./format";
 
 export const TOPIC_MODE_TEXT: Record<RuleTopicMode, string> = { first: "Nur die erste passende Regel wirkt", all: "Alle passenden Regeln wirken" };
 
@@ -16,9 +15,9 @@ export const SKIP_TEXT: Record<NonNullable<RuleCreateMatch["skip"]>, string> = {
     zero: "Betrag 0",
 };
 
-/** What stands in the bookings from a rule: "12 verknüpft · 3 Kategorien"; "" for nothing. */
-export const givenText = ({ categories, linked, created }: RuleCounts["given"]): string =>
-    [categories && plural(categories, "Kategorie", "Kategorien"), linked && `${linked.toLocaleString("de-DE")} verknüpft`, created && `${created.toLocaleString("de-DE")} angelegt`].filter(Boolean).join(" · ");
+/** The counter bookings from a rule: "12 verknüpft · 3 angelegt"; "" for none. */
+export const givenText = ({ linked, created }: RuleCounts["given"]): string =>
+    [linked && `${linked.toLocaleString("de-DE")} verknüpft`, created && `${created.toLocaleString("de-DE")} angelegt`].filter(Boolean).join(" · ");
 
 export interface TopicRules {
     topic: RuleTopic;
