@@ -1,16 +1,13 @@
 // The bar above the transaction list: the search field and the filters of the view.
 
-import { useRef, useState } from "react";
-import { ArrowDownUp, CalendarDays, ChartPie, Check, Folder, Pin, Search, Tag, X } from "lucide-react";
-import { addDaysIso, isValidIsoDate, todayIso, TxRange, type AccountScope, type TxDateBounds } from "@mbm/shared";
-import { dateText } from "../../lib/format";
-import { withDateRange, withoutDate } from "../../lib/dateQuery";
-import { fieldProps, focusFirstError, type FieldErrors } from "../../lib/fields";
-import { catList, catParam, RANGE_LABELS, type TxSearch, type TxViewKind } from "../../lib/search";
+import { useRef } from "react";
+import { ArrowDownUp, ChartPie, Folder, Pin, Search, Tag, X } from "lucide-react";
+import type { AccountScope, TxDateBounds, TxRange } from "@mbm/shared";
+import { catList, catParam, type TxSearch, type TxViewKind } from "../../lib/search";
 import { useSuggest } from "../../lib/useSuggest";
-import { Button, Kbd, Modal, ModalFooter } from "../../components/common";
-import { Field } from "../../components/form";
+import { Kbd } from "../../components/common";
 import { Ic } from "../../components/icons";
+import { RangeFilter, Removable } from "../../components/ListFilters";
 import { Choice, Picker, PickerButton } from "../../components/pickers";
 import { useCategoryItems } from "../../components/pickItems";
 import { ScopePicker } from "../../components/ScopePicker";
@@ -28,11 +25,6 @@ const STATS_OPTIONS: { value: TxSearch["stats"]; label: string }[] = [
     { value: "all", label: "Alle Umsätze" },
     { value: "reportable", label: "Auswertbar" },
     { value: "internal", label: "Intern" },
-];
-
-const RANGE_CHOICES: { value: TxRange | "custom"; label: string }[] = [
-    ...TxRange.options.map((value) => ({ value, label: RANGE_LABELS[value] })),
-    { value: "custom", label: "Benutzerdefiniert …" },
 ];
 
 /**
@@ -131,74 +123,45 @@ export function FilterBar({
     replaceSearch: (q: string) => void;
     onTogglePin: () => void;
 }) {
-    const [customRange, setCustomRange] = useState(false);
-    const pickRange = (v: TxRange | "custom") => {
-        if (v === "custom") return setCustomRange(true);
-        // A preset replaces a period of own choice
-        if (dateInSearch) replaceSearch(withoutDate(q));
-        setFilters({ range: v });
-    };
     return (
-        <>
-            <div className="filters" role="group" aria-label="Filter">
-                {kind !== "account" && (
-                    <Removable label="Kontofilter" onClear={search.scope !== "all" ? () => setFilters({ scope: undefined }) : undefined}>
-                        <AccountFilter value={search.scope} onPick={(v) => setFilters({ scope: v === "all" ? undefined : v })} />
-                    </Removable>
-                )}
-                {kind !== "category" && (
-                    <Removable label="Kategoriefilter" onClear={search.cat !== "all" ? () => setFilters({ cat: undefined }) : undefined}>
-                        <CategoryFilter value={search.cat} onChange={(cat) => setFilters({ cat, ctx: undefined })} />
-                    </Removable>
-                )}
-                <Removable label="Auswertungsfilter" onClear={search.stats !== "all" ? () => setFilters({ stats: undefined }) : undefined}>
-                    <Choice
-                        icon={ChartPie}
-                        label="Auswertung"
-                        options={STATS_OPTIONS}
-                        value={search.stats}
-                        set={search.stats !== "all"}
-                        onPick={(v) => setFilters({ stats: v === "all" ? undefined : v })}
-                    />
+        <div className="filters" role="group" aria-label="Filter">
+            {kind !== "account" && (
+                <Removable label="Kontofilter" onClear={search.scope !== "all" ? () => setFilters({ scope: undefined }) : undefined}>
+                    <AccountFilter value={search.scope} onPick={(v) => setFilters({ scope: v === "all" ? undefined : v })} />
                 </Removable>
-                <Removable label="Richtungsfilter" onClear={search.dir !== "all" ? () => setFilters({ dir: undefined }) : undefined}>
-                    <Choice
-                        icon={ArrowDownUp}
-                        label="Richtung"
-                        options={DIR_OPTIONS}
-                        value={search.dir}
-                        set={search.dir !== "all"}
-                        onPick={(v) => setFilters({ dir: v === "all" ? undefined : v })}
-                    />
-                </Removable>
-                <Removable
-                    label="Zeitraumfilter"
-                    onClear={dateInSearch ? () => replaceSearch(withoutDate(q)) : rangeSet ? () => setFilters({ range: undefined }) : undefined}
-                >
-                    <Choice
-                        icon={CalendarDays}
-                        label="Zeitraum"
-                        options={RANGE_CHOICES}
-                        value={dateInSearch ? "custom" : range}
-                        display={dateInSearch ? (span?.from && span.to ? `${dateText(span.from)} – ${dateText(span.to)}` : "Zeitraum aus der Suche") : undefined}
-                        set={dateInSearch || rangeSet}
-                        onPick={pickRange}
-                    />
-                </Removable>
-                <Tip label={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}>
-                    <button type="button" className="pin-btn" aria-label="Suche und Filter anpinnen" aria-pressed={pinned} onClick={onTogglePin}>
-                        <Ic icon={Pin} size={16} />
-                    </button>
-                </Tip>
-            </div>
-            {customRange && (
-                <CustomRangeDialog
-                    initial={span?.from && span.to ? { from: span.from, to: span.to } : undefined}
-                    onApply={(from, to) => replaceSearch(withDateRange(q, from, to))}
-                    onClose={() => setCustomRange(false)}
-                />
             )}
-        </>
+            {kind !== "category" && (
+                <Removable label="Kategoriefilter" onClear={search.cat !== "all" ? () => setFilters({ cat: undefined }) : undefined}>
+                    <CategoryFilter value={search.cat} onChange={(cat) => setFilters({ cat, ctx: undefined })} />
+                </Removable>
+            )}
+            <Removable label="Auswertungsfilter" onClear={search.stats !== "all" ? () => setFilters({ stats: undefined }) : undefined}>
+                <Choice
+                    icon={ChartPie}
+                    label="Auswertung"
+                    options={STATS_OPTIONS}
+                    value={search.stats}
+                    set={search.stats !== "all"}
+                    onPick={(v) => setFilters({ stats: v === "all" ? undefined : v })}
+                />
+            </Removable>
+            <Removable label="Richtungsfilter" onClear={search.dir !== "all" ? () => setFilters({ dir: undefined }) : undefined}>
+                <Choice
+                    icon={ArrowDownUp}
+                    label="Richtung"
+                    options={DIR_OPTIONS}
+                    value={search.dir}
+                    set={search.dir !== "all"}
+                    onPick={(v) => setFilters({ dir: v === "all" ? undefined : v })}
+                />
+            </Removable>
+            <RangeFilter q={q} onSearch={replaceSearch} range={range} rangeSet={rangeSet} onRange={(v) => setFilters({ range: v })} dateInSearch={dateInSearch} span={span} />
+            <Tip label={pinned ? "Angepinnt: Suche und Filter gelten in jeder Ansicht. Klicken zum Lösen" : "Suche und Filter anpinnen: Sie gelten dann in jeder Ansicht"}>
+                <button type="button" className="pin-btn" aria-label="Suche und Filter anpinnen" aria-pressed={pinned} onClick={onTogglePin}>
+                    <Ic icon={Pin} size={16} />
+                </button>
+            </Tip>
+        </div>
     );
 }
 
@@ -230,57 +193,5 @@ function CategoryFilter({ value, onChange }: { value: string; onChange: (cat: st
                 </PickerButton>
             }
         />
-    );
-}
-
-/** A set filter with × to remove it; unset filters show the picker alone. */
-function Removable({ label, onClear, children }: { label: string; onClear?: () => void; children: React.ReactNode }) {
-    if (!onClear) return <>{children}</>;
-    return (
-        <span className="fchip">
-            {children}
-            <Tip label={`${label} entfernen`}>
-                <button type="button" className="fchip-x" aria-label={`${label} entfernen`} onClick={onClear}>
-                    <Ic icon={X} size={13} strokeWidth={2.2} />
-                </button>
-            </Tip>
-        </span>
-    );
-}
-
-/** A period of own choice; it becomes a date condition in the search text. */
-function CustomRangeDialog({ initial, onApply, onClose }: { initial?: { from: string; to: string }; onApply: (from: string, to: string) => void; onClose: () => void }) {
-    const [from, setFrom] = useState(initial?.from ?? addDaysIso(todayIso(), -30));
-    const [to, setTo] = useState(initial?.to ?? todayIso());
-    const [errors, setErrors] = useState<FieldErrors>({});
-    const submit = (e: React.FormEvent) => {
-        e.preventDefault();
-        const next: FieldErrors = {
-            "cr-from": isValidIsoDate(from) ? undefined : "Bitte ein Datum wählen.",
-            "cr-to": !isValidIsoDate(to) ? "Bitte ein Datum wählen." : isValidIsoDate(from) && to < from ? "Das Ende liegt vor dem Anfang." : undefined,
-        };
-        setErrors(next);
-        if (focusFirstError(next)) return;
-        onApply(from, to);
-        onClose();
-    };
-    return (
-        <Modal title="Zeitraum wählen" onClose={onClose} narrow>
-            <form className="form-grid roomy" onSubmit={submit} noValidate>
-                <div className="bk-row">
-                    <Field id="cr-from" label="Von" error={errors["cr-from"]}>
-                        <input className="inp" type="date" autoFocus value={from} onChange={(e) => setFrom(e.target.value)} {...fieldProps("cr-from", errors["cr-from"])} />
-                    </Field>
-                    <Field id="cr-to" label="Bis" error={errors["cr-to"]}>
-                        <input className="inp" type="date" value={to} onChange={(e) => setTo(e.target.value)} {...fieldProps("cr-to", errors["cr-to"])} />
-                    </Field>
-                </div>
-                <p className="hint">Beide Tage zählen mit. Der Zeitraum steht danach als Bedingung im Suchfeld.</p>
-                <ModalFooter>
-                    <button type="button" className="btn btn-ghost" onClick={onClose}>Abbrechen</button>
-                    <Button className="btn-primary" type="submit" icon={Check}>Übernehmen</Button>
-                </ModalFooter>
-            </form>
-        </Modal>
     );
 }

@@ -1,13 +1,19 @@
 import { useEffect, useEffectEvent, useMemo } from "react";
-import { matchTxQuery, type Transfer } from "@mbm/shared";
+import { Folder } from "lucide-react";
+import { dateBounds, DEFAULT_SETTINGS, matchTxQuery, rangeBounds, todayIso, txQueryHas, type Transfer, type TransferFilter } from "@mbm/shared";
 import { dateText, dayLabel, marginDay, monthYearLong } from "../../lib/format";
-import { useAccounts, useGroups } from "../../lib/queries";
+import { saveSetting, useAccounts, useGroups, useSettings } from "../../lib/queries";
+import { cleanFilter } from "../../lib/search";
 import { kindLabel, STATUS_LABEL } from "../../lib/transfer";
 import { localDate, statusToneOf, transferTarget } from "../../lib/transferForm";
+import { accountsInScope } from "../../lib/tree";
 import { ui, useUi } from "../../lib/ui";
 import { useQueryField } from "../../lib/useQueryField";
 import { Amt, Button, Empty, Parts } from "../../components/common";
+import { Ic } from "../../components/icons";
+import { RangeFilter, Removable } from "../../components/ListFilters";
 import { QueryField } from "../../components/QueryField";
+import { ScopePicker } from "../../components/ScopePicker";
 import { Status } from "../../components/Status";
 
 type HistoryRow = { t: Transfer; /** On the first transfer of a day. */ day?: string };
@@ -26,16 +32,45 @@ function byMonth(transfers: Transfer[]): { month: string; rows: HistoryRow[] }[]
     return out;
 }
 
-/** What was sent, by month with the day in the margin like the transactions; the calendar leaf is kept for dates to come (orders, "Demnächst"). The search filters here, so it first loads the whole history. */
+/** What was sent, by month with the day in the margin like the transactions; the calendar leaf is kept for dates to come (orders, "Demnächst"). Search and filters work here, so they first load the whole history. */
 export function History({ transfers, hasMore, loadingMore, failed, loadMore }: { transfers: Transfer[]; hasMore: boolean; loadingMore: boolean; /** The last load failed. */ failed: boolean; loadMore: () => void }) {
     const open = useUi((s) => s.drawerTransfer);
     const accountData = useAccounts().data;
     const groups = useGroups().data;
     const accounts = accountData ?? [];
     const search = useQueryField("transfers");
-    const { query, active } = search;
+    const { query } = search;
+    // The filters belong to the user and are kept in the profile; the search text is not
+    const saved = useSettings()?.transferFilter ?? DEFAULT_SETTINGS.transferFilter;
+    const { range } = saved;
+    // A saved account or group that is gone filters nothing
+    const scope = useMemo(() => {
+        if (!accountData || !groups) return saved.scope;
+        const known = { accounts: new Set(accountData.map((a) => a.id)), groups: new Set(groups.map((g) => g.id)), categories: new Set<number>() };
+        return cleanFilter({ scope: saved.scope }, known).scope ?? "all";
+    }, [saved.scope, accountData, groups]);
+    const setFilter = (patch: Partial<TransferFilter>) => void saveSetting("transferFilter", { scope, range, ...patch });
+    // A date condition in the search replaces the range filter, as with the transactions
+    const dateInSearch = txQueryHas(query, ["date"]);
+    const span = useMemo(() => (dateInSearch ? dateBounds(query) : undefined), [dateInSearch, query]);
+    const filtersSet = scope !== "all" || range !== "all";
+    const searching = search.text.trim() !== "";
+    const active = search.active || filtersSet;
+    const today = todayIso();
     const targets = useMemo(() => new Map(transfers.map((t) => [t.id, transferTarget(t, accountData ?? [], groups ?? [])])), [transfers, accountData, groups]);
-    const shown = useMemo(() => transfers.filter((t) => matchTxQuery(query, targets.get(t.id)!)), [transfers, query, targets]);
+    const shown = useMemo(() => {
+        const picked = scope === "all" ? null : new Set(accountsInScope(scope, groups ?? [], accountData ?? []).map((a) => a.id));
+        const { from, to } = rangeBounds(dateInSearch ? "all" : range, today);
+        return transfers.filter((t) => {
+            const target = targets.get(t.id)!;
+            const day = target.bookingDate;
+            return (!picked || picked.has(t.accountId)) && (!from || day >= from) && (!to || day <= to) && matchTxQuery(query, target);
+        });
+    }, [transfers, query, targets, scope, groups, accountData, dateInSearch, range, today]);
+    const resetAll = () => {
+        search.setText("");
+        if (filtersSet) setFilter(DEFAULT_SETTINGS.transferFilter);
+    };
     // After a failed load "Mehr laden" tries again
     const loadRest = active && hasMore && !loadingMore && !failed;
     const load = useEffectEvent(loadMore);
@@ -45,11 +80,27 @@ export function History({ transfers, hasMore, loadingMore, failed, loadMore }: {
     const several = new Set(transfers.map((t) => t.createdByName)).size > 1;
     return (
         <>
-            <div>
+            <div className="tf-tools">
                 <QueryField field={search} label="Überweisungen durchsuchen" placeholder="Empfänger, Verwendungszweck, IBAN oder Betrag" errorId="tf-q-error" />
+                <div className="filters" role="group" aria-label="Filter">
+                    <Removable label="Kontofilter" onClear={scope !== "all" ? () => setFilter({ scope: "all" }) : undefined}>
+                        <ScopePicker value={scope} onChange={(v) => setFilter({ scope: v })} icon={<Ic icon={Folder} size={15} />} />
+                    </Removable>
+                    <RangeFilter q={search.text} onSearch={search.setText} range={range} rangeSet={range !== "all"} onRange={(v) => setFilter({ range: v ?? "all" })} dateInSearch={dateInSearch} span={span} />
+                </div>
             </div>
             <section className="panel list-panel" aria-label="Verlauf">
-                {shown.length === 0 && !hasMore && <Empty title="Keine Treffer" text="Keine Überweisung passt zur Suche." />}
+                {shown.length === 0 && !hasMore && accountData && groups && (
+                    <Empty
+                        title="Keine Treffer"
+                        text={`Keine Überweisung passt ${filtersSet && searching ? "zu Suche und Filtern" : filtersSet ? "zu den Filtern" : "zur Suche"}.`}
+                        action={
+                            <Button className="btn-sm" onClick={resetAll}>
+                                {filtersSet && searching ? "Suche und Filter zurücksetzen" : filtersSet ? "Filter zurücksetzen" : "Suche leeren"}
+                            </Button>
+                        }
+                    />
+                )}
                 <div className="rows by-day">
                     {byMonth(shown).map((m, i) => (
                         <section key={m.month} aria-label={monthYearLong(m.month)}>

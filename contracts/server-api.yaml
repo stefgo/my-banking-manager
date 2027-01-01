@@ -6349,12 +6349,36 @@ paths:
                         type: boolean
                       showClosedAccounts:
                         type: boolean
+                      transferFilter:
+                        type: object
+                        properties:
+                          scope:
+                            type: string
+                            maxLength: 1000
+                            pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
+                          range:
+                            anyOf:
+                              - type: string
+                                enum:
+                                  - "30"
+                                  - "90"
+                                  - "365"
+                                  - month
+                                  - last
+                                  - year
+                                  - lastYear
+                                  - all
+                              - type: string
+                        required:
+                          - scope
+                          - range
                     required:
                       - theme
                       - hideAmountsOnStart
                       - maxWidth
                       - showTechnical
                       - showClosedAccounts
+                      - transferFilter
                   cards:
                     type: array
                     items:
@@ -6468,12 +6492,36 @@ paths:
                     type: boolean
                   showClosedAccounts:
                     type: boolean
+                  transferFilter:
+                    type: object
+                    properties:
+                      scope:
+                        type: string
+                        maxLength: 1000
+                        pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
+                      range:
+                        anyOf:
+                          - type: string
+                            enum:
+                              - "30"
+                              - "90"
+                              - "365"
+                              - month
+                              - last
+                              - year
+                              - lastYear
+                              - all
+                          - type: string
+                    required:
+                      - scope
+                      - range
                 required:
                   - theme
                   - hideAmountsOnStart
                   - maxWidth
                   - showTechnical
                   - showClosedAccounts
+                  - transferFilter
         default:
           description: Error
           content:
@@ -6501,6 +6549,7 @@ paths:
               - maxWidth
               - showTechnical
               - showClosedAccounts
+              - transferFilter
         - name: client
           in: query
           required: false

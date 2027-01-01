@@ -42,6 +42,8 @@ Nothing inside an HTML comment is published.
   alle Konten darin, auch in ihren Untergruppen.
 - **Überweisungen durchsuchen:** Über dem Verlauf unter „Überweisen“ steht jetzt eine Suchleiste. Sie versteht dieselbe Suche wie die
   Umsätze, etwa `>50` oder `datum:vormonat`, und findet auch ältere Überweisungen und den Stand, etwa „abgelehnt“.
+  Darunter filterst du nach Konto oder Kontogruppe und nach Zeitraum.
+  Die Filter merkt sich MBM für dich, auch auf anderen Geräten.
 
 ### Geändert
 

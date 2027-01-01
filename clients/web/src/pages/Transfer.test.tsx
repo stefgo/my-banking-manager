@@ -6,6 +6,7 @@ import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fakeApi, failure, type Handlers } from "../testing/fakeApi";
+import { DEFAULT_SETTINGS, type TransferFilter } from "@mbm/shared";
 import { account, transfer, transferAccount } from "../testing/fixtures";
 import { renderApp } from "../testing/renderApp";
 
@@ -257,7 +258,7 @@ describe("a rebooking", () => {
 });
 
 describe("the search of the history", () => {
-    const field = () => screen.findByRole("searchbox", { name: "Überweisungen durchsuchen" });
+    const field = () => screen.findByRole("combobox", { name: "Überweisungen durchsuchen" });
     const history = () => screen.getByRole("region", { name: "Verlauf" });
 
     function historyServer() {
@@ -303,5 +304,58 @@ describe("the search of the history", () => {
         await renderApp("/transfer");
         await userEvent.setup().type(await field(), "kat:Haushalt");
         expect(await screen.findByText(/kategorie: geht bei Überweisungen nicht/)).toBeTruthy();
+    });
+
+    /** Two accounts; the transfers of today and of a day long ago. */
+    async function openFiltered(saved?: TransferFilter) {
+        const api = fakeApi({
+            ...(saved && { profile: { settings: { ...DEFAULT_SETTINGS, transferFilter: saved }, cards: [] } }),
+            setSetting: { ok: true },
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 }), account({ id: 2, name: "Tagesgeld", connectionId: 1 })],
+            transferAccounts: [GIRO],
+            listTransfers: [
+                transfer({ id: 3, accountId: 1, payeeName: "Heute Giro", createdAt: new Date().toISOString() }),
+                transfer({ id: 2, accountId: 2, payeeName: "Heute Tagesgeld", createdAt: new Date().toISOString() }),
+                transfer({ id: 1, accountId: 1, payeeName: "Früher Giro", createdAt: "2020-03-10T12:00:00.000Z" }),
+            ],
+        });
+        await renderApp("/transfer");
+        await field();
+        const user = userEvent.setup();
+        return { api, user, filters: within(screen.getByRole("group", { name: "Filter" })) };
+    }
+    const names = () => ["Heute Giro", "Heute Tagesgeld", "Früher Giro"].filter((n) => within(history()).queryByText(n));
+
+    it("filters by account and takes the filter back", async () => {
+        const { user, filters } = await openFiltered();
+        await user.click(filters.getByRole("button", { name: /Alle Konten/ }));
+        await user.click(await screen.findByRole("option", { name: /Tagesgeld/ }));
+        await waitFor(() => expect(names()).toEqual(["Heute Tagesgeld"]));
+        await user.keyboard("{Escape}");
+        await user.click(await screen.findByRole("button", { name: "Kontofilter entfernen" }));
+        await waitFor(() => expect(names()).toHaveLength(3));
+    });
+
+    it("filters by period, and a date in the search replaces it", async () => {
+        const { user, filters } = await openFiltered();
+        await user.click(filters.getByRole("button", { name: /Zeitraum/ }));
+        await user.click(await screen.findByText("30 Tage"));
+        await waitFor(() => expect(names()).toEqual(["Heute Giro", "Heute Tagesgeld"]));
+        await user.type(await field(), "datum:3.2020");
+        await waitFor(() => expect(names()).toEqual(["Früher Giro"]));
+    });
+
+    it("keeps the filters in the profile of the user, and brings them back", async () => {
+        const { api, user } = await openFiltered({ scope: "account:1", range: "30" });
+        await waitFor(() => expect(names()).toEqual(["Heute Giro"]));
+        await user.click(screen.getByRole("button", { name: "Zeitraumfilter entfernen" }));
+        await waitFor(() => expect(names()).toEqual(["Heute Giro", "Früher Giro"]));
+        expect(api.callsOf("setSetting").map((c) => [c.params.key, c.body])).toEqual([["transferFilter", { value: { scope: "account:1", range: "all" } }]]);
+    });
+
+    it("ignores a saved account that is gone", async () => {
+        await openFiltered({ scope: "account:99", range: "all" });
+        await waitFor(() => expect(names()).toHaveLength(3));
+        expect(screen.queryByRole("button", { name: "Kontofilter entfernen" })).toBeNull();
     });
 });

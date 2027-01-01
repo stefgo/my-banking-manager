@@ -220,7 +220,7 @@ describe("profile", () => {
         const { api } = await setUpSignedIn(t);
         const p = await api<{ settings: Record<string, unknown>; cards: Card[] }>("GET", "/api/profile?client=web");
         expect(p.body.cards.map((c) => c.type)).toEqual(["balance", "groups", "recent", "cashflow", "upcoming"]);
-        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: false });
+        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "light" });
         await api("PUT", "/api/profile/settings/hideAmountsOnStart?client=macos", { value: true });
         await api("PUT", "/api/profile/settings/theme?client=ios", { value: "system" });
@@ -231,10 +231,18 @@ describe("profile", () => {
         expect((await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: 1234 })).status).toBe(400);
         const web = await api<{ settings: Record<string, unknown> }>("GET", "/api/profile?client=web");
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
-        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false, showClosedAccounts: false });
-        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false, showClosedAccounts: false });
+        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
+        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
         const ios = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=ios");
-        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: true });
+        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: true, transferFilter: { scope: "all", range: "all" } });
+    });
+
+    it("keeps the filters of the transfers once per user, for every device", async () => {
+        const { api } = await setUpSignedIn(t);
+        const value = { scope: "group:1,account:2", range: "year" };
+        expect((await api("PUT", "/api/profile/settings/transferFilter?client=web", { value })).status).toBe(200);
+        expect((await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos")).body.transferFilter).toEqual(value);
+        expect((await api("PUT", "/api/profile/settings/transferFilter?client=web", { value: { scope: "Girokonto", range: "year" } })).status).toBe(400);
     });
 
     it("no longer keeps what the browser stores itself", async () => {

@@ -1,5 +1,7 @@
 // Booking dates are calendar days ("YYYY-MM-DD") without a time zone.
 
+import type { TxRange } from "./schemas/profile.js";
+
 export const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export function isValidIsoDate(s: string): boolean {
@@ -88,4 +90,27 @@ function parseOrdered(s: string, order: Exclude<DateOrder, "auto">): string | nu
 function normalize(y: number, mo: number, d: number): string | null {
     const iso = `${y}-${String(mo).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
     return isValidIsoDate(iso) ? iso : null;
+}
+
+/** First and last day of a range, relative to `today`. `to` is open for ranges that end today. */
+export function rangeBounds(range: TxRange, today = todayIso()): { from: string | null; to: string | null } {
+    const [y, m] = today.split("-").map(Number) as [number, number];
+    switch (range) {
+        case "month":
+            return { from: toIsoDate(new Date(y, m - 1, 1)), to: null };
+        case "last":
+            return { from: toIsoDate(new Date(y, m - 2, 1)), to: toIsoDate(new Date(y, m - 1, 0)) };
+        case "year":
+            return { from: `${y}-01-01`, to: null };
+        case "lastYear":
+            return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
+        case "30":
+            return { from: addDaysIso(today, -29), to: null };
+        case "90":
+            return { from: addDaysIso(today, -89), to: null };
+        case "365":
+            return { from: addDaysIso(today, -364), to: null };
+        case "all":
+            return { from: null, to: null };
+    }
 }

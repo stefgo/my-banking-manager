@@ -1,14 +1,13 @@
 import {
     type AccountScope,
-    addDaysIso,
     cleanValue,
     formatCents,
     madeInMbm,
     matchTxQuery,
     parseTxQuery,
+    rangeBounds,
     RULE_FIELD_LIMITS,
     todayIso,
-    toIsoDate,
     type Transaction,
     type TransactionList,
     type TxEdit,
@@ -263,29 +262,6 @@ export function transactionTechnical(db: Db, id: number): TxTechnical {
         categories: db.prepare("SELECT * FROM transaction_categories WHERE transaction_id = ? ORDER BY category_id").all(id) as DbRow[],
         edits: db.prepare("SELECT * FROM transaction_edits WHERE transaction_id = ? ORDER BY field").all(id) as DbRow[],
     };
-}
-
-/** First and last day of a range, relative to `today`. `to` is open for ranges that end today. */
-export function rangeBounds(range: TxRange, today = todayIso()): { from: string | null; to: string | null } {
-    const [y, m] = today.split("-").map(Number) as [number, number];
-    switch (range) {
-        case "month":
-            return { from: toIsoDate(new Date(y, m - 1, 1)), to: null };
-        case "last":
-            return { from: toIsoDate(new Date(y, m - 2, 1)), to: toIsoDate(new Date(y, m - 1, 0)) };
-        case "year":
-            return { from: `${y}-01-01`, to: null };
-        case "lastYear":
-            return { from: `${y - 1}-01-01`, to: `${y - 1}-12-31` };
-        case "30":
-            return { from: addDaysIso(today, -29), to: null };
-        case "90":
-            return { from: addDaysIso(today, -89), to: null };
-        case "365":
-            return { from: addDaysIso(today, -364), to: null };
-        case "all":
-            return { from: null, to: null };
-    }
 }
 
 /** Ids of a category and all its descendants. */

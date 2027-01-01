@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rangeBounds } from "./transactions.js";
+import { rangeBounds } from "./dates.js";
 
 describe("rangeBounds", () => {
     const today = "2026-03-15";
