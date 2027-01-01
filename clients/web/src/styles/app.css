@@ -1471,13 +1471,16 @@ html:has(.app.with-inspector)::-webkit-scrollbar { display: none; }
 .lock-card .passkey-btn { width: 100%; justify-content: center; margin-top: 8px; }
 .lock-card .lock-or { margin-bottom: -10px; }
 .toasts { position: fixed; left: 50%; width: max-content; top: calc(env(safe-area-inset-top, 0px) + 16px); transform: translateX(-50%); z-index: 99; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-.toast { display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
+/* Lies over cards of nearly the same color: tint, border and a close shadow in the tone set it apart */
+.toast { --tone: var(--iris); display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border: 1.5px solid var(--tone); box-shadow: 0 8px 24px -4px light-dark(rgba(30, 30, 60, 0.32), rgba(0, 0, 0, 0.8)), var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
 .toast { pointer-events: auto; padding-right: 6px; }
-.toast .ic { color: var(--iris); flex: none; }
-.toast.error .ic { color: var(--neg); }
+/* Technical messages hold long words without spaces (URLs, IDs): they break instead of leaving the box */
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+.toast.error { --tone: var(--neg); }
+.toast .ic { color: var(--tone); flex: none; }
 .toast-x { width: 24px; height: 24px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--faint); }
-.toast-x .ic, .toast.error .toast-x .ic { color: inherit; }
-.toast-x:hover { background: var(--surface-2); color: var(--fg); }
+.toast-x .ic { color: inherit; }
+.toast-x:hover { background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--fg); }
 .update-notice .btn { flex: none; }
 /* Waits for the user at the bank: larger than a message and in the color of what needs attention */
 .approval-notice { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; width: min(560px, calc(100vw - 32px)); padding: 16px; border-radius: var(--r-lg); background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); border: 2px solid var(--warn); box-shadow: var(--shadow); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }

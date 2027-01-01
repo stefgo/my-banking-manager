@@ -78,6 +78,9 @@ Nothing inside an HTML comment is published.
 - **Seitenleiste mit der Tab-Taste:** Der Rahmen um die gewählte Schaltfläche ist überall ganz zu sehen. Bisher war er etwa bei
   „Übersicht“, „Überweisen“ und „Konten und Gruppen bearbeiten“ teilweise abgeschnitten.
 - Bei eingeklappter Seitenleiste und niedrigem Fenster war die Zahl neuer Umsätze an „Umsätze“ rechts abgeschnitten, etwa „99+“.
+- **Fehlermeldungen:** Lange technische Angaben in einer eingeblendeten Meldung, etwa Adressen oder Kennungen, ragen nicht mehr
+  über deren Rand hinaus, sondern werden umbrochen.
+- **Meldungen:** Eingeblendete Meldungen heben sich mit farbigem Rand und Hintergrund deutlicher von der Seite ab, Fehler in Rot.
 
 ### Nach dem Update
 

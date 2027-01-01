@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Überweisen: Suchleiste und Filter für Konto und Zeitraum über dem Verlauf, Filter im Profil gespeichert (guide/ueberweisen.md, Bild ueberweisen)
+- Meldungen: farbiger Rand und Hintergrund, Fehler rot (keine Seite beschreibt das Aussehen; nur Bilder mit eingeblendeter Meldung prüfen)
