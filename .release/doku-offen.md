@@ -11,3 +11,4 @@ whether fixtures.ts or the diagrams need it. Example:
 -->
 
 - Seitenleiste: Zahl neuer Umsätze auch an Kontogruppen, Summe samt Untergruppen (guide/umsaetze.md „Neue Umsätze“; development.md: „nie an Kontogruppen“ stimmt nicht mehr; Bilder mit Seitenleiste und neuen Umsätzen)
+- Einstellungen → Konten: „Status der Kontoabfrage“ entfällt, Status steht im Kopf der eingeklappten Bankzugänge und Offline-Konten, BLZ-Verzeichnis als eigene Karte darunter (guide/einstellungen.md, guide/konten.md samt Bildunterschrift, operations.md „BLZ-Verzeichnis“; Bild einstellungen-konten; capture.ts: für einstellungen-paypal-regeln und einstellungen-regel-paypal den Bankzugang „PayPal“ zuerst aufklappen)
