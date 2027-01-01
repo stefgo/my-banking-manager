@@ -9,3 +9,5 @@ whether fixtures.ts or the diagrams need it. Example:
 (written with "- " instead of "* "). The doc pass works through the list and empties it.
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
+
+- Seitenleiste: Zahl neuer Umsätze auch an Kontogruppen, Summe samt Untergruppen (guide/umsaetze.md „Neue Umsätze“; development.md: „nie an Kontogruppen“ stimmt nicht mehr; Bilder mit Seitenleiste und neuen Umsätzen)

@@ -40,6 +40,8 @@ Nothing inside an HTML comment is published.
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.
+- **Neue Umsätze an Kontogruppen:** In der Seitenleiste zeigt jetzt auch jede Kontogruppe, wie viele neue Umsätze ihre Konten
+  zusammen haben, Untergruppen eingeschlossen.
 - **Überweisungen durchsuchen:** Über dem Verlauf unter „Überweisen“ steht jetzt eine Suchleiste. Sie versteht dieselbe Suche wie die
   Umsätze, etwa `>50` oder `datum:vormonat`, und findet auch ältere Überweisungen und den Stand, etwa „abgelehnt“.
   Darunter filterst du nach Konto oder Kontogruppe, Status (auch mehreren) und Zeitraum.
