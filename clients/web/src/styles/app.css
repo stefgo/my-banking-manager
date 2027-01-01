@@ -855,7 +855,9 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }
 .split-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .split-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.split-start h2 { font-size: var(--fs-4); font-weight: 600; }
+/* As wide as the accounts below: a long choice is cut off instead of widening the column */
+.split-start-filter { display: flex; width: 0; min-width: 100%; }
+.split-start-filter :is(.fchip, .picker-btn) { min-width: 0; }
 .split-start-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .split-start .from-opt { width: 100%; gap: 12px; padding: 11px 12px; background: var(--surface); border-color: var(--line-soft); box-shadow: var(--card-shadow); cursor: pointer; }
 /* What a click does: the main action of the page, once per account */

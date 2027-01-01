@@ -359,3 +359,38 @@ describe("the search of the history", () => {
         expect(screen.queryByRole("button", { name: "Kontofilter entfernen" })).toBeNull();
     });
 });
+
+describe("the filter of the accounts to send from", () => {
+    async function open(transferFrom: string) {
+        const api = fakeApi({
+            profile: { settings: { ...DEFAULT_SETTINGS, transferFrom }, cards: [] },
+            setSetting: { ok: true },
+            listAccounts: [account({ id: 1, name: "Girokonto", connectionId: 1 }), account({ id: 2, name: "Tagesgeld", connectionId: 1 }), account({ id: 3, name: "Bargeld" })],
+            transferAccounts: [GIRO, transferAccount({ id: 2, name: "Tagesgeld" })],
+        });
+        await renderApp("/transfer");
+        const start = within(await screen.findByRole("region", { name: "Neue Überweisung von" }));
+        const shown = () => ["Girokonto", "Tagesgeld"].filter((n) => start.queryByRole("button", { name: new RegExp(`^${n}.`) }));
+        return { api, start, shown, user: userEvent.setup() };
+    }
+
+    it("offers only accounts that can send, and keeps the choice in the profile", async () => {
+        const { api, start, shown, user } = await open("all");
+        await waitFor(() => expect(shown()).toEqual(["Girokonto", "Tagesgeld"]));
+        await user.click(start.getByRole("button", { name: /Alle Konten/ }));
+        expect(await screen.findByRole("option", { name: /Girokonto/ })).toBeTruthy();
+        expect(screen.queryByRole("option", { name: /Bargeld/ })).toBeNull();
+        await user.click(screen.getByRole("option", { name: /Tagesgeld/ }));
+        await waitFor(() => expect(api.callsOf("setSetting").map((c) => [c.params.key, c.body])).toEqual([["transferFrom", { value: "account:2" }]]));
+        await user.keyboard("{Escape}");
+        expect(start.queryByText("Girokonto")).toBeNull();
+        await user.click(start.getByRole("button", { name: "Filter der Konten zum Überweisen entfernen" }));
+        await waitFor(() => expect(start.getByText("Girokonto")).toBeTruthy());
+    });
+
+    it("shows all when the saved account can no longer send", async () => {
+        const { start } = await open("account:3");
+        expect(await start.findByText("Girokonto")).toBeTruthy();
+        expect(start.getByText("Tagesgeld")).toBeTruthy();
+    });
+});

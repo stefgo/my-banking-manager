@@ -31,7 +31,7 @@ struct AnswerTests {
 
     private func cards(_ json: String) throws -> [OverviewCard] {
         let answer = """
-        {"settings":{"theme":"sepia","hideAmountsOnStart":true,"maxWidth":null,"showTechnical":false,"showClosedAccounts":false,"transferFilter":{"scope":"all","range":"all"}},"cards":[\(json)]}
+        {"settings":{"theme":"sepia","hideAmountsOnStart":true,"maxWidth":null,"showTechnical":false,"showClosedAccounts":false,"transferFilter":{"scope":"all","range":"all"},"transferFrom":"all"},"cards":[\(json)]}
         """
         let profile = Profile(try JSONDecoder().decode(ProfileAnswer.self, from: Data(answer.utf8)))
         #expect(profile.settings.theme.known == nil)

@@ -220,7 +220,7 @@ describe("profile", () => {
         const { api } = await setUpSignedIn(t);
         const p = await api<{ settings: Record<string, unknown>; cards: Card[] }>("GET", "/api/profile?client=web");
         expect(p.body.cards.map((c) => c.type)).toEqual(["balance", "groups", "recent", "cashflow", "upcoming"]);
-        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
+        expect(p.body.settings).toEqual({ theme: "dark", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" }, transferFrom: "all" });
         await api("PUT", "/api/profile/settings/theme?client=web", { value: "light" });
         await api("PUT", "/api/profile/settings/hideAmountsOnStart?client=macos", { value: true });
         await api("PUT", "/api/profile/settings/theme?client=ios", { value: "system" });
@@ -231,10 +231,10 @@ describe("profile", () => {
         expect((await api("PUT", "/api/profile/settings/maxWidth?client=web", { value: 1234 })).status).toBe(400);
         const web = await api<{ settings: Record<string, unknown> }>("GET", "/api/profile?client=web");
         const mac = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=macos");
-        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
-        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" } });
+        expect(web.body.settings).toEqual({ theme: "light", hideAmountsOnStart: false, maxWidth: null, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" }, transferFrom: "all" });
+        expect(mac.body).toEqual({ theme: "dark", hideAmountsOnStart: true, maxWidth: 1460, showTechnical: false, showClosedAccounts: false, transferFilter: { scope: "all", range: "all" }, transferFrom: "all" });
         const ios = await api<Record<string, unknown>>("GET", "/api/profile/settings?client=ios");
-        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: true, transferFilter: { scope: "all", range: "all" } });
+        expect(ios.body).toEqual({ theme: "system", hideAmountsOnStart: false, maxWidth: 1460, showTechnical: false, showClosedAccounts: true, transferFilter: { scope: "all", range: "all" }, transferFrom: "all" });
     });
 
     it("keeps the filters of the transfers once per user, for every device", async () => {

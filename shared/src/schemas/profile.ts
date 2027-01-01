@@ -49,6 +49,8 @@ const USER_SETTINGS = defineSettings({
     showClosedAccounts: { perClient: true, schema: z.boolean(), default: false },
     /** The web client's filters above the history of transfers; the same in every browser of the user. */
     transferFilter: { perClient: false, schema: TransferFilter, default: { scope: "all", range: "all" } as TransferFilter },
+    /** Accounts and groups the web client offers to start a transfer from. */
+    transferFrom: { perClient: false, schema: AccountScope, default: "all" as AccountScope },
 });
 
 export const SETTINGS = USER_SETTINGS.defs;

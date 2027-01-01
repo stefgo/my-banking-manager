@@ -6372,6 +6372,10 @@ paths:
                         required:
                           - scope
                           - range
+                      transferFrom:
+                        type: string
+                        maxLength: 1000
+                        pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
                     required:
                       - theme
                       - hideAmountsOnStart
@@ -6379,6 +6383,7 @@ paths:
                       - showTechnical
                       - showClosedAccounts
                       - transferFilter
+                      - transferFrom
                   cards:
                     type: array
                     items:
@@ -6515,6 +6520,10 @@ paths:
                     required:
                       - scope
                       - range
+                  transferFrom:
+                    type: string
+                    maxLength: 1000
+                    pattern: ^(all|(group|account):\d+(,(group|account):\d+){0,49})$
                 required:
                   - theme
                   - hideAmountsOnStart
@@ -6522,6 +6531,7 @@ paths:
                   - showTechnical
                   - showClosedAccounts
                   - transferFilter
+                  - transferFrom
         default:
           description: Error
           content:
@@ -6550,6 +6560,7 @@ paths:
               - showTechnical
               - showClosedAccounts
               - transferFilter
+              - transferFrom
         - name: client
           in: query
           required: false
