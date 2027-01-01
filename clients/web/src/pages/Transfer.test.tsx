@@ -7,7 +7,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { fakeApi, failure, type Handlers } from "../testing/fakeApi";
 import { DEFAULT_SETTINGS, type Transfer, type TransferFilter } from "@mbm/shared";
-import { account, transfer, transferAccount } from "../testing/fixtures";
+import { account, group, transfer, transferAccount } from "../testing/fixtures";
 import { renderApp } from "../testing/renderApp";
 
 const GIRO = transferAccount({ id: 1, name: "Girokonto" });
@@ -217,6 +217,30 @@ describe("a rebooking", () => {
         expect(radios.map((r) => r.textContent?.match(/^(Überweisung|Sparbuch|Tagesgeld)/)?.[1])).toEqual(["Überweisung", "Sparbuch", "Tagesgeld"]);
         expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
         expect(within(to).queryByRole("radio", { name: /PayPal|Bargeld|Girokonto/ })).toBeNull();
+    });
+
+    it("lists more than four targets with their full path, which the search finds by group as well", async () => {
+        fakeApi({
+            listAccounts: [
+                account({ id: 1, name: "Girokonto", connectionId: 1 }),
+                ...["Tagesgeld", "Urlaub", "Auto", "Sparbuch"].map((name, i) => account({ id: i + 2, name, connectionId: 1, iban: TAGESGELD_IBAN, position: i, groupId: i === 0 ? 2 : null })),
+            ],
+            listGroups: [group({ id: 1, name: "Privat" }), group({ id: 2, name: "Sparen", parentId: 1 })],
+            transferAccounts: [GIRO],
+            listPayees: { payees: [], suggestions: [] },
+            searchBanks: [],
+        });
+        await renderApp("/transfer");
+        const user = userEvent.setup();
+        await user.click(within(await screen.findByRole("region", { name: "Neue Überweisung von" })).getAllByRole("button")[0]!);
+        const form = await screen.findByRole("form", { name: "Überweisung erfassen" });
+        await user.click(within(form).getByRole("button", { name: /^An Konto/ }));
+        expect(await screen.findByText("Privat › Sparen › Tagesgeld")).toBeTruthy();
+        expect(screen.getByRole("option", { name: /^Urlaub/ })).toBeTruthy();
+        await user.type(screen.getByPlaceholderText("Konto suchen …"), "privat");
+        expect(screen.getAllByRole("option")).toHaveLength(1);
+        await user.click(screen.getByRole("option"));
+        expect(await screen.findByRole("form", { name: "Umbuchung erfassen" })).toBeTruthy();
     });
 
     it("sends to the account picked, its holder as the payee", async () => {

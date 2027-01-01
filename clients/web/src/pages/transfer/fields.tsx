@@ -9,7 +9,7 @@ import { saveSetting, useAccounts, useAction, useGroups, useSettings, useTransfe
 import { cleanFilter } from "../../lib/search";
 import { blzOfIban, ibanAsTyped } from "../../lib/transfer";
 import { TO_ANYONE, type PayeePick, type TransferAccount } from "../../lib/transferForm";
-import { accountsInScope, accountTree, prunedTree, treeMembers } from "../../lib/tree";
+import { accountPath, accountsInScope, accountTree, prunedTree, treeMembers } from "../../lib/tree";
 import { Amt } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic, Tile } from "../../components/icons";
@@ -104,6 +104,7 @@ export function FromAccount({ accounts, value, error, onPick }: { accounts: Tran
  * as a rebooking. Below a chosen account its IBAN.
  */
 export function ToAccount({ options, value, error, onAnyone, onPick }: { options: Account[]; value: string; error?: string; onAnyone: () => void; onPick: (a: Account) => void }) {
+    const groups = useGroups().data ?? [];
     const anyone: AccountOption = {
         value: TO_ANYONE,
         name: "Überweisung",
@@ -127,6 +128,7 @@ export function ToAccount({ options, value, error, onAnyone, onPick }: { options
         (a): AccountOption => ({
             value: String(a.id),
             name: a.name,
+            path: accountPath(a, groups),
             search: a.iban ?? "",
             body: (
                 <>
@@ -167,7 +169,8 @@ export function ToAccount({ options, value, error, onAnyone, onPick }: { options
     );
 }
 
-type AccountOption = { value: string; name: string; search: string; body: ReactNode; icon: ReactNode; hint: ReactNode; top?: boolean };
+/** `path`: what the list shows instead of the name, the account with all its groups. */
+type AccountOption = { value: string; name: string; path?: string; search: string; body: ReactNode; icon: ReactNode; hint: ReactNode; top?: boolean };
 
 /** Picking an account: up to four as tiles, more as a list to search; with `fixedWhenOne` a single one is just shown. */
 function AccountChoice({
@@ -204,7 +207,7 @@ function AccountChoice({
             <Picker
                 open={open}
                 onOpenChange={setOpen}
-                items={options.map((o) => ({ value: o.value, label: o.name, search: o.search, icon: o.icon, hint: o.hint, top: o.top }))}
+                items={options.map((o) => ({ value: o.value, label: o.path ?? o.name, path: o.path !== undefined, search: o.search, icon: o.icon, hint: o.hint, top: o.top }))}
                 value={value}
                 placeholder="Konto suchen …"
                 onPick={onPick}

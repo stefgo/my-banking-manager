@@ -52,6 +52,9 @@ Nothing inside an HTML comment is published.
 - **Einstellungen → Konten übersichtlicher:** Der „Status der Kontoabfrage“ steht jetzt direkt im Kopf des jeweiligen Bankzugangs. Die
   Bankzugänge und die Offline-Konten sind anfangs eingeklappt, ein Klick auf den Kopf zeigt Anmeldungen und Konten.
   Das BLZ-Verzeichnis steht darunter.
+- **Überweisung „An Konto“ mit ganzem Pfad:** Die Auswahlliste zeigt jedes Konto mit allen Gruppen, in denen es liegt, etwa
+  „Privat › Sparen › Tagesgeld“. Ist der Pfad zu lang, wird er links gekürzt, der Kontoname bleibt lesbar. Die Suche darin findet
+  auch Gruppennamen.
 - **Treffer beim Anlegen und Bearbeiten einer Regel:** Jeder angezeigte Umsatz nennt jetzt auch Konto, Buchungsdatum und Betrag.
 - **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
   Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch
