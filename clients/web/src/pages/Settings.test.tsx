@@ -72,6 +72,7 @@ describe("the settings page", () => {
         expect(within(offline).getByText("Ohne Abruf · 1 Konto")).toBeTruthy();
         expect(within(offline).queryByText(/Bargeld/)).toBeNull();
         expect(await screen.findByRole("region", { name: "BLZ-Verzeichnis" })).toBeTruthy();
+        expect(screen.getByRole("heading", { level: 2, name: "BLZ-Verzeichnis" })).toBeTruthy();
         expect(screen.queryByText("Status der Kontoabfrage")).toBeNull();
     });
 });

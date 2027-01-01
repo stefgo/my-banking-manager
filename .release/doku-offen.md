@@ -10,4 +10,4 @@ whether fixtures.ts or the diagrams need it. Example:
 .githooks/pre-push refuses a push to main while any line here starts with "- ".
 -->
 
-- Einstellungen → Konten: Offline-Konten zeigen eingeklappt die Anzahl statt der Namen (nur Bild einstellungen-konten)
+- Einstellungen → Konten: Offline-Konten zeigen eingeklappt die Anzahl statt der Namen, BLZ-Verzeichnis mit eigener Überschrift (nur Bild einstellungen-konten)

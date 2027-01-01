@@ -83,27 +83,30 @@ export function BankDirectoryPanel() {
         dir.lastError,
     ];
     return (
-        <section className="panel" aria-label="BLZ-Verzeichnis">
-            <div className="fs-list fs-status">
-                <div className="fs-row">
-                    <span className={!dir.autoUpdate ? "dot off" : dir.lastError ? "dot attn" : "dot"} />
-                    <span className="fs-main">
-                        <b>BLZ-Verzeichnis der Bundesbank</b>
-                        <small>{details.filter(Boolean).join(" · ")}</small>
-                    </span>
-                    <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "Ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "Täglich geprüft"}</span>
-                    {dir.autoUpdate ? (
-                        <Tip label="Jetzt prüfen">
-                            <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
-                                <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
-                            </button>
-                        </Tip>
-                    ) : (
-                        <span />
-                    )}
+        <>
+            <h2 className="set-h">BLZ-Verzeichnis</h2>
+            <section className="panel" aria-label="BLZ-Verzeichnis">
+                <div className="fs-list fs-status">
+                    <div className="fs-row">
+                        <span className={!dir.autoUpdate ? "dot off" : dir.lastError ? "dot attn" : "dot"} />
+                        <span className="fs-main">
+                            <b>Deutsche Bundesbank</b>
+                            <small>{details.filter(Boolean).join(" · ")}</small>
+                        </span>
+                        <span className={dir.lastError ? "fs-state attn" : "fs-state"}>{!dir.autoUpdate ? "Ohne Abruf" : dir.lastError ? "Prüfung fehlgeschlagen" : "Täglich geprüft"}</span>
+                        {dir.autoUpdate ? (
+                            <Tip label="Jetzt prüfen">
+                                <button type="button" className="mini" aria-label="BLZ-Verzeichnis jetzt prüfen" disabled={action.pending} onClick={() => void check()}>
+                                    <Ic icon={RefreshCw} size={15} className={action.pending ? "spin" : undefined} />
+                                </button>
+                            </Tip>
+                        ) : (
+                            <span />
+                        )}
+                    </div>
                 </div>
-            </div>
-        </section>
+            </section>
+        </>
     );
 }
 
