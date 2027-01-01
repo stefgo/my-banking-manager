@@ -40,7 +40,7 @@ const HELP: Block[] = [
             ["zweck:miete", "nur Verwendungszweck"],
             ["umsatzart:lastschrift  ·  art:", "nur Umsatzart"],
             ["iban:DE89*", "nur IBAN der Gegenseite"],
-            ["mandat:PP-1234*", "nur Mandat einer Lastschrift"],
+            ["mandat:PP-1234*", "nur Mandat einer Lastschrift", "mandate"],
             ["konto:giro", "Name, Ident, IBAN oder Kontonummer, Kontogruppe", "own"],
             ["konto:4830175926", "Ident, IBAN oder Kontonummer; tippe den Namen und wähle den Vorschlag", "stored"],
             ["kategorie:Haushalt  ·  kat:", "Kategorie samt Unterkategorien", "category"],
@@ -82,6 +82,7 @@ const NOTES: Record<QueryMode, string> = {
         "Die Suche gilt den anderen Umsätzen und bezieht sich auf den, den die Regel trifft. Eine Gegenbuchung hat immer genau den entgegengesetzten Betrag; Umsätze mit anderem Betrag verknüpft MBM nie. Findet die Suche mehr als einen Umsatz, verknüpft MBM keinen. Gezählt wird nach dem Tag der Bank. Auch englisch: amount:opposite, distance:, account:same, account:other. Wie in Regeln kein kategorie: und keine relativen Daten.",
     import: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Ein Wort ohne Feld findet auch die Referenzen der Zeile, kategorie: die Kategorie, die sie bekommt. Esc leert das Feld.",
     pairs: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, category:, amount:, date:. Jeder Begriff gilt, wenn er auf eine der beiden Buchungen passt: konto:giro konto:paypal findet Paare zwischen beiden Konten, -paypal keines mit PayPal. Esc leert das Feld.",
+    transfers: "UND, ODER und NICHT (auch AND, OR, NOT) nur in Großbuchstaben. Felder auch englisch: counterparty:, purpose:, account:, amount:, date:. Gegenseite ist der Empfänger, das Datum der Tag, an dem die Überweisung erfasst wurde. Ein Wort ohne Feld findet auch den Stand, etwa abgelehnt, und wer sie gesendet hat. Esc leert das Feld.",
 };
 
 /** Overview of the search syntax behind an info button, with only what the field can use. */

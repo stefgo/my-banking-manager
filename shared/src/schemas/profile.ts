@@ -17,6 +17,21 @@ export type TxRange = z.infer<typeof TxRange>;
 export const Theme = z.enum(["system", "dark", "light"]);
 export type Theme = z.infer<typeof Theme>;
 
+/** "all", "group:<id>", "account:<id>", or several groups and accounts joined by commas (see `scope.ts`). */
+export const AccountScope = z
+    .string()
+    .max(1000)
+    .regex(new RegExp(`^(all|(group|account):\\d+(,(group|account):\\d+){0,${SCOPE_MAX_PARTS - 1}})$`), "Konto, Gruppe, Auswahl oder alle");
+export type AccountScope = z.infer<typeof AccountScope>;
+
+/** States of a transfer as its filter offers them; "running" stands for all that are not over yet. */
+export const TransferState = z.enum(["running", "executed", "rejected", "failed", "cancelled", "unknown"]);
+export type TransferState = z.infer<typeof TransferState>;
+
+/** Filters of the history of transfers; no search text. No `states` means all; they came later: a value kept without them still counts. */
+export const TransferFilter = z.object({ scope: AccountScope, states: z.array(TransferState).max(TransferState.options.length).default([]), range: TxRange });
+export type TransferFilter = z.infer<typeof TransferFilter>;
+
 /** Widths the page may grow to on a wide screen, in CSS pixels; `null` uses the full width. */
 export const MAX_WIDTHS = [1460, 1760, 2080, 2400, null] as const;
 export const MaxWidth = z.union([z.literal(1460), z.literal(1760), z.literal(2080), z.literal(2400), z.null()]);
@@ -36,6 +51,10 @@ const USER_SETTINGS = defineSettings({
     showTechnical: { perClient: true, schema: z.boolean(), default: false },
     /** Closed accounts and groups with nothing but closed accounts are listed; only the iOS app hides them. */
     showClosedAccounts: { perClient: true, schema: z.boolean(), default: false },
+    /** The web client's filters above the history of transfers; the same in every browser of the user. */
+    transferFilter: { perClient: false, schema: TransferFilter, default: { scope: "all", states: [], range: "all" } as TransferFilter },
+    /** Accounts and groups the web client offers to start a transfer from. */
+    transferFrom: { perClient: false, schema: AccountScope, default: "all" as AccountScope },
 });
 
 export const SETTINGS = USER_SETTINGS.defs;
@@ -58,13 +77,6 @@ export const SettingParams = z.object({ key: z.enum(SETTING_KEYS as [SettingKey,
 export const ClientQuery = z.object({ client: ClientKind.default("web") });
 
 // ---------- Cards of the overview ----------
-
-/** "all", "group:<id>", "account:<id>", or several groups and accounts joined by commas (see `scope.ts`). */
-export const AccountScope = z
-    .string()
-    .max(1000)
-    .regex(new RegExp(`^(all|(group|account):\\d+(,(group|account):\\d+){0,${SCOPE_MAX_PARTS - 1}})$`), "Konto, Gruppe, Auswahl oder alle");
-export type AccountScope = z.infer<typeof AccountScope>;
 
 export const CARD_TYPES = ["balance", "recent", "groups", "cashflow", "upcoming", "category", "dates"] as const;
 export type CardType = (typeof CARD_TYPES)[number];

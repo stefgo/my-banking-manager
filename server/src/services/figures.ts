@@ -1,12 +1,12 @@
 // Figures over the bookings of a scope: balance series, flows, cash flow and sums by category.
 
-import { addDaysIso, todayIso, type AccountScope, type TxRange } from "@mbm/shared";
+import { addDaysIso, rangeBounds, todayIso, type AccountScope, type TxRange } from "@mbm/shared";
 import type { Db } from "../db/database.js";
 import type { Viewer } from "./access.js";
 import { accountsInScope, balancesOf } from "./accounts.js";
 import { live, notReturned } from "./bookingsql.js";
 import { notEntry } from "./fundingstore.js";
-import { pickedCategories, rangeBounds, reportableShare, shareSide } from "./transactions.js";
+import { pickedCategories, reportableShare, shareSide } from "./transactions.js";
 
 // ---------- Figures ----------
 

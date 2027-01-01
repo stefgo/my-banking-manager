@@ -1,30 +1,53 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ChevronDown, Send, X } from "lucide-react";
-import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX, type Account } from "@mbm/shared";
+import { ChevronDown, Folder, Send, X } from "lucide-react";
+import { cleanIban, groupIban, ibanLength, ibanProblem, isValidIban, routes, SEPA_NAME_MAX, type Account, type AccountScope } from "@mbm/shared";
 import { useIsAdmin } from "../../lib/rights";
 import { call } from "../../lib/api";
 import { fieldProps } from "../../lib/fields";
-import { useAccounts, useAction, useTransferPayees } from "../../lib/queries";
+import { saveSetting, useAccounts, useAction, useGroups, useSettings, useTransferPayees } from "../../lib/queries";
+import { cleanFilter } from "../../lib/search";
 import { blzOfIban, ibanAsTyped } from "../../lib/transfer";
 import { TO_ANYONE, type PayeePick, type TransferAccount } from "../../lib/transferForm";
+import { accountsInScope, accountTree, prunedTree, treeMembers } from "../../lib/tree";
 import { Amt } from "../../components/common";
 import { Field } from "../../components/form";
 import { Ic, Tile } from "../../components/icons";
+import { Removable } from "../../components/ListFilters";
 import { Picker } from "../../components/pickers";
+import { ScopePicker } from "../../components/ScopePicker";
 import { Tip } from "../../components/Tip";
 
 /**
- * The start of a new transfer or order on a split page: the accounts to send from, one below the
- * other and all as wide as the widest. A click starts with that account; below them, e.g. a button
- * to a transfer that still waits.
+ * The start of a new transfer on a split page: the accounts to send from, one below the other and
+ * all as wide as the widest, above them a filter (kept in the user's profile) once there are several.
+ * A click starts with that account; below them, e.g. a button to a transfer that still waits.
  */
 export function StartAccounts({ label, accounts, onPick, children }: { label: string; accounts: TransferAccount[]; onPick: (a: TransferAccount) => void; children?: ReactNode }) {
+    const all = useAccounts().data;
+    const groups = useGroups().data;
+    const saved = useSettings()?.transferFrom ?? "all";
+    const ids = useMemo(() => new Set(accounts.map((a) => a.id)), [accounts]);
+    // A saved choice with an account or group that no longer offers transfers filters nothing
+    const scope = useMemo((): AccountScope => {
+        if (!all || !groups) return "all";
+        const offered = treeMembers(prunedTree(accountTree(groups, all), (a) => ids.has(a.id)));
+        const known = { accounts: new Set(offered.accounts.map((a) => a.id)), groups: new Set(offered.groups.map((g) => g.id)), categories: new Set<number>() };
+        return cleanFilter({ scope: saved }, known).scope ?? "all";
+    }, [all, groups, saved, ids]);
+    const chosen = scope === "all" ? null : new Set(accountsInScope(scope, groups ?? [], all ?? []).map((a) => a.id));
+    const setScope = (v: AccountScope) => void saveSetting("transferFrom", v);
     return (
         <section className="split-start" aria-label={label}>
-            <h2>{label}</h2>
+            {accounts.length > 1 && (
+                <div className="split-start-filter" role="group" aria-label="Konten zum Überweisen filtern">
+                    <Removable label="Filter der Konten zum Überweisen" onClear={scope !== "all" ? () => setScope("all") : undefined}>
+                        <ScopePicker value={scope} onChange={setScope} among={ids} icon={<Ic icon={Folder} size={15} />} />
+                    </Removable>
+                </div>
+            )}
             <div className="split-start-accounts">
-                {accounts.map((a) => (
+                {accounts.filter((a) => !chosen || chosen.has(a.id)).map((a) => (
                     <button key={a.id} type="button" className="from-opt" onClick={() => onPick(a)}>
                         <FromAccountBody account={a} />
                         <span className="go" aria-hidden="true">

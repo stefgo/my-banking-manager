@@ -33,6 +33,7 @@ import {
     type Transfer,
     type TransferExecution,
     type TransferExecutionRequest,
+    type TransferState,
     type TransferStatus,
     type VopResult,
 } from "@mbm/shared";
@@ -54,6 +55,15 @@ export const STATUS_LABEL: Record<TransferStatus, string> = {
 export type Tone = "ok" | "warn" | "bad" | "neutral";
 
 export const isRunning = (s: TransferStatus): boolean => s === "submitting" || s === "awaiting_vop_confirm" || s === "awaiting_tan";
+
+/** What the filter of the history by state offers. */
+export const STATE_OPTIONS: { value: TransferState; label: string }[] = [
+    { value: "running", label: "Läuft noch" },
+    ...(["executed", "rejected", "failed", "cancelled", "unknown"] as const).map((value) => ({ value, label: STATUS_LABEL[value] })),
+];
+
+/** Whether a transfer is in one of the states chosen; none chosen means all. */
+export const inStates = (s: TransferStatus, states: readonly TransferState[]): boolean => states.length === 0 || states.some((x) => (x === "running" ? isRunning(s) : s === x));
 
 /** Waits for something the user does. */
 export const needsUser = (s: TransferStatus): boolean => s === "awaiting_vop_confirm" || s === "awaiting_tan";

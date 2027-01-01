@@ -68,7 +68,7 @@ export function TransferPage() {
                             )}
                         </section>
                     ) : (
-                        <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} loadMore={history.loadMore} />
+                        <History transfers={transfers} hasMore={history.hasMore} loadingMore={history.loadingMore} failed={history.isError} loadMore={history.loadMore} />
                     )}
                 </div>
             </div>

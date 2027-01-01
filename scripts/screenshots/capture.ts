@@ -231,7 +231,7 @@ const SHOTS: Shot[] = [
         themes: ["dark"],
         viewport: { width: WIDTH, height: 1180 },
         prepare: async (page) => {
-            await page.getByRole("region", { name: "Neue Überweisung von" }).getByRole("button").first().click();
+            await page.getByRole("region", { name: "Neue Überweisung von" }).getByRole("button", { name: /Girokonto/ }).click();
             await page.getByRole("combobox", { name: "Empfänger" }).fill("Elektro");
             await page.getByRole("option", { name: /Elektro Funke GmbH/ }).first().click();
             // The suggestion moves the focus to the amount in the next frame: typing before that

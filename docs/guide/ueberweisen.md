@@ -1,6 +1,6 @@
 # Überweisen
 
-Die Seite **Überweisen** ist zweigeteilt: Links stehen unter **Neue Überweisung von** deine Konten als Knöpfe untereinander, rechts
+Die Seite **Überweisen** ist zweigeteilt: Links stehen deine Konten als Knöpfe untereinander, rechts
 der Verlauf aller Überweisungen. In schmalen Fenstern steht beides
 untereinander. Ein Klick auf ein Konto öffnet eine neue Überweisung von diesem Konto. ++n++ oder
 „Überweisen“ an einem Umsatz öffnen sie ebenfalls; dann ist das erste Konto vorgewählt. Im Formular
@@ -21,6 +21,29 @@ Ein Klick auf einen Eintrag öffnet seine Details; Meldung, Referenz und Auftrag
 **Angaben der Bank**. Bei einem abgeschlossenen Eintrag entfernt
 **Aus Verlauf löschen** ihn aus dem Verlauf. Bei der Bank ändert sich dabei nichts. Laufende
 Überweisungen lassen sich nicht löschen.
+
+## Suchen und filtern
+
+Das Suchfeld über dem Verlauf versteht dieselbe [Suche](umsaetze.md#suche) wie die Umsätze, etwa `miete`, `>50` oder
+`datum:vormonat`. `gegenseite:` meint den Empfänger, `datum:` den Tag, an dem die Überweisung gestartet wurde. Ein Wort ohne
+Feld findet auch den Status, die Art eines Auftrags und wer die Überweisung gestartet hat. `kategorie:`, `mandat:`, `ist:`,
+`herkunft:` und `regel:` gibt es nur bei den Umsätzen.
+
+Darunter stehen drei Filter:
+
+- **Konto:** ein oder mehrere Konten und Kontogruppen.
+- **Status:** einer oder mehrere, etwa „Ausgeführt“ und „Abgelehnt“. „Läuft noch“ fasst alles zusammen, was noch gesendet
+  wird oder auf deine Bestätigung oder Freigabe wartet.
+- **Zeitraum:** wie bei den Umsätzen. Ein Datum in der Suche ersetzt ihn, und **Benutzerdefiniert …** trägt deinen Zeitraum
+  ins Suchfeld ein.
+
+Mit dem **×** nimmst du einen Filter zurück. Sobald du suchst oder filterst, lädt MBM auch die älteren Überweisungen.
+
+Hast du mehrere Konten zum Überweisen, steht links über ihnen ein eigener Filter. Er bestimmt nur, welche Konten dort als
+Knöpfe stehen. Im Formular wählst du weiter aus allen.
+
+Die Filter speichert MBM in deinem Profil auf dem Server, sie gelten also in jedem Browser. Die Suche, auch mit einem eigenen
+Zeitraum, ist beim Verlassen der Seite wieder leer.
 
 ## Eine Überweisung in drei Schritten
 

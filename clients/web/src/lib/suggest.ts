@@ -76,7 +76,7 @@ const FIELD_HINTS: Record<string, string> = {
 };
 
 /** Whether a field of the syntax can be used where the search sits. */
-const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" ? queryAllows(mode, kind) : kind === "origin" || kind === "rule" ? queryAllows(mode, "flag") : true);
+const fieldFits = (kind: string, mode: QueryMode): boolean => (kind === "category" || kind === "flag" || kind === "mandate" ? queryAllows(mode, kind) : kind === "origin" || kind === "rule" ? queryAllows(mode, "flag") : true);
 
 const MAX = 8;
 

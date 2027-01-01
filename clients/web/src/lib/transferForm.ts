@@ -11,15 +11,19 @@ import {
     SEPA_NAME_MAX,
     splitRemittance,
     toIsoDate,
+    toTxQueryTarget,
     type Account,
+    type AccountGroup,
     type ConnectorRecurrence,
     type StandingOrderChangeable,
     type Transfer,
     type TransferAccount as TransferAccountSchema,
     type TransferExecution,
+    type TxQueryTarget,
 } from "@mbm/shared";
 import { dateText, fmt } from "./format";
-import { dayOptions, earliestFirstRun, EXEC_FIELD, emptyForm, executionsOf, recurrenceOfForm, rhythmOptions, rhythmText, type Tone, type TransferForm } from "./transfer";
+import { accountPathOf } from "./querytarget";
+import { dayOptions, earliestFirstRun, EXEC_FIELD, emptyForm, executionsOf, kindLabel, recurrenceOfForm, rhythmOptions, rhythmText, STATUS_LABEL, type Tone, type TransferForm } from "./transfer";
 import type { OrderRef, TransferDraft } from "./ui";
 
 /** An account the user may send from, as the server lists it. */
@@ -137,6 +141,28 @@ export const draftOf = (t: Transfer): TransferDraft => ({
 
 /** The day a transfer was started, in the browser's time zone. */
 export const localDate = (ts: string): string => toIsoDate(new Date(ts));
+
+/** A transfer as the search of the history sees it: as an expense, on the local day it was made. */
+export function transferTarget(t: Transfer, accounts: readonly Account[], groups: readonly AccountGroup[]): TxQueryTarget {
+    const { path, number, ident } = accountPathOf(t.accountId, accounts, groups);
+    const kind = kindLabel(t);
+    return toTxQueryTarget({
+        counterparty: t.payeeName,
+        remittance: t.remittance,
+        bookingText: kind,
+        iban: t.payeeIban,
+        amount: -t.amount,
+        category: "",
+        categoryPath: [],
+        uncategorized: false,
+        accountPath: path,
+        accountNumber: number,
+        accountIdent: ident,
+        bookingDate: localDate(t.createdAt),
+        // What the row shows besides; a plain transfer does not name its kind there
+        extra: [STATUS_LABEL[t.status], t.execution === "now" ? "" : kind, t.createdByName],
+    });
+}
 
 /** The colour of a transfer's state in the history. */
 export const statusTone = (t: Pick<Transfer, "status">): Tone =>

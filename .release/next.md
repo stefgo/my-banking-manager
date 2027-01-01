@@ -40,6 +40,10 @@ Nothing inside an HTML comment is published.
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.
+- **Überweisungen durchsuchen:** Über dem Verlauf unter „Überweisen“ steht jetzt eine Suchleiste. Sie versteht dieselbe Suche wie die
+  Umsätze, etwa `>50` oder `datum:vormonat`, und findet auch ältere Überweisungen und den Stand, etwa „abgelehnt“.
+  Darunter filterst du nach Konto oder Kontogruppe, Status (auch mehreren) und Zeitraum.
+  Auch die Konten, von denen du überweist, lassen sich filtern. Die Filter merkt sich MBM für dich, auch auf anderen Geräten.
 
 ### Geändert
 
@@ -69,11 +73,16 @@ Nothing inside an HTML comment is published.
 
 ### Behoben
 
+- **Mehrere Konten oder Kategorien filtern:** Die Auswahl über den Umsätzen bleibt nach dem ersten Klick offen. Bisher schloss sie sich,
+  und du musstest sie für das zweite Konto erneut öffnen.
 - **Protokoll:** Wer ein Konto mit dem früheren Namen eines fremden Kontos anlegte, konnte im Protokoll Angaben zu dessen
   gelöschten Buchungen sehen. Der Name spielt dafür keine Rolle mehr.
 - **Seitenleiste mit der Tab-Taste:** Der Rahmen um die gewählte Schaltfläche ist überall ganz zu sehen. Bisher war er etwa bei
   „Übersicht“, „Überweisen“ und „Konten und Gruppen bearbeiten“ teilweise abgeschnitten.
 - Bei eingeklappter Seitenleiste und niedrigem Fenster war die Zahl neuer Umsätze an „Umsätze“ rechts abgeschnitten, etwa „99+“.
+- **Fehlermeldungen:** Lange technische Angaben in einer eingeblendeten Meldung, etwa Adressen oder Kennungen, ragen nicht mehr
+  über deren Rand hinaus, sondern werden umbrochen.
+- **Meldungen:** Eingeblendete Meldungen heben sich mit farbigem Rand und Hintergrund deutlicher von der Seite ab, Fehler in Rot.
 
 ### Nach dem Update
 

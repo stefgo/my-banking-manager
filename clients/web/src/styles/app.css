@@ -687,7 +687,7 @@ button.av:hover { box-shadow: inset 0 0 0 1px var(--c); }
 .search input { flex: 1; min-width: 0; height: 100%; border: 0; background: transparent; outline: none; font-size: var(--fs-5); color: var(--fg); }
 .search input::placeholder { color: var(--faint); }
 .filters { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-.fchip { display: inline-flex; align-items: stretch; }
+.fchip, .fchip-off { display: inline-flex; align-items: stretch; }
 .fchip > .picker-btn { border-top-right-radius: 0; border-bottom-right-radius: 0; padding-right: 8px; }
 .fchip-x { display: grid; place-items: center; padding: 0 9px 0 6px; border: 0; border-left: 1px solid var(--bg); border-radius: 0 var(--r-full) var(--r-full) 0; background: var(--iris-soft); color: var(--iris); }
 .fchip-x:hover { background: var(--act); color: var(--on-act); }
@@ -855,7 +855,9 @@ select.inp { appearance: none; background-image: linear-gradient(45deg, transpar
 .split-head-text p { margin: 2px 0 0; font-size: var(--fs-2); color: var(--faint); }
 .split-head-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .split-start { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.split-start h2 { font-size: var(--fs-4); font-weight: 600; }
+/* As wide as the accounts below: a long choice is cut off instead of widening the column */
+.split-start-filter { display: flex; width: 0; min-width: 100%; }
+.split-start-filter :is(.fchip, .fchip-off, .picker-btn) { min-width: 0; }
 .split-start-accounts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .split-start .from-opt { width: 100%; gap: 12px; padding: 11px 12px; background: var(--surface); border-color: var(--line-soft); box-shadow: var(--card-shadow); cursor: pointer; }
 /* What a click does: the main action of the page, once per account */
@@ -1471,13 +1473,16 @@ html:has(.app.with-inspector)::-webkit-scrollbar { display: none; }
 .lock-card .passkey-btn { width: 100%; justify-content: center; margin-top: 8px; }
 .lock-card .lock-or { margin-bottom: -10px; }
 .toasts { position: fixed; left: 50%; width: max-content; top: calc(env(safe-area-inset-top, 0px) + 16px); transform: translateX(-50%); z-index: 99; display: grid; gap: 8px; justify-items: center; pointer-events: none; }
-.toast { display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-3); border: 1px solid var(--line); box-shadow: var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
+/* Lies over cards of nearly the same color: tint, border and a close shadow in the tone set it apart */
+.toast { --tone: var(--iris); display: flex; align-items: center; gap: 10px; max-width: min(440px, calc(100vw - 32px)); padding: 10px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--tone) 12%, var(--surface)); border: 1.5px solid var(--tone); box-shadow: 0 8px 24px -4px light-dark(rgba(30, 30, 60, 0.32), rgba(0, 0, 0, 0.8)), var(--shadow); font-size: var(--fs-4); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
 .toast { pointer-events: auto; padding-right: 6px; }
-.toast .ic { color: var(--iris); flex: none; }
-.toast.error .ic { color: var(--neg); }
+/* Technical messages hold long words without spaces (URLs, IDs): they break instead of leaving the box */
+.toast > span { min-width: 0; overflow-wrap: anywhere; }
+.toast.error { --tone: var(--neg); }
+.toast .ic { color: var(--tone); flex: none; }
 .toast-x { width: 24px; height: 24px; flex: none; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--faint); }
-.toast-x .ic, .toast.error .toast-x .ic { color: inherit; }
-.toast-x:hover { background: var(--surface-2); color: var(--fg); }
+.toast-x .ic { color: inherit; }
+.toast-x:hover { background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--fg); }
 .update-notice .btn { flex: none; }
 /* Waits for the user at the bank: larger than a message and in the color of what needs attention */
 .approval-notice { pointer-events: auto; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; width: min(560px, calc(100vw - 32px)); padding: 16px; border-radius: var(--r-lg); background: linear-gradient(var(--warn-soft), var(--warn-soft)), var(--surface); border: 2px solid var(--warn); box-shadow: var(--shadow); animation: pop 0.2s cubic-bezier(.2,.8,.2,1); }
@@ -1715,7 +1720,7 @@ button.ctx-ic:hover, button.ctx-ic:focus-visible { box-shadow: inset 0 0 0 1.5px
 .rv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: var(--fs-4); }
 .rv-head > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .rv-head small { color: var(--muted); font-size: var(--fs-2); }
-.rv-tools { display: grid; gap: 10px; min-width: 0; }
+.rv-tools, .tf-tools { display: grid; gap: 10px; min-width: 0; }
 .rv-filter { justify-self: start; max-width: 100%; }
 .rv-filter button b { margin-left: 3px; color: var(--faint); font-weight: 600; font-variant-numeric: tabular-nums; }
 .rv-filter button.pos b { color: var(--pos); }
@@ -2078,16 +2083,16 @@ body { margin: 0; }
 .chart-tip-rows dd { margin: 0; text-align: right; }
 .chart-tip-rows dd b { display: inline; }
 .menu-content { min-width: 220px; padding: 6px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); z-index: 90; animation: pop 0.14s ease; }
-.menu-content [role="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-4); color: var(--fg); outline: none; cursor: pointer; user-select: none; }
-.menu-content [role="menuitem"][data-highlighted], .menu-content [role="menuitem"][data-state="open"] { background: var(--surface-2); }
-.menu-content [role="menuitem"] .menu-sub { display: inline-flex; margin-left: auto; padding-left: 16px; }
-.menu-content [role="menuitem"] .ic { color: var(--muted); }
-.menu-content [role="menuitem"] .menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
-.menu-content [role="menuitem"] .menu-check .ic { color: var(--iris); }
-.menu-content [role="menuitem"].danger, .menu-content [role="menuitem"].danger .ic { color: var(--neg); }
-.menu-content [role="menuitem"][data-disabled] { opacity: 0.45; cursor: default; }
+.menu-content [role^="menuitem"] { display: flex; align-items: center; gap: 9px; min-height: 34px; padding: 0 10px; border-radius: var(--r-sm); font-size: var(--fs-4); color: var(--fg); outline: none; cursor: pointer; user-select: none; }
+.menu-content [role^="menuitem"][data-highlighted], .menu-content [role^="menuitem"][data-state="open"] { background: var(--surface-2); }
+.menu-content [role^="menuitem"] .menu-sub { display: inline-flex; margin-left: auto; padding-left: 16px; }
+.menu-content [role^="menuitem"] .ic { color: var(--muted); }
+.menu-content [role^="menuitem"] .menu-check { display: inline-flex; margin-left: auto; padding-left: 12px; }
+.menu-content [role^="menuitem"] .menu-check .ic { color: var(--iris); }
+.menu-content [role^="menuitem"].danger, .menu-content [role^="menuitem"].danger .ic { color: var(--neg); }
+.menu-content [role^="menuitem"][data-disabled] { opacity: 0.45; cursor: default; }
 .menu-content [role="separator"] { height: 1px; background: var(--line-soft); margin: 4px 6px; }
-.menu-content [role="menuitem"] .menu-kbd { margin-left: auto; padding-left: 16px; font-size: var(--fs-1); color: var(--faint); }
+.menu-content [role^="menuitem"] .menu-kbd { margin-left: auto; padding-left: 16px; font-size: var(--fs-1); color: var(--faint); }
 .menu-content .menu-label { padding: 8px 10px 4px; font-size: var(--fs-2); color: var(--muted); font-weight: 600; }
 .pop-content { z-index: 90; }
 .pop-content .pop { position: static; animation: pop 0.14s ease; }
@@ -2127,7 +2132,7 @@ body { margin: 0; }
     .fchip-x { min-width: 40px; }
     .tw { width: 32px; height: 40px; }
     .tr { min-height: 44px; --step: 18px; }
-    .menu-content [role="menuitem"], .pop-item, .select-item { min-height: 44px; }
+    .menu-content [role^="menuitem"], .pop-item, .select-item { min-height: 44px; }
     .toast-x { width: 40px; height: 40px; }
     .search-help, .pin-btn { width: 40px; height: 40px; }
     /* A long press picks a booking; the system's text selection and callout would get in the way */

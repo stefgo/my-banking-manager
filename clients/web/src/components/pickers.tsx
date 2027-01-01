@@ -172,6 +172,41 @@ export function Choice<T extends string>({
 }
 
 /**
+ * Like `Choice`, but several at once: each click toggles one and the menu stays open. Nothing chosen
+ * means all, and so does everything chosen. `plural` names several ("2 Status").
+ */
+export function MultiChoice<T extends string>({ icon, label, plural, options, values, onChange }: { icon: LucideIcon; label: string; plural: string; options: { value: T; label: string }[]; values: readonly T[]; onChange: (values: T[]) => void }) {
+    const current = values.length === 0 ? null : values.length === 1 ? (options.find((o) => o.value === values[0])?.label ?? "") : `${values.length} ${plural}`;
+    const text = current ?? `${label}: alle`;
+    const toggle = (v: T, on: boolean) => {
+        const next = options.map((o) => o.value).filter((x) => (x === v ? on : values.includes(x)));
+        onChange(next.length === options.length ? [] : next);
+    };
+    return (
+        <DropdownMenu.Root modal={false}>
+            <DropdownMenu.Trigger className={`picker-btn ${current === null ? "" : "set"}`} aria-label={current === null ? text : `${label}: ${current}`}>
+                <Ic icon={icon} size={15} />
+                {text}
+                <Ic icon={ChevronDown} size={14} />
+            </DropdownMenu.Trigger>
+            <DropdownMenu.Portal>
+                <DropdownMenu.Content className="menu-content" align="start" sideOffset={6} collisionPadding={12}>
+                    <div className="menu-label">{label}</div>
+                    {options.map((o) => (
+                        <DropdownMenu.CheckboxItem key={o.value} checked={values.includes(o.value)} onCheckedChange={(on) => toggle(o.value, on)} onSelect={(e) => e.preventDefault()}>
+                            {o.label}
+                            <DropdownMenu.ItemIndicator className="menu-check">
+                                <Ic icon={Check} size={15} />
+                            </DropdownMenu.ItemIndicator>
+                        </DropdownMenu.CheckboxItem>
+                    ))}
+                </DropdownMenu.Content>
+            </DropdownMenu.Portal>
+        </DropdownMenu.Root>
+    );
+}
+
+/**
  * Symbol and colour chooser. `inheritColor` offers "wie Hauptkategorie". `side="right"` suits rows
  * in a tall list: beside its anchor the popover can shift vertically to stay in the window.
  */
