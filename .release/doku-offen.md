@@ -12,3 +12,4 @@ whether fixtures.ts or the diagrams need it. Example:
 
 - Überweisen: Liste „An Konto“ (ab fünf Einträgen) zeigt den ganzen Gruppenpfad je Konto, links gekürzt, Suche findet Gruppen (guide/ueberweisen.md, Bild der Erfassung prüfen)
 - Regelliste: „x Kategorien“ unter den Umsätzen entfällt, es bleiben „x verknüpft“ und „x angelegt“ (guide/kategorien-regeln.md „Zahlen in der Liste“, Bild der Regelliste; fixtures.ts ist angepasst)
+- Regel ausführen, „Änderungen prüfen“: neuer Filter „Unverändert“ mit Umsätzen und ihrer heutigen Kategorie (guide/kategorien-regeln.md „Regeln ausführen“, Bild der Prüfung, falls vorhanden; fixtures.ts, falls die Vorschau dort vorkommt)

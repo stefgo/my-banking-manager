@@ -13297,12 +13297,54 @@ paths:
                     minimum: -9007199254740991
                     maximum: 9007199254740991
                     description: Bookings in scope that stay as they are
+                  kept:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        transactionId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        accountId:
+                          type: integer
+                          exclusiveMinimum: 0
+                          maximum: 9007199254740991
+                        bookingDate:
+                          type: string
+                        amount:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        counterparty:
+                          type: string
+                          description: Text shown now
+                        remittance:
+                          type: string
+                          description: Text shown now
+                        categoryIds:
+                          type: array
+                          items:
+                            type: integer
+                            exclusiveMinimum: 0
+                            maximum: 9007199254740991
+                          description: Its categories; several for a split booking
+                      required:
+                        - transactionId
+                        - accountId
+                        - bookingDate
+                        - amount
+                        - counterparty
+                        - remittance
+                        - categoryIds
+                    description: Those bookings, newest first
                   planHash:
                     type: string
                     description: Sent back with applyRules; a different result is refused
                 required:
                   - items
                   - unchanged
+                  - kept
                   - planHash
         default:
           description: Error

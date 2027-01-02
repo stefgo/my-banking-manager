@@ -38,6 +38,8 @@ Nothing inside an HTML comment is published.
   Themen: welche Regel passt, was sie liefert und was eine Regel weiter oben schon entschieden hat, auch bei Gegenbuchungen.
   Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
+- **Unveränderte Umsätze beim Ausführen von Regeln:** Unter „Änderungen prüfen“ zeigt der neue Filter „Unverändert“ die Umsätze, auf
+  die die Regel passt, an denen der Lauf aber nichts ändert, etwa weil sie schon zugeordnet sind, jeweils mit ihrer Kategorie.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.
 - **Neue Umsätze an Kontogruppen:** In der Seitenleiste zeigt jetzt auch jede Kontogruppe, wie viele neue Umsätze ihre Konten
