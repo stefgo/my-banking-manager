@@ -236,3 +236,10 @@ export function dropPosition(offsetY: number, height: number, canInto: boolean):
     return f < 0.5 ? "before" : "after";
 }
 
+/** Full path of an account, its groups from the top first: "Alltag › Karten › Visa". */
+export function accountPath(account: Pick<Account, "name" | "groupId">, groups: readonly AccountGroup[]): string {
+    const byId = new Map(groups.map((g) => [g.id, g]));
+    const names = [account.name];
+    for (let g = account.groupId !== null ? byId.get(account.groupId) : undefined; g && names.length < 100; g = g.parentId !== null ? byId.get(g.parentId) : undefined) names.unshift(g.name);
+    return names.join(" › ");
+}

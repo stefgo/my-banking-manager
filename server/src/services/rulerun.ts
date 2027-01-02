@@ -18,6 +18,7 @@ import {
     type RuleCounterStep,
     type RuleFieldChange,
     type RulePreview,
+    type RuleRunKept,
     type RuleResult,
     type RuleRunItem,
     type RuleRunMode,
@@ -243,7 +244,7 @@ export function planRuleRun(db: Db, scope: RunScope, mode: RuleRunMode): RulePla
     const items: RuleRunItem[] = [];
     const amounts = new Map<number, number>();
     const createCategories: RulePlan["createCategories"] = new Map();
-    let unchanged = 0;
+    const kept: RuleRunKept[] = [];
     const rows = allBookings(db).map((row) => ({ row, outcome: evaluateTopics(topics, book(row)) }));
     // Counter bookings: what the rules of all bookings together link and make. A run of some rules
     // makes none of the others
@@ -257,6 +258,8 @@ export function planRuleRun(db: Db, scope: RunScope, mode: RuleRunMode): RulePla
     const matches = counterMatches(pool, plan);
     const inRun = new Set(active.filter(inScope).map((r) => r.id));
     const pairs = new Map(plan.pairs.map((p) => [p.id, p]));
+    // Its other side changes with it
+    const linked = new Set(plan.pairs.filter((p) => inRun.has(p.ruleId)).map((p) => p.other));
     const creates = new Map(plan.creates.map(({ id, step }) => [id, step]));
     for (const { row, outcome } of rows) {
         if (partial && !outcome?.acting.some(inScope)) continue;
@@ -291,7 +294,16 @@ export function planRuleRun(db: Db, scope: RunScope, mode: RuleRunMode): RulePla
             createCategories.set(row.id, outcome ? categoryOf(outcome) : null);
         }
         if (!changes.length) {
-            unchanged++;
+            if (!linked.has(row.id))
+                kept.push({
+                    transactionId: row.id,
+                    accountId: row.accountId,
+                    bookingDate: row.bookingDate,
+                    amount: row.amount,
+                    counterparty: edit?.counterparty?.value ?? party,
+                    remittance: edit?.remittance?.value ?? row.remittance,
+                    categoryIds: stored.map((c) => c.category_id),
+                });
             continue;
         }
         amounts.set(row.id, row.amount);
@@ -312,12 +324,12 @@ export function planRuleRun(db: Db, scope: RunScope, mode: RuleRunMode): RulePla
     // By key, so that a fetch that only brings the same pending bookings again changes nothing
     const lines = items.flatMap((i) => i.changes.map((c) => JSON.stringify([i.key, c.field, c.kind, c.before, c.after, c.selected]))).sort();
     const planHash = createHash("sha256").update(JSON.stringify([scope.ruleId ?? null, scope.topicId ?? null, mode, lines])).digest("hex");
-    return { items, unchanged, planHash, amounts, createCategories };
+    return { items, unchanged: kept.length, kept, planHash, amounts, createCategories };
 }
 
 export function previewRules(db: Db, scope: RunScope, mode: RuleRunMode): RulePreview {
-    const { items, unchanged, planHash } = planRuleRun(db, scope, mode);
-    return { items, unchanged, planHash };
+    const { items, unchanged, kept, planHash } = planRuleRun(db, scope, mode);
+    return { items, unchanged, kept, planHash };
 }
 
 export interface ApplyInput extends RunScope {

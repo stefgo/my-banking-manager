@@ -36,8 +36,10 @@ Nothing inside an HTML comment is published.
   hat, `regel=` nur die mit genau diesem Namen. Das können Verwalter. Einstellungen → Verknüpfungen öffnet damit je Regel ihre Umsätze.
 - **Nachvollziehen, welche Regeln wirken:** „Welche Regeln wirken?“ in den Umsatzdetails zeigt Verwaltern den Weg durch alle
   Themen: welche Regel passt, was sie liefert und was eine Regel weiter oben schon entschieden hat, auch bei Gegenbuchungen.
-  Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele Kategorien,
+  Beim Bearbeiten einer Regel steht derselbe Weg je Umsatz in der Probe. Die Regelliste nennt zusätzlich, wie viele
   Verknüpfungen und angelegte Gegenbuchungen heute von einer Regel stammen.
+- **Unveränderte Umsätze beim Ausführen von Regeln:** Unter „Änderungen prüfen“ zeigt der neue Filter „Unverändert“ die Umsätze, auf
+  die die Regel passt, an denen der Lauf aber nichts ändert, etwa weil sie schon zugeordnet sind, jeweils mit ihrer Kategorie.
 - **Ganze Kontogruppe als gelesen markieren:** „Alle als gelesen markieren“ steht jetzt auch im Menü einer Kontogruppe und gilt für
   alle Konten darin, auch in ihren Untergruppen.
 - **Neue Umsätze an Kontogruppen:** In der Seitenleiste zeigt jetzt auch jede Kontogruppe, wie viele neue Umsätze ihre Konten
@@ -52,6 +54,9 @@ Nothing inside an HTML comment is published.
 - **Einstellungen → Konten übersichtlicher:** Der „Status der Kontoabfrage“ steht jetzt direkt im Kopf des jeweiligen Bankzugangs. Die
   Bankzugänge und die Offline-Konten sind anfangs eingeklappt, ein Klick auf den Kopf zeigt Anmeldungen und Konten.
   Das BLZ-Verzeichnis steht darunter.
+- **Überweisung „An Konto“ mit ganzem Pfad:** Die Auswahlliste zeigt jedes Konto mit allen Gruppen, in denen es liegt, etwa
+  „Privat › Sparen › Tagesgeld“. Ist der Pfad zu lang, wird er links gekürzt, der Kontoname bleibt lesbar. Die Suche darin findet
+  auch Gruppennamen.
 - **Treffer beim Anlegen und Bearbeiten einer Regel:** Jeder angezeigte Umsatz nennt jetzt auch Konto, Buchungsdatum und Betrag.
 - **`betrag<0` findet Ausgaben, `betrag>0` Eingänge:** Bisher fand `<0` nie etwas und `>0` beide Richtungen. Sonst bleibt es dabei:
   Ohne Vorzeichen zählen Eingänge und Ausgaben (`>50`), mit `+` oder `-` nur eine Richtung (`<-50`, `>+50`). Das gilt auch

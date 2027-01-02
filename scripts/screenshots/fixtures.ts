@@ -1032,7 +1032,6 @@ export const ruleCounts: RuleCounts[] = ruleRows.map((r, i) => {
         hits: outcomes.filter(({ t }) => ruleConditionHits(compiled, ruleBooking(t))).length,
         wins: outcomes.filter(({ outcome }) => outcome?.acting.includes(ruleRows[i]!)).length,
         given: {
-            categories: outcomes.filter(({ t, outcome }) => t.categorySource === "rule" && outcome?.category?.rule.id === r.id).length,
             // Each pair counts once, at its debit
             linked: transactions.filter((t) => t.counter?.rule?.id === r.id && t.counter.made === null && t.amount < 0).length,
             created: transactions.filter((t) => t.counter?.rule?.id === r.id && t.counter.made === "self").length,

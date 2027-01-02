@@ -10,6 +10,8 @@ import { CatTile, Tile } from "./icons";
 export interface PickItem {
     value: string;
     label: string;
+    /** The label is a path: too wide, it is cut at the start, so its last name stays readable. */
+    path?: boolean;
     depth?: number;
     top?: boolean;
     icon?: ReactNode;

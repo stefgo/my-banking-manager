@@ -1052,6 +1052,17 @@ export const RuleRunItem = z.object({
 });
 export type RuleRunItem = z.infer<typeof RuleRunItem>;
 
+export const RuleRunKept = z.object({
+    transactionId: Id,
+    accountId: Id,
+    bookingDate: IsoDate,
+    amount: Cents,
+    counterparty: z.string().describe("Text shown now"),
+    remittance: z.string().describe("Text shown now"),
+    categoryIds: z.array(Id).describe("Its categories; several for a split booking"),
+});
+export type RuleRunKept = z.infer<typeof RuleRunKept>;
+
 export const RulePreviewQuery = z.object({
     ruleId: z.coerce.number().int().positive().optional().describe("Only bookings this rule has a part in, and the fields it decides"),
     topicId: z.coerce.number().int().positive().optional().describe("The same for all rules of a topic; ruleId goes first"),
@@ -1060,6 +1071,7 @@ export const RulePreviewQuery = z.object({
 export const RulePreview = z.object({
     items: z.array(RuleRunItem).describe("Every change, newest first"),
     unchanged: z.number().int().describe("Bookings in scope that stay as they are"),
+    kept: z.array(RuleRunKept).describe("Those bookings, newest first"),
     planHash: z.string().describe("Sent back with applyRules; a different result is refused"),
 });
 export type RulePreview = z.infer<typeof RulePreview>;

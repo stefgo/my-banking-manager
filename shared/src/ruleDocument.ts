@@ -57,11 +57,10 @@ export const RuleCounts = z.object({
     wins: z.number().int().describe("Bookings it has a part in: it and its topic are on, no rule above in a topic of mode first hits, and rules above left it something to decide"),
     given: z
         .object({
-            categories: z.number().int().describe("Bookings that carry its category"),
             linked: z.number().int().describe("Pairs it linked"),
             created: z.number().int().describe("Counter bookings it made"),
         })
-        .describe("What stands in the bookings from it today; which rule changed a text is not stored"),
+        .describe("Counter bookings that are from it today"),
 });
 export type RuleCounts = z.infer<typeof RuleCounts>;
 

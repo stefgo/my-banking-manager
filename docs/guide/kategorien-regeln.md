@@ -98,8 +98,8 @@ Buchungen von Hand durchlaufen sie nie von selbst.
   Regel weiter oben Treffer der neuen, bietet das Formular unter der Probe **Vor diese
   Regeln setzen** an; eingeschaltet kommt die neue Regel beim Speichern vor die erste davon.
 - **Zahlen in der Liste:** „12 Umsätze · 3 oben erfasst“ heißt: Die Regel passt auf 12 Umsätze, bei 3 davon hat eine
-  Regel weiter oben schon alles entschieden. Klein darunter steht, was heute von der Regel stammt, etwa „4 verknüpft“
-  oder „9 Kategorien“. Geänderte Texte zählt MBM dort nicht, denn es speichert nicht, welche Regel sie geändert hat.
+  Regel weiter oben schon alles entschieden. Klein darunter stehen die Gegenbuchungen, die heute von der Regel stammen,
+  etwa „4 verknüpft“ oder „2 angelegt“.
   MBM zählt erst, wenn du ein Thema aufklappst; bei vielen Umsätzen erscheinen die Zahlen deshalb kurz nach den Regeln.
 - **Ändern:** Im Menü „…“ auf „Bearbeiten“, dann „Speichern“. Das ändert nur die Regel. Mit
   „Speichern & ausführen“ wendest du sie direkt danach auf vorhandene Umsätze an.
@@ -362,7 +362,9 @@ Der Schritt **Änderungen prüfen** zeigt jede Änderung mit Vorher und Nachher 
 Text: „Ergänzen“, „Ändern“, „Ersetzen“, „Zurücksetzen“, „Anlegen“ oder „Nicht eindeutig“. Erst „Übernehmen“ schreibt die
 gewählten Änderungen. Eine [Gegenbuchung](#gegenbuchungen-verknüpfen) erscheint als eigenes Feld, eindeutige
 Paare sind vorausgewählt und stehen nur einmal in der Liste. Gegenbuchungen, die eine Regel
-[anlegt](#gegenbuchungen-anlegen), zeigt der Filter **Gegenbuchung anlegen**. Umsätze mit mehreren Treffern zeigt der Filter
+[anlegt](#gegenbuchungen-anlegen), zeigt der Filter **Gegenbuchung anlegen**. Der Filter **Unverändert** zeigt die Umsätze, auf die
+die Regel passt, an denen der Lauf aber nichts ändert, mit ihrer heutigen Kategorie. Meist sind sie schon
+zugeordnet; ein Klick öffnet die Details. Umsätze mit mehreren Treffern zeigt der Filter
 **Mehrere Treffer**. Sie lassen sich nicht wählen; über den Hinweis springst du zum Umsatz und verknüpfst
 von Hand. Gibt es nichts zu ändern oder ist nichts gewählt, beendest du den Lauf ohne
 Änderung. Werte von Hand, aus CSV-Dateien oder Gegenbuchungen und alle Buchungen von Hand

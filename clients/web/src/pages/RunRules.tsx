@@ -2,7 +2,7 @@ import { Fragment, useDeferredValue, useLayoutEffect, useMemo, useRef, useState 
 import { getRouteApi, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, ArrowRight, Check, Search, Wand2, X } from "lucide-react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { routes, type Account, type RuleChangeField, type RuleChangeKind, type RuleCounts, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunMode, type RuleTopic } from "@mbm/shared";
+import { routes, type Account, type RuleChangeField, type RuleChangeKind, type RuleCounts, type RuleFieldChange, type RulePreview, type RuleRunItem, type RuleRunKept, type RuleRunMode, type RuleTopic } from "@mbm/shared";
 import { ApiFailure, call, errorText } from "../lib/api";
 import { dateText, fmtSigned, plural } from "../lib/format";
 import { useAction, useAccounts, useCategoryIndex, useRuleCounts, useRules, useRuleTopics } from "../lib/queries";
@@ -49,6 +49,9 @@ const FILTERS: { filter: RunFilter; label: string; tone: string }[] = [
     { filter: "create", label: "Gegenbuchung anlegen", tone: "pos" },
     { filter: "ambiguous", label: "Mehrere Treffer", tone: "" },
 ];
+
+/** What the list shows: changes of a kind, or the bookings that stay as they are. */
+type View = RunFilter | "kept";
 
 const KIND_TEXT: Record<RuleChangeKind, string> = { fill: "Ergänzen", change: "Ändern", replace: "Ersetzen", reset: "Zurücksetzen", create: "Anlegen", ambiguous: "Nicht eindeutig" };
 const FIELD_TEXT: Record<RuleChangeField, string> = { counterparty: "Gegenseite", remittance: "Verwendungszweck", category: "Kategorie", counter: "Gegenbuchung" };
@@ -116,14 +119,48 @@ function RunDetails({ item, index, accounts, choice, onChoice }: { item: RuleRun
     );
 }
 
-function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunItem[]; index: CategoryIndex; accounts: readonly Account[]; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
+/** The rows of a long list that scrolls with the page. */
+function useRows(count: number, keyOf: (i: number) => string | number) {
     const ref = useRef<HTMLDivElement>(null);
     const [margin, setMargin] = useState(0);
-    const [open, setOpen] = useState<string | null>(null);
     useLayoutEffect(() => {
         setMargin(ref.current ? ref.current.getBoundingClientRect().top + window.scrollY : 0);
     }, []);
-    const v = useWindowVirtualizer({ count: items.length, estimateSize: () => 54, overscan: 12, scrollMargin: margin, getItemKey: (i) => items[i]!.key });
+    const v = useWindowVirtualizer({ count, estimateSize: () => 54, overscan: 12, scrollMargin: margin, getItemKey: keyOf });
+    return { ref, margin, v };
+}
+
+const keptCategory = (item: RuleRunKept, index: CategoryIndex): string => item.categoryIds.map((id) => categoryPath(index, id)).join(", ") || "Ohne Kategorie";
+
+/** The bookings a run leaves as they are, with the category they have; nothing to choose. */
+function KeptList({ items, index }: { items: RuleRunKept[]; index: CategoryIndex }) {
+    const { ref, margin, v } = useRows(items.length, (i) => items[i]!.transactionId);
+    return (
+        <div ref={ref} className="vlist rv-list" style={{ height: v.getTotalSize() }}>
+            {v.getVirtualItems().map((it) => {
+                const item = items[it.index]!;
+                const category = keptCategory(item, index);
+                return (
+                    <div key={it.key} className="vrow" data-index={it.index} ref={(el) => v.measureElement(el)} style={{ transform: `translateY(${it.start - margin}px)` }}>
+                        <button type="button" className="rv-row kept" onClick={() => ui.openTx(item.transactionId)}>
+                            <span>{dateText(item.bookingDate)}</span>
+                            <span className="rv-main">
+                                <b>{item.counterparty || "—"}</b>
+                                <small>{item.remittance}</small>
+                            </span>
+                            <span className="rv-kind" title={category}>{category}</span>
+                            <span className="amt">{fmtSigned(item.amount)}</span>
+                        </button>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunItem[]; index: CategoryIndex; accounts: readonly Account[]; choice: RunChoice; onChoice: (next: RunChoice) => void }) {
+    const [open, setOpen] = useState<string | null>(null);
+    const { ref, margin, v } = useRows(items.length, (i) => items[i]!.key);
     return (
         <div ref={ref} className="vlist rv-list" style={{ height: v.getTotalSize() }}>
             {v.getVirtualItems().map((it) => {
@@ -164,12 +201,13 @@ function RunList({ items, index, accounts, choice, onChoice }: { items: RuleRunI
     );
 }
 
-const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accounts: readonly Account[]): boolean => {
+const hasText = (texts: readonly (string | null)[], needle: string): boolean => {
     const q = needle.trim().toLowerCase();
-    if (!q) return true;
-    const texts = [item.counterparty, item.remittance, ...item.changes.flatMap((c) => [changeValue(item, c, "before", index, accounts), changeValue(item, c, "after", index, accounts)])];
-    return texts.some((t) => t?.toLowerCase().includes(q));
+    return !q || texts.some((t) => t?.toLowerCase().includes(q));
 };
+
+const matches = (item: RuleRunItem, needle: string, index: CategoryIndex, accounts: readonly Account[]): boolean =>
+    hasText([item.counterparty, item.remittance, ...item.changes.flatMap((c) => [changeValue(item, c, "before", index, accounts), changeValue(item, c, "after", index, accounts)])], needle);
 
 /** Checks what the rule or topic from the address would change and writes only what was chosen. */
 export function RunRulesPage() {
@@ -187,7 +225,7 @@ export function RunRulesPage() {
     const [preview, setPreview] = useState<RulePreview | null>(null);
     const [choice, setChoice] = useState<RunChoice>(NO_CHOICE);
     const ruleCounts = useRuleCounts(ruleId !== undefined && !preview).data;
-    const [filter, setFilter] = useState<RunFilter>("all");
+    const [filter, setFilter] = useState<View>("all");
     const [search, setSearch] = useState("");
     const needle = useDeferredValue(search);
     const [busy, setBusy] = useState(false);
@@ -197,7 +235,8 @@ export function RunRulesPage() {
 
     const items = useMemo(() => preview?.items ?? [], [preview]);
     const counts = useMemo(() => runCounts(items), [items]);
-    const shown = useMemo(() => items.filter((i) => inRunFilter(i, filter) && matches(i, needle, index, accounts)), [items, filter, needle, index, accounts]);
+    const shown = useMemo(() => (filter === "kept" ? [] : items.filter((i) => inRunFilter(i, filter) && matches(i, needle, index, accounts))), [items, filter, needle, index, accounts]);
+    const kept = useMemo(() => (filter === "kept" && preview ? preview.kept.filter((i) => hasText([i.counterparty, i.remittance, keptCategory(i, index)], needle)) : []), [preview, filter, needle, index]);
     const outcome = useMemo(() => runOutcome(items, choice), [items, choice]);
     const selection = useMemo(() => shownState(shown, choice), [shown, choice]);
     const chosenRule = ruleId === undefined ? undefined : rules.find((r) => r.id === ruleId);
@@ -346,26 +385,39 @@ export function RunRulesPage() {
                                         {f.label} <b>{counts[f.filter].toLocaleString("de-DE")}</b>
                                     </button>
                                 ))}
+                                <button type="button" aria-pressed={filter === "kept"} disabled={!preview.unchanged} onClick={() => setFilter("kept")}>
+                                    Unverändert <b>{preview.unchanged.toLocaleString("de-DE")}</b>
+                                </button>
                             </div>
                         </div>
-                        <section className="panel rv-panel" aria-label="Änderungen">
-                            <div className="rv-list-head">
-                                <label className="check-row">
-                                    <input
-                                        type="checkbox"
-                                        disabled={!shown.length}
-                                        checked={selection.all}
-                                        ref={(el) => {
-                                            if (el) el.indeterminate = selection.some;
-                                        }}
-                                        onChange={() => setChoice(toggleShown(shown, choice))}
-                                    />
-                                    <span>Alle angezeigten</span>
-                                </label>
-                                <span className="faint small">{shown.length.toLocaleString("de-DE")} Umsätze · {selection.chosen.toLocaleString("de-DE")} gewählt</span>
-                            </div>
-                            {shown.length ? <RunList key={filter} items={shown} index={index} accounts={accounts} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
-                        </section>
+                        {filter === "kept" ? (
+                            <section className="panel rv-panel" aria-label="Unverändert">
+                                <div className="rv-list-head">
+                                    <span className="muted small">Bereits zugeordnet oder von diesem Lauf nicht betroffen</span>
+                                    <span className="faint small">{plural(kept.length, "Umsatz", "Umsätze")}</span>
+                                </div>
+                                {kept.length ? <KeptList items={kept} index={index} /> : <p className="muted rv-empty">Kein Umsatz passt zur Suche.</p>}
+                            </section>
+                        ) : (
+                            <section className="panel rv-panel" aria-label="Änderungen">
+                                <div className="rv-list-head">
+                                    <label className="check-row">
+                                        <input
+                                            type="checkbox"
+                                            disabled={!shown.length}
+                                            checked={selection.all}
+                                            ref={(el) => {
+                                                if (el) el.indeterminate = selection.some;
+                                            }}
+                                            onChange={() => setChoice(toggleShown(shown, choice))}
+                                        />
+                                        <span>Alle angezeigten</span>
+                                    </label>
+                                    <span className="faint small">{shown.length.toLocaleString("de-DE")} Umsätze · {selection.chosen.toLocaleString("de-DE")} gewählt</span>
+                                </div>
+                                {shown.length ? <RunList key={filter} items={shown} index={index} accounts={accounts} choice={choice} onChoice={setChoice} /> : <p className="muted rv-empty">{items.length ? "Keine Änderung passt zur Suche." : "Nichts zu übernehmen."}</p>}
+                            </section>
+                        )}
                         {error && <Hint tone="bad">{error}</Hint>}
                         <ModalFooter
                             bar

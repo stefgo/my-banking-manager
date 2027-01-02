@@ -97,7 +97,7 @@ export function Picker({
                                     onClick={() => pick(x.value)}
                                 >
                                     {x.icon}
-                                    <span>{x.label}</span>
+                                    {x.path ? <span className="pop-path"><bdi dir="ltr">{x.label}</bdi></span> : <span>{x.label}</span>}
                                     {x.hint && <small>{x.hint}</small>}
                                 </button>
                             ))}

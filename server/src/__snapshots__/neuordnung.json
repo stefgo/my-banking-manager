@@ -1888,7 +1888,6 @@
       "hits": 21,
       "wins": 21,
       "given": {
-        "categories": 0,
         "linked": 0,
         "created": 0
       }
@@ -1913,7 +1912,6 @@
       "hits": 21,
       "wins": 21,
       "given": {
-        "categories": 0,
         "linked": 0,
         "created": 0
       }
@@ -1935,7 +1933,6 @@
       "hits": 2,
       "wins": 2,
       "given": {
-        "categories": 2,
         "linked": 0,
         "created": 0
       }
@@ -1971,7 +1968,6 @@
       "hits": 3,
       "wins": 3,
       "given": {
-        "categories": 0,
         "linked": 0,
         "created": 1
       }
@@ -1995,7 +1991,6 @@
       "hits": 5,
       "wins": 5,
       "given": {
-        "categories": 2,
         "linked": 0,
         "created": 0
       }

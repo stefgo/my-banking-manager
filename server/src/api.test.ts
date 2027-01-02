@@ -665,6 +665,8 @@ describe("categories and rules", () => {
         const all = (await api<RulePreview>("GET", "/api/rules/preview")).body;
         expect(all.items.map((m) => [m.transactionId, m.changes[0]!.ruleId])).toEqual([[c, second.id], [b, first.id], [a, first.id]]);
         expect(all.unchanged).toBe(1);
+        // What stays as it is comes along with the category it has
+        expect(all.kept).toMatchObject([{ transactionId: manual, counterparty: "REWE Süd", categoryIds: [home.id] }]);
 
         // One rule: only the bookings it wins, so not the one the rule above it takes
         const one = (await api<RulePreview>("GET", `/api/rules/preview?ruleId=${second.id}`)).body;
