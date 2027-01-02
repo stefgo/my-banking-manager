@@ -52,7 +52,9 @@ Zeitraum, ist beim Verlassen der Seite wieder leer.
 *Erfassen: Von Konto, An Konto, Empfänger, IBAN, Betrag und Zweck. Ausführung und PIN folgen beim Prüfen.*
 
 1. **Erfassen:** Unter **Von Konto** wählst du das Konto, von dem das Geld abgeht, unter **An Konto**
-   das Ziel. Bei mehr als vier Konten stehen sie in einer Liste zum Suchen statt als Kacheln.
+   das Ziel. Bei mehr als vier Konten stehen sie in einer Liste zum Suchen statt als Kacheln. Unter **An Konto**
+   nennt die Liste jedes Konto mit allen Gruppen, in denen es liegt, etwa „Privat › Sparen › Tagesgeld“. Ist
+   der Pfad zu lang, wird er links gekürzt. Die Suche findet auch Gruppennamen.
    Vorgewählt ist **Überweisung**, an einen Empfänger deiner Wahl: Empfänger und IBAN eingeben (das
    Feld **Empfänger** schlägt beim Tippen deine Empfänger vor), Betrag und Verwendungszweck. MBM prüft
    die IBAN sofort und nennt die Bank dazu. Wählst du unter **An Konto** eines deiner eigenen Konten,
